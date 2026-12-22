@@ -65,7 +65,7 @@ public:
     virtual std::wstring getDisplayName();
     virtual void setChanged();
     static BlockEntity* create();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     int getBrewTime();
 
 private:

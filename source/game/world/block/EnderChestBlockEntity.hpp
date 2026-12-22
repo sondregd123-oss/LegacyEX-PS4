@@ -26,7 +26,7 @@ public:
     bool stillValid(boost::shared_ptr<Player> player);
     InteractionObject::NameData GetNetworkNameData();
     virtual boost::shared_ptr<BlockEntity> clone();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     bool hasCustomName();
     std::wstring getName();
     std::wstring getCustomName();

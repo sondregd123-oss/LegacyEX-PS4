@@ -27,7 +27,7 @@ public:
     void defineSynchedData();
     bool shouldBurn();
     std::vector<unsigned long long>* getEntityTypesToIgnoreCollisionsWith();
-    unsigned long long GetType();
+    uint64_t GetType();
 
 private:
     static const EntityDataAccessor<bool>* DATA_DANGEROUS;

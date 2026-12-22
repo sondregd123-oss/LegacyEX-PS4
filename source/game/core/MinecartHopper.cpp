@@ -256,7 +256,7 @@ void MinecartHopper::readAdditionalSaveData(CompoundTag* tag)
     mEnabled = tag->contains(L"Enabled") ? tag->getBoolean(L"Enabled") : true;
 }
 
-unsigned long long MinecartHopper::GetType()
+uint64_t MinecartHopper::GetType()
 {
     return EntityType::MINECART_HOPPER;
 }

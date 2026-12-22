@@ -183,7 +183,7 @@ boost::shared_ptr<BlockEntity> DispenserBlockEntity::clone()
     return result;
 }
 
-unsigned long long DispenserBlockEntity::GetType()
+uint64_t DispenserBlockEntity::GetType()
 {
     return BlockEntityType::DISPENSER;
 }

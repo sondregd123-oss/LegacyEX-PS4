@@ -173,7 +173,7 @@ ResourceLocation* Phantom::getDefaultLootTable()
 {
     return &BuiltInLootTables::PHANTOM;
 }
-unsigned long long Phantom::GetType()
+uint64_t Phantom::GetType()
 {
     return EntityType::PHANTOM;
 }

@@ -340,7 +340,7 @@ unsigned int VillagerGolem::GetHitTooltip(const EntityTooltipDataHolder& tooltip
     return IDS_NONE;
 }
 
-unsigned long long VillagerGolem::GetType()
+uint64_t VillagerGolem::GetType()
 {
     return EntityType::VILLAGER_GOLEM;
 }

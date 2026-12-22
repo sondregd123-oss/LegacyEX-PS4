@@ -15,7 +15,9 @@ class C4JEventImpl;
 const unsigned short kPcLanGamePort = 25565;
 const unsigned short kPcLanDiscoveryPort = 25566;
 const unsigned int kPcLanHelloMagic = 0x4350434D;
-const unsigned short kPcLanProtocolVersion = 0x887;
+// 0x888: the protocol of LegacyEX build 3d166402cdcb (13 December 2026), which mclegacy.space runs.
+// It adds sword blocking and native structures as custom payloads, which this build ignores.
+const unsigned short kPcLanProtocolVersion = 0x888;
 
 class PcLanTransport
 {

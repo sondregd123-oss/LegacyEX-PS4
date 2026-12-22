@@ -180,7 +180,7 @@ Entity* EvocationFangs::create(Level* level)
     return new EvocationFangs(level);
 }
 
-unsigned long long EvocationFangs::GetType()
+uint64_t EvocationFangs::GetType()
 {
     return EntityType::EVOCATION_FANGS;
 }

@@ -28,7 +28,7 @@ public:
     virtual boost::shared_ptr<Packet> getUpdatePacket();
     virtual CompoundTag* getUpdateTag();
     virtual boost::shared_ptr<BlockEntity> clone();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     Item* mPlantItem;

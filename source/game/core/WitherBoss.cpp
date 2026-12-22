@@ -177,7 +177,7 @@ bool WitherBoss::canDestroy(Block* block)
            && block != Blocks::structure_void && block != Blocks::piston_extension && block != Blocks::end_gateway;
 }
 
-unsigned long long WitherBoss::GetType()
+uint64_t WitherBoss::GetType()
 {
     return EntityType::WITHER_BOSS;
 }

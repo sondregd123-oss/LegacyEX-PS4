@@ -53,7 +53,7 @@ public:
     virtual unsigned int GetInteractTooltip(const EntityTooltipDataHolder& holder);
     virtual unsigned int GetHitTooltip(const EntityTooltipDataHolder& holder);
     virtual int getAnalogOutput();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
     static const EntityDataAccessor<not_null_ptr<ItemInstance> >* DATA_ITEM;
     static const EntityDataAccessor<int>* DATA_ROTATION;

@@ -18,7 +18,7 @@ public:
     virtual void registerAttributes();
     virtual float getWalkTargetValue(const BlockPos& pos);
     virtual ResourceLocation* getDefaultLootTable();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 };
 
 #endif

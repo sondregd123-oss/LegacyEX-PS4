@@ -115,7 +115,7 @@ Mob::~Mob()
     delete[] mArmorItems.items.data;
 }
 
-unsigned long long Mob::GetType()
+uint64_t Mob::GetType()
 {
     return EntityType::MOB;
 }

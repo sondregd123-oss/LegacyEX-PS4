@@ -147,7 +147,7 @@ const SoundEvent* MagmaCube::getJumpSound()
     return SoundEvents::MAGMACUBE_JUMP;
 }
 
-unsigned long long MagmaCube::GetType()
+uint64_t MagmaCube::GetType()
 {
     return EntityType::MAGMA_CUBE;
 }

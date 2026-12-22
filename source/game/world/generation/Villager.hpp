@@ -168,7 +168,7 @@ public:
     MobGroupData* finalizeMobSpawn(const DifficultyInstance& difficulty, MobGroupData* data, bool randomProfession,
                                    const std::wstring& dataString);
 
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     virtual void defineSynchedData();
     virtual bool hurt(const DamageSource* source, float damage);
     virtual void readAdditionalSaveData(CompoundTag* tag);

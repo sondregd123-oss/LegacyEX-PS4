@@ -2867,8 +2867,8 @@ void ShaderPipeline::RunCompute(ShaderProgramSource& pass, ShaderComputeSource& 
     {
         float width = static_cast<float>(mWidth) * compute.workGroupsRender[0];
         float height = static_cast<float>(mHeight) * compute.workGroupsRender[1];
-        groups[0] = static_cast<GLuint>(std::max(1.0f, std::ceil(width / static_cast<float>(compute.localSize[0]))));
-        groups[1] = static_cast<GLuint>(std::max(1.0f, std::ceil(height / static_cast<float>(compute.localSize[1]))));
+        groups[0] = static_cast<GLuint>(std::max(1.0f, ceilf(width / static_cast<float>(compute.localSize[0]))));
+        groups[1] = static_cast<GLuint>(std::max(1.0f, ceilf(height / static_cast<float>(compute.localSize[1]))));
     }
     Gl::DispatchCompute(groups[0], groups[1], groups[2]);
     Barrier();

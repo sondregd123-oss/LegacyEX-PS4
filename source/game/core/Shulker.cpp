@@ -752,7 +752,7 @@ unsigned int Shulker::GetInteractTooltip(const EntityTooltipDataHolder& holder)
     return IDS_NONE;
 }
 
-unsigned long long Shulker::GetType()
+uint64_t Shulker::GetType()
 {
     return EntityType::SHULKER;
 }

@@ -93,7 +93,7 @@ boost::shared_ptr<BlockEntity> FlowerPotBlockEntity::clone()
     return result;
 }
 
-unsigned long long FlowerPotBlockEntity::GetType()
+uint64_t FlowerPotBlockEntity::GetType()
 {
     return BlockEntityType::FLOWER_POT;
 }

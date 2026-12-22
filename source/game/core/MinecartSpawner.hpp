@@ -37,7 +37,7 @@ public:
     virtual void handleEntityEvent(unsigned char event, int data);
     virtual void tick();
     virtual MinecartMobSpawner* getSpawner();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     MinecartMobSpawner* mSpawner;

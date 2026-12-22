@@ -69,7 +69,7 @@ public:
     virtual MobGroupData* finalizeMobSpawn(const DifficultyInstance& difficulty, MobGroupData* group,
                                            const std::wstring& name);
     virtual float getEyeHeight();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     AbstractContainerMenu* mContainer;

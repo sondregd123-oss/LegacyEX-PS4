@@ -52,7 +52,7 @@ public:
     virtual void populateDefaultEquipmentSlots(const DifficultyInstance& difficulty);
     virtual not_null_ptr<ItemInstance> getSkull();
     virtual bool isPreventingPlayerRest(boost::shared_ptr<Player> player);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     int mRemainingPersistentAngerTime;

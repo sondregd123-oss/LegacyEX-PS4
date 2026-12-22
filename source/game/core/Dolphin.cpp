@@ -355,7 +355,7 @@ bool Dolphin::generatesBubbles()
 {
     return false;
 }
-unsigned long long Dolphin::GetType()
+uint64_t Dolphin::GetType()
 {
     return EntityType::DOLPHIN;
 }

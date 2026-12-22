@@ -53,7 +53,7 @@ public:
     static void staticCtor();
     static bool canDestroy(Block* block);
 
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     virtual void defineSynchedData();
     virtual void causeFallDamage(float fallDistance, float damageModifier);
     virtual int getLightColor();

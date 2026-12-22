@@ -300,12 +300,17 @@ C4JEventArrayImpl::C4JEventArrayImpl(int n, C4JEventArray::EMode mode) : m_count
     for (int i = 0; i < n; ++i)
         m_signalled[i] = false;
     pthread_mutex_init(&m_mutex, 0);
-    pthread_condattr_t attrs;
-    pthread_condattr_init(&attrs);
+    // libkernel (PS4) stores a pointer in pthread_condattr_t, which musl's headers make 4 bytes.
+    union
+    {
+        pthread_condattr_t value;
+        void* room[2];
+    } attrs;
+    pthread_condattr_init(&attrs.value);
     if (PcOsConditionClock() != CLOCK_REALTIME)
-        pthread_condattr_setclock(&attrs, PcOsConditionClock());
-    pthread_cond_init(&m_condition, &attrs);
-    pthread_condattr_destroy(&attrs);
+        pthread_condattr_setclock(&attrs.value, PcOsConditionClock());
+    pthread_cond_init(&m_condition, &attrs.value);
+    pthread_condattr_destroy(&attrs.value);
 }
 
 C4JEventArrayImpl::~C4JEventArrayImpl()

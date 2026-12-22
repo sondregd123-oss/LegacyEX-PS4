@@ -226,7 +226,7 @@ Entity* EyeOfEnderSignal::create(Level* level)
     return new EyeOfEnderSignal(level);
 }
 
-unsigned long long EyeOfEnderSignal::GetType()
+uint64_t EyeOfEnderSignal::GetType()
 {
     return EntityType::EYE_OF_ENDER_SIGNAL;
 }

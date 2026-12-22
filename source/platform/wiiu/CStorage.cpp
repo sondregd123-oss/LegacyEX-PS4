@@ -26,7 +26,7 @@ void OSFastMutex_Init(OSFastMutex*, const char*);
 void OSFastMutex_Lock(OSFastMutex*);
 void OSFastMutex_Unlock(OSFastMutex*);
 int strcasecmp(const char*, const char*);
-void* memalign(unsigned int, unsigned int);
+extern "C" void* memalign(size_t, size_t);
 
 extern "C" int SAVEGetStatEvidence(FSClient*, FSCmdBlock*, unsigned char, const char*, FSStat*,
                                    FSErrorFlag) asm("SAVEGetStat");

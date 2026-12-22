@@ -382,7 +382,7 @@ int ItemFrame::getAnalogOutput()
     return getRotation() % 8 + 1;
 }
 
-unsigned long long ItemFrame::GetType()
+uint64_t ItemFrame::GetType()
 {
     return EntityType::ITEM_FRAME;
 }

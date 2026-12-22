@@ -76,7 +76,7 @@ void SpectralArrow::doPostHurtEffects(const boost::shared_ptr<LivingEntity>& ent
     entity->addEffect(effect, boost::shared_ptr<Entity>());
 }
 
-unsigned long long SpectralArrow::GetType()
+uint64_t SpectralArrow::GetType()
 {
     return EntityType::SPECTRAL_ARROW;
 }

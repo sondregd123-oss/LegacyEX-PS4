@@ -239,7 +239,7 @@ bool AbstractChestedHorse::removeWhenFarAway()
     return AbstractHorse::removeWhenFarAway() && !hasChest();
 }
 
-unsigned long long AbstractChestedHorse::GetType()
+uint64_t AbstractChestedHorse::GetType()
 {
     return EntityType::ABSTRACT_CHESTED_HORSE;
 }

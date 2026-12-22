@@ -529,7 +529,7 @@ void Villager::addDataWalkers(DataFixerUpper* fixer)
                      (DataWalker*)new UniqueTypeWalker(EntityIO::getKey(EntityType::VILLAGER)));
 }
 
-unsigned long long Villager::GetType()
+uint64_t Villager::GetType()
 {
     return EntityType::VILLAGER;
 }

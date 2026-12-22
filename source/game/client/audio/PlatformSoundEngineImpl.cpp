@@ -53,9 +53,18 @@ extern "C" void* platform_alloc(unsigned int uiSize)
 #endif
 }
 
+#ifdef PC_PS4
+extern "C" void PcLowHeapFree(void* block);
+extern "C" bool PcLowHeapReady();
+#endif
+
 extern "C" void platform_free(void* pBlock)
 {
+#ifdef PC_PS4
+    PcLowHeapFree(pBlock); // the sound pool below 4 GB (PcPs4.cpp)
+#else
     MEMFreeToDefaultHeap(pBlock);
+#endif
 }
 
 PlatformSoundEngineImpl::PlatformSoundEngineImpl()
@@ -104,6 +113,16 @@ float PlatformSoundEngineImpl::custom_falloff_function(_SAMPLE* pSample, float f
 
 void PlatformSoundEngineImpl::init(char* pSoundBankPath, SoundBankLoadedCallback pSoundBankLoaded)
 {
+#ifdef PC_PS4
+    // Miles keeps file handles and buffers in 32-bit values, so it needs its sound pool below
+    // 4 GB. Without one, run without sound, the same way as when no audio driver opens
+    // (m_pDigitalDriver stays NULL).
+    if (!PcLowHeapReady())
+    {
+        printf("[ps4] audio: no sound pool below 4 GB; running without sound\n");
+        return;
+    }
+#endif
     C4JThreadImpl* pAXInitThread;
     RADSS_OPEN_DRIVER_CALLBACK pProvider;
     char szSoundBankFile[256];
@@ -165,6 +184,13 @@ void PlatformSoundEngineImpl::tick(void* pUserData, float fListenerX, float fLis
                                    ConfigureSoundCallback pConfigureSound, UpdateSoundCallback pUpdateSound,
                                    RouteToDRCCallback pRouteToDRC, bool* pbSystemMusicPlaying)
 {
+#ifdef PC_PS4
+    if (m_pDigitalDriver == NULL)
+    {
+        *pbSystemMusicPlaying = false;
+        return;
+    }
+#endif
     SoundInstanceInfo info;
     unsigned int uiNext;
 
@@ -305,6 +331,10 @@ void PlatformSoundEngineImpl::startSampleFile(const void* pFile, bool bIs3D, flo
 
 void PlatformSoundEngineImpl::startSound(void* pSoundData, int iSoundDataSize, char* pEventName)
 {
+#ifdef PC_PS4
+    if (m_pDigitalDriver == NULL)
+        return;
+#endif
     unsigned int uiQueue;
 
     uiQueue = AIL_enqueue_event_start();
@@ -314,6 +344,10 @@ void PlatformSoundEngineImpl::startSound(void* pSoundData, int iSoundDataSize, c
 
 bool PlatformSoundEngineImpl::openStream(char* pFileName)
 {
+#ifdef PC_PS4
+    if (m_pDigitalDriver == NULL)
+        return false;
+#endif
     m_pStreamDRC = AIL_open_stream(m_pDigitalDriver, pFileName, 0);
 
     if (m_pStreamDRC == NULL)
@@ -337,6 +371,10 @@ bool PlatformSoundEngineImpl::openStream(char* pFileName)
 
 void PlatformSoundEngineImpl::startStream(void* pUserData, ConfigureSoundCallback pConfigureSound)
 {
+#ifdef PC_PS4
+    if (m_pStream == NULL || m_pStreamDRC == NULL)
+        return;
+#endif
     _SAMPLE* pSample;
     _SAMPLE* pSampleDRC;
     bool bIs3D;
@@ -381,6 +419,10 @@ void PlatformSoundEngineImpl::startStream(void* pUserData, ConfigureSoundCallbac
 
 void PlatformSoundEngineImpl::setStreamVol(float fVolume)
 {
+#ifdef PC_PS4
+    if (m_pStream == NULL || m_pStreamDRC == NULL)
+        return;
+#endif
     _SAMPLE* pSample;
     _SAMPLE* pSampleDRC;
 
@@ -394,6 +436,10 @@ void PlatformSoundEngineImpl::setStreamVol(float fVolume)
 
 void PlatformSoundEngineImpl::stopStream()
 {
+#ifdef PC_PS4
+    if (m_pStream == NULL || m_pStreamDRC == NULL)
+        return;
+#endif
     AIL_pause_stream(m_pStream, 1);
     AIL_close_stream(m_pStream);
     m_pStream = NULL;
@@ -405,6 +451,10 @@ void PlatformSoundEngineImpl::stopStream()
 
 void PlatformSoundEngineImpl::updateStreamPos(void* pUserData, UpdateSoundCallback pUpdateSound)
 {
+#ifdef PC_PS4
+    if (m_pStream == NULL)
+        return;
+#endif
     bool bIs3D;
     float fX;
     float fY;
@@ -436,5 +486,9 @@ bool PlatformSoundEngineImpl::isStreamComplete()
 
 void PlatformSoundEngineImpl::shutdown()
 {
+#ifdef PC_PS4
+    if (m_pDigitalDriver == NULL)
+        return;
+#endif
     AIL_shutdown();
 }

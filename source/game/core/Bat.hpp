@@ -17,7 +17,7 @@ class Bat : public AmbientCreature
 {
 public:
     Bat(Level* level);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     virtual ~Bat();
     virtual void defineSynchedData();
     virtual void tick();

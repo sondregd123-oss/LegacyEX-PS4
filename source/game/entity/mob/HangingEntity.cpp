@@ -301,7 +301,7 @@ bool HangingEntity::shouldRenderAtSqrDistance(double distanceSqr)
     return distanceSqr < 29584.0;
 }
 
-unsigned long long HangingEntity::GetType()
+uint64_t HangingEntity::GetType()
 {
     return EntityType::HANGING_ENTITY;
 }

@@ -565,7 +565,7 @@ ResourceLocation* Parrot::getDefaultLootTable()
     return &BuiltInLootTables::PARROT;
 }
 
-unsigned long long Parrot::GetType()
+uint64_t Parrot::GetType()
 {
     return EntityType::PARROT;
 }

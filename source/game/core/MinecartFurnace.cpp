@@ -208,7 +208,7 @@ const BlockState* MinecartFurnace::getDefaultDisplayBlockState()
         ->setValue(FurnaceBlock::FACING, Direction::NORTH);
 }
 
-unsigned long long MinecartFurnace::GetType()
+uint64_t MinecartFurnace::GetType()
 {
     return EntityType::MINECART_FURNACE;
 }

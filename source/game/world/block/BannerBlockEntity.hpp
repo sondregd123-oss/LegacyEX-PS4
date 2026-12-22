@@ -46,7 +46,7 @@ public:
                                    const DyeColor* color);
     static void removeLastPattern(not_null_ptr<ItemInstance> item);
     virtual boost::shared_ptr<BlockEntity> clone();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     static BlockEntity* create();
     const DyeColor* getBaseColor();
     static bool fjCanAddPatternsToItem(const not_null_ptr<ItemInstance>& item);

@@ -490,10 +490,21 @@ std::wstring Packet::readUtf(DataInputStream* input, int maxLength)
     }
 
     std::wstring text = L"";
+#ifdef MINECRAFT_PC
+    // Data from a different game version can carry a nonsense length: keep at most maxLength
+    // characters, but still read the rest so the following fields stay in step.
+    for (int i = 0; i < length; ++i)
+    {
+        const wchar_t c = input->readChar();
+        if (i < maxLength)
+            text.push_back(c);
+    }
+#else
     for (int i = 0; i < length; ++i)
     {
         text.insert(text.end(), input->readChar());
     }
+#endif
 
     return text;
 }

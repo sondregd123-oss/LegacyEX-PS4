@@ -142,7 +142,7 @@ public:
     virtual MobGroupData* finalizeMobSpawn(const DifficultyInstance& difficulty, MobGroupData* data,
                                            const std::wstring& name);
     virtual bool removeWhenFarAway();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 protected:
     static const EntityDataAccessor<unsigned char>* DATA_FLAGS;

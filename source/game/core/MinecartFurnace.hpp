@@ -39,7 +39,7 @@ public:
     virtual void addAdditonalSaveData(CompoundTag* tag);
     virtual void readAdditionalSaveData(CompoundTag* tag);
     virtual const BlockState* getDefaultDisplayBlockState();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     static const EntityDataAccessor<bool>* DATA_HAS_FUEL;

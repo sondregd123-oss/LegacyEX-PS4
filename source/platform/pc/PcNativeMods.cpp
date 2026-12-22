@@ -26,8 +26,9 @@
 #include <string>
 #include <vector>
 
-#ifdef _WIN32
 #include <vpad/input.h>
+
+#ifdef _WIN32
 #include <windows.h>
 
 #include <boost/unordered_map.hpp>
@@ -301,6 +302,7 @@ std::wstring WidenUtf8(const char* s)
     std::wstring out;
     if (s == 0)
         return out;
+#ifdef _WIN32
     int len = MultiByteToWideChar(CP_UTF8, 0, s, -1, 0, 0);
     if (len > 1)
     {
@@ -308,6 +310,36 @@ std::wstring WidenUtf8(const char* s)
         MultiByteToWideChar(CP_UTF8, 0, s, -1, &out[0], len);
         out.resize(len - 1);
     }
+#else
+    // UTF-8 to the build's wchar_t (UTF-16 with -fshort-wchar); bad bytes become U+FFFD.
+    const unsigned char* p = reinterpret_cast<const unsigned char*>(s);
+    while (*p != 0)
+    {
+        unsigned int c = *p++;
+        int extra = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : c >= 0xC0 ? 1 : 0;
+        if (c >= 0x80 && extra == 0)
+            c = 0xFFFD;
+        else if (extra != 0)
+            c &= 0x3F >> extra;
+        for (; extra > 0; --extra)
+        {
+            if ((*p & 0xC0) != 0x80)
+            {
+                c = 0xFFFD;
+                break;
+            }
+            c = (c << 6) | (*p++ & 0x3F);
+        }
+        if (c >= 0x10000 && sizeof(wchar_t) == 2)
+        {
+            c -= 0x10000;
+            out += static_cast<wchar_t>(0xD800 + (c >> 10));
+            out += static_cast<wchar_t>(0xDC00 + (c & 0x3FF));
+        }
+        else
+            out += static_cast<wchar_t>(c);
+    }
+#endif
     return out;
 }
 

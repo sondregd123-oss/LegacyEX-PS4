@@ -51,7 +51,7 @@ public:
     virtual void addAdditonalSaveData(CompoundTag* tag);
     virtual float getGravity();
     virtual void defineSynchedData();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     not_null_ptr<ItemInstance> mItem;

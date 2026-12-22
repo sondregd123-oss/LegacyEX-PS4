@@ -407,7 +407,7 @@ MobGroupData* Guardian::finalizeMobSpawn(const DifficultyInstance& difficulty, M
     return data;
 }
 
-unsigned long long Guardian::GetType()
+uint64_t Guardian::GetType()
 {
     return EntityType::GUARDIAN;
 }

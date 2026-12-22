@@ -83,7 +83,7 @@ boost::shared_ptr<Arrow> Stray::getArrow(float distanceFactor)
     return arrow;
 }
 
-unsigned long long Stray::GetType()
+uint64_t Stray::GetType()
 {
     return EntityType::STRAY;
 }

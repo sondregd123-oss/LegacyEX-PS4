@@ -355,6 +355,23 @@ void CProfile::checkParentalControl(int quadrant)
     }
 }
 
+#ifdef PC_PS4
+unsigned int PcInputSlotDeviceId(int slot);
+std::string PcPs4UserName(int32_t user);
+
+// The PSN name of the player in each quadrant, or "" when there is none. The game takes names from the
+// Mii, which holds only 10 letters and is "Player2".."Player4" for split-screen guests; GetMiiName
+// returns these instead.
+static wchar_t s_ps4Names[4][32];
+
+static void SetPs4Name(int quadrant, const std::string& name)
+{
+    std::memset(s_ps4Names[quadrant], 0, sizeof(s_ps4Names[quadrant]));
+    for (size_t index = 0; index < name.size() && index < 16; ++index)
+        s_ps4Names[quadrant][index] = static_cast<unsigned char>(name[index]);
+}
+#endif
+
 int CProfile::SignInUser(MiiDataEntry* mii, int pad)
 {
     if (mii != NULL)
@@ -378,8 +395,15 @@ int CProfile::SignInUser(MiiDataEntry* mii, int pad)
     PROFILE_DETAILS& profile = mProfiles[quadrant];
     profile.mii = mii;
     profile.signedIn = true;
+#ifdef PC_PS4
+    SetPs4Name(quadrant, std::string());
+#endif
     if (mii != NULL)
     {
+#ifdef PC_PS4
+        if (!mii->mIsGuestMii)
+            SetPs4Name(quadrant, PcPlayerName());
+#endif
         profile.onlineAccount = mii->mIsAccountMii && mii->mUuid == mAccountUuid;
 #ifdef MINECRAFT_PC
         if (mii->mIsGuestMii)
@@ -390,6 +414,20 @@ int CProfile::SignInUser(MiiDataEntry* mii, int pad)
                 if (&mLoadedMiiData->mGuestMiis[guest] == mii)
                     name = PcGuestName(static_cast<int>(guest) + 1);
             }
+#ifdef PC_PS4
+            // The PSN online ID of whoever holds this controller, if the system has one.
+            const unsigned int device = PcInputSlotDeviceId(pad);
+            if (device != 0)
+            {
+                const std::string online = PcPs4UserName(static_cast<int32_t>(device - 1));
+                if (!online.empty())
+                    name = online;
+                SetPs4Name(quadrant, online);
+                printf("[ps4] name: player %d on controller %d is %s\n", quadrant + 1, pad + 1,
+                       online.empty() ? "a user without a name" : "using their PS4 name");
+                fflush(stdout);
+            }
+#endif
             memset(profile.gamertag, 0, sizeof(profile.gamertag));
             if (name.empty())
             {
@@ -587,6 +625,10 @@ void CProfile::SetFatalTrophyErrorID(int stringId)
 wchar_t* CProfile::GetMiiName(int quadrant)
 {
     static wchar_t empty[] = L"";
+#ifdef PC_PS4
+    if (quadrant >= 0 && quadrant < 4 && IsSignedIn(quadrant) && s_ps4Names[quadrant][0] != 0)
+        return s_ps4Names[quadrant];
+#endif
     return IsSignedIn(quadrant) ? (wchar_t*)mProfiles[quadrant].mii->mName : empty;
 }
 

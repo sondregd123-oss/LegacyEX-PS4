@@ -30,7 +30,7 @@ public:
     virtual CompoundTag* getUpdateTag();
     void incrementAnimationValue(float amount);
     void incrementWindLevel();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 public:
     bool mActive;

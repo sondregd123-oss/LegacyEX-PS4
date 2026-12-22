@@ -1,4 +1,5 @@
 #include "game/network/ServerConnectionListener.hpp"
+#include <stdio.h>
 #include "game/core/SharedConstants.hpp"
 #include "game/network/ServerGamePacketListenerImpl.hpp"
 #include "game/network/Connection.hpp"
@@ -49,6 +50,10 @@ ServerConnectionListener::~ServerConnectionListener()
 
 void ServerConnectionListener::disconnect(DisconnectPacket::eDisconnectReason reason)
 {
+#ifdef MINECRAFT_PC
+    printf("[pc] join: turning away %ls (reason %d)\n", m_name.c_str(), static_cast<int>(reason));
+    fflush(stdout);
+#endif
     m_connection->send(boost::shared_ptr<DisconnectPacket>(new DisconnectPacket(reason)));
     m_connection->sendAndQuit();
     m_disconnected = true;
@@ -118,6 +123,12 @@ void ServerConnectionListener::sendPreLoginResponse()
 
 void ServerConnectionListener::handlePreLogin(boost::shared_ptr<ServerboundPreLoginPacket> packet)
 {
+#ifdef MINECRAFT_PC
+    printf("[pc] join: %ls says hello, protocol 0x%x (ours 0x%x)\n", packet->name.c_str(),
+           static_cast<unsigned int>(static_cast<unsigned short>(packet->protocolVersion)),
+           static_cast<unsigned int>(SharedConstants::NETWORK_PROTOCOL_VERSION));
+    fflush(stdout);
+#endif
     if (packet->protocolVersion != SharedConstants::NETWORK_PROTOCOL_VERSION)
     {
         if (packet->protocolVersion > SharedConstants::NETWORK_PROTOCOL_VERSION)
@@ -135,6 +146,10 @@ void ServerConnectionListener::handlePreLogin(boost::shared_ptr<ServerboundPreLo
 
 void ServerConnectionListener::handleLogin(boost::shared_ptr<ClientboundLoginPacket> packet)
 {
+#ifdef MINECRAFT_PC
+    printf("[pc] join: %ls logs in (version %d, ours 316)\n", m_name.c_str(), packet->mEntityId);
+    fflush(stdout);
+#endif
     if (packet->mEntityId != 316)
     {
         if (packet->mEntityId > 316)
@@ -163,6 +178,10 @@ void ServerConnectionListener::handleAcceptedLogin(boost::shared_ptr<Clientbound
         return;
     }
 
+#ifdef MINECRAFT_PC
+    printf("[pc] join: %ls accepted, adding them to the world\n", m_name.c_str());
+    fflush(stdout);
+#endif
     PlayerUID uid = packet->mPlayerUID;
     if (uid == PlayerUID(0))
         uid = packet->mPlayerUID2;

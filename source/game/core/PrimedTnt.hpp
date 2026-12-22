@@ -36,7 +36,7 @@ public:
     virtual float getEyeHeight();
     int getFuse();
     virtual void onSyncedDataUpdated(const EntityDataAccessor_Base* accessor);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     static const EntityDataAccessor<int>* DATA_FUSE_ID;

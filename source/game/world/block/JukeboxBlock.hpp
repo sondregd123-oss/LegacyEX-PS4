@@ -27,7 +27,7 @@ public:
         static BlockEntity* create();
         virtual void load(CompoundTag* tag);
         virtual CompoundTag* save(CompoundTag* tag);
-        virtual unsigned long long GetType();
+        virtual uint64_t GetType();
         virtual boost::shared_ptr<BlockEntity> clone();
         virtual not_null_ptr<ItemInstance> getRecord();
         virtual void setRecord(not_null_ptr<ItemInstance> record);

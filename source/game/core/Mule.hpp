@@ -23,7 +23,7 @@ public:
     virtual void playChestEquipsSound();
     virtual unsigned int GetInteractTooltip(const EntityTooltipDataHolder& tooltipData);
     virtual bool HideUseTooltips();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 };
 
 #endif

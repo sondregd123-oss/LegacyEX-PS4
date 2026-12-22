@@ -129,6 +129,14 @@ int InternalCancelOrWait(MilesAsyncRead* pRead, unsigned int uTimeoutMillisecond
         return pRead->iStatus;
     }
 
+    if (MilesAsyncStarted == 0)
+    {
+        // No reader thread (Miles is off, e.g. on the PS4), so its locks were never set up and the
+        // read can never finish: report it as aborted instead of waiting on them.
+        pRead->iStatus = bCancel != 0 ? MILES_ASYNC_CANCELLED : MILES_ASYNC_ABORTED;
+        return pRead->iStatus;
+    }
+
     if (bCancel == 0)
     {
         if (uTimeoutMilliseconds == 0)
@@ -238,6 +246,9 @@ int MilesAsyncFileRead_default(MilesAsyncRead* pRead)
 
     if (MilesAsyncStarted == 0)
     {
+        // Nothing will ever service the read (Miles is off, e.g. on the PS4): mark it finished
+        // and failed, so a later wait or cancel doesn't touch the reader's uninitialised locks.
+        pRead->iStatus = MILES_ASYNC_ABORTED;
         return 0;
     }
 

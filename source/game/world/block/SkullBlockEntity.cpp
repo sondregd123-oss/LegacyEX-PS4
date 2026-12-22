@@ -154,7 +154,7 @@ boost::shared_ptr<BlockEntity> SkullBlockEntity::clone()
     return result;
 }
 
-unsigned long long SkullBlockEntity::GetType()
+uint64_t SkullBlockEntity::GetType()
 {
     return BlockEntityType::SKULL;
 }

@@ -59,7 +59,7 @@ LightningBolt::LightningBolt(Level* level, double x, double y, double z, bool vi
     }
 }
 
-unsigned long long LightningBolt::GetType()
+uint64_t LightningBolt::GetType()
 {
     return EntityType::LIGHTNING_BOLT;
 }

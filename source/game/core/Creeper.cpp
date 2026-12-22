@@ -317,7 +317,7 @@ bool Creeper::mobInteract(const boost::shared_ptr<Player>& player, InteractionHa
     return Mob::mobInteract(player, hand);
 }
 
-unsigned long long Creeper::GetType()
+uint64_t Creeper::GetType()
 {
     return EntityType::CREEPER;
 }

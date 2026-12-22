@@ -670,7 +670,7 @@ bool Wolf::canBeLeashed(const boost::shared_ptr<Player>& player)
 {
     return !isAngry() && TamableAnimal::canBeLeashed(player);
 }
-unsigned long long Wolf::GetType()
+uint64_t Wolf::GetType()
 {
     return EntityType::WOLF;
 }

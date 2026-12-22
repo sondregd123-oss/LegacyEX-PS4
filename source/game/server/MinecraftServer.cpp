@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include "game/server/MinecraftServer.hpp"
 #include "game/core/StringIds.hpp"
 
@@ -392,6 +393,16 @@ bool MinecraftServer::loadLevel(LevelStorageSource* storageSource, const std::ws
         ConsoleSaveFile* saveFile;
         LevelGenerationOptions* levelGen = gApp.getLevelGenerationOptions();
         unsigned int baseSaveSize = 0;
+#ifdef PC_PS4
+        {
+            unsigned int size = 0;
+            const bool has = levelGen != 0 && levelGen->getBaseSaveData(size) != 0;
+            printf("[ps4] levelgen: new world, options %s, requires base save %d, base save %s (%u bytes)\n",
+                   levelGen != 0 ? "set" : "none", levelGen != 0 ? levelGen->requiresBaseSave() : 0,
+                   has ? "loaded" : "missing", size);
+            fflush(stdout);
+        }
+#endif
         if (levelGen != 0 && levelGen->requiresBaseSave() && levelGen->getBaseSaveData(baseSaveSize) != 0
             && baseSaveSize != 0 && levelGen->getRequiredGameRules() != 0 && levelGen->isLocal()
             && !levelGen->isTutorial()

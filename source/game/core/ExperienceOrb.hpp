@@ -14,7 +14,7 @@ class ExperienceOrb : public Entity
 public:
     ExperienceOrb(Level* level, double x, double y, double z, int value);
     ExperienceOrb(Level* level);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     virtual void defineSynchedData();
     virtual void tick();
     virtual bool makeStepSound();

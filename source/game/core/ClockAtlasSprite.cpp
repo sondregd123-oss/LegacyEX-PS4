@@ -53,6 +53,12 @@ void ClockAtlasSprite::cycleFrames()
     mRotation = (delta * 0.1 + mRotation) * 0.8;
     mLastTime += mRotation;
 
+    // A sprite without animation frames (e.g. after a texture pack change) has nothing to cycle;
+    // on the Wii U the empty vector was never read, but here it is a null pointer.
+    if (mParent != NULL ? (mParent->mFrames == NULL || mParent->mFrames->empty())
+                        : (mFrames == NULL || mFrames->empty()))
+        return;
+
     if (mParent != NULL)
     {
         int frame = static_cast<int>((mLastTime + 1.0) * mParent->mFrames->size()) % mParent->mFrames->size();

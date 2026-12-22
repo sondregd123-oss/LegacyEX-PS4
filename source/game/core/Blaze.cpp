@@ -213,7 +213,7 @@ double Blaze::getFollowDistance()
     return attribute == NULL ? 16.0 : attribute->getValue();
 }
 
-unsigned long long Blaze::GetType()
+uint64_t Blaze::GetType()
 {
     return EntityType::BLAZE;
 }

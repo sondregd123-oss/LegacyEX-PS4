@@ -232,7 +232,7 @@ ResourceLocation* TropicalFish::getDefaultLootTable()
 {
     return &BuiltInLootTables::TROPICALFISH;
 }
-unsigned long long TropicalFish::GetType()
+uint64_t TropicalFish::GetType()
 {
     return EntityType::TROPICAL_FISH;
 }

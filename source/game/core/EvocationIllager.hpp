@@ -85,7 +85,7 @@ public:
     boost::shared_ptr<Sheep> getWololoTarget();
     virtual const SoundEvent* getCastingSoundEvent();
     static Entity* create(Level* level);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     boost::weak_ptr<Sheep> mWololoTarget;

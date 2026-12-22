@@ -20,7 +20,7 @@ public:
     virtual CompoundTag* save(CompoundTag* tag);
     virtual void load(CompoundTag* tag);
     virtual boost::shared_ptr<BlockEntity> clone();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     friend class NoteBlock;

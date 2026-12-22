@@ -27,7 +27,7 @@ public:
     virtual bool hurt(const DamageSource* source, float damage);
     virtual const ParticleType* getTrailParticleType();
     virtual bool shouldBurn();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     static Entity* create(Level* level);
 };
 

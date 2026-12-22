@@ -1,3 +1,4 @@
+#include "game/core/StringConversion.hpp"
 #include "game/data/ConsoleSaveFileCommon.hpp"
 
 #include <cstdio>
@@ -81,6 +82,11 @@ void ConsoleSaveFileCommon::_initSaveFromData(const std::wstring& filename, unsi
             int result = Compression::getCompression()->Decompress(uncompressedData, &uncompressedSize,
                                                                    compressedHeader + 2, dataSize - 8);
             Compression::getCompression()->SetDecompressionType(eSavePlatform_WIIU);
+#ifdef PC_PS4
+            printf("[ps4] save: decompress %u -> %u bytes (platform %d), result %d\n", dataSize - 8,
+                   uncompressedSize, static_cast<int>(platform), result);
+            fflush(stdout);
+#endif
             if (result == 0)
                 std::memcpy(mData, uncompressedData, uncompressedSize);
             else
@@ -93,6 +99,15 @@ void ConsoleSaveFileCommon::_initSaveFromData(const std::wstring& filename, unsi
     }
 
     mFileHeader.ReadHeader(mData, platform);
+#ifdef PC_PS4
+    {
+        std::vector<FileEntry*>* files = getFilesWithPrefix(L"");
+        printf("[ps4] save: %u file(s) in the save after reading it\n",
+               files != NULL ? static_cast<unsigned int>(files->size()) : 0u);
+        fflush(stdout);
+        delete files;
+    }
+#endif
 }
 
 void ConsoleSaveFileCommon::_deleteFile(FileEntry* entry)

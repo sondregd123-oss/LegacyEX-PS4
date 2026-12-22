@@ -137,7 +137,7 @@ const SoundEvent* VindicationIllager::getHurtSound(const DamageSource*)
 {
     return SoundEvents::VINDICATION_ILLAGER_HURT;
 }
-unsigned long long VindicationIllager::GetType()
+uint64_t VindicationIllager::GetType()
 {
     return EntityType::VINDICATION_ILLAGER;
 }

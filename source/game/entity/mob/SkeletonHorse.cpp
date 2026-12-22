@@ -296,7 +296,7 @@ unsigned int SkeletonHorse::GetInteractTooltip(const EntityTooltipDataHolder& to
     return IDS_NONE;
 }
 
-unsigned long long SkeletonHorse::GetType()
+uint64_t SkeletonHorse::GetType()
 {
     return EntityType::SKELETON_HORSE;
 }

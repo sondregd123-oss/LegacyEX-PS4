@@ -46,7 +46,7 @@ public:
     virtual bool shouldRenderFace(const Direction* direction);
     int getParticleAmount();
     virtual boost::shared_ptr<BlockEntity> clone();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
     static LevelChunk* getChunk(Level* level, Vec3* position);
     static void setExactPosition(const BlockPos& position);

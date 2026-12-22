@@ -108,7 +108,7 @@ void Husk::finishConversion()
     mLevel->addEntity(zombie);
 }
 
-unsigned long long Husk::GetType()
+uint64_t Husk::GetType()
 {
     return EntityType::HUSK;
 }

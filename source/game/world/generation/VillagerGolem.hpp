@@ -54,7 +54,7 @@ public:
     virtual bool hurt(const DamageSource* source, float damage);
     virtual unsigned int GetInteractTooltip(const EntityTooltipDataHolder& tooltipData);
     virtual unsigned int GetHitTooltip(const EntityTooltipDataHolder& tooltipData);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     static const EntityDataAccessor<unsigned char>* DATA_PLAYER_CREATED_ID;

@@ -218,4 +218,4 @@ CompoundTag* JukeboxBlock::Entity::save(CompoundTag* tag) { BlockEntity::save(ta
 not_null_ptr<ItemInstance> JukeboxBlock::Entity::getRecord() { return mRecord; }
 void JukeboxBlock::Entity::setRecord(not_null_ptr<ItemInstance> record) { mRecord = record; setChanged(); }
 boost::shared_ptr<BlockEntity> JukeboxBlock::Entity::clone() { boost::shared_ptr<Entity> result(new Entity()); BlockEntity::clone(result); result->mRecord = mRecord; return result; }
-unsigned long long JukeboxBlock::Entity::GetType() { return BlockEntityType::JUKEBOX; }
+uint64_t JukeboxBlock::Entity::GetType() { return BlockEntityType::JUKEBOX; }

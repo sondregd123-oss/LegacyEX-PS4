@@ -14,7 +14,7 @@ class LightningBolt : public GlobalEntity
 public:
     LightningBolt(Level* level, double x, double y, double z, bool visualOnly);
 
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     virtual void defineSynchedData();
     virtual void tick();
     virtual bool shouldRender(double distanceSqr);

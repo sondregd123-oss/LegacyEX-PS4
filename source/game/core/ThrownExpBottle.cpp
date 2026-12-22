@@ -64,7 +64,7 @@ float ThrownExpBottle::getGravity()
     return 0.07f;
 }
 
-unsigned long long ThrownExpBottle::GetType()
+uint64_t ThrownExpBottle::GetType()
 {
     return EntityType::THROWN_EXP_BOTTLE;
 }

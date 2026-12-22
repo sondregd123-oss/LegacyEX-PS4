@@ -45,7 +45,7 @@ public:
     virtual ResourceLocation* getDefaultGearTable();
     virtual void populateDefaultEquipmentSlots(const DifficultyInstance& difficulty);
     virtual PathNavigation* createNavigation(Level* level);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     bool mIsRangedAttacking;

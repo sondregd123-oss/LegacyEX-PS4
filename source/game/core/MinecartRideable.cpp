@@ -79,7 +79,7 @@ unsigned int MinecartRideable::GetInteractTooltip(const EntityTooltipDataHolder&
     return IDS_NONE;
 }
 
-unsigned long long MinecartRideable::GetType()
+uint64_t MinecartRideable::GetType()
 {
     return EntityType::MINECART_RIDEABLE;
 }

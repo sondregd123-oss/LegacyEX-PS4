@@ -1083,7 +1083,7 @@ void Boat::tickLeash()
     }
 }
 
-unsigned long long Boat::GetType()
+uint64_t Boat::GetType()
 {
     return EntityType::BOAT;
 }

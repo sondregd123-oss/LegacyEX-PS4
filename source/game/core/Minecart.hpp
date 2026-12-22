@@ -107,7 +107,7 @@ public:
     virtual void setCustomDisplay(bool customDisplay);
     virtual unsigned int GetHitTooltip(const EntityTooltipDataHolder& tooltipData);
     virtual boost::shared_ptr<Entity> getControllingPassenger();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     static void addDataWalkers(DataFixerUpper* dataFixerUpper, unsigned long long gameTime);
 
     static const EntityDataAccessor<float>* DATA_ID_DAMAGE;

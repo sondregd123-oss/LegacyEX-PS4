@@ -30,7 +30,7 @@ public:
     virtual const Minecart::Type* getType();
     virtual const BlockState* getDefaultDisplayBlockState();
     virtual int getDefaultDisplayOffset();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 };
 
 #endif

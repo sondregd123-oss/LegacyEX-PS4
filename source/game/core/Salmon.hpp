@@ -33,7 +33,7 @@ public:
     virtual void registerGoals();
     virtual void registerAttributes();
     virtual ResourceLocation* getDefaultLootTable();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     virtual void addAdditonalSaveData(CompoundTag* tag);
     virtual void readAdditionalSaveData(CompoundTag* tag);
 };

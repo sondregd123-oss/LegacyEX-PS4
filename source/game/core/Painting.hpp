@@ -45,7 +45,7 @@ public:
     virtual void playPlacementSound();
     virtual void moveTo(double x, double y, double z, float yRot, float xRot);
     virtual void lerpTo(double x, double y, double z, float yRot, float xRot, int steps, bool teleport);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
     Motive* motive;
 };

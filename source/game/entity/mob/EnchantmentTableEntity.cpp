@@ -174,7 +174,7 @@ boost::shared_ptr<BlockEntity> EnchantmentTableEntity::clone()
     return copy;
 }
 
-unsigned long long EnchantmentTableEntity::GetType()
+uint64_t EnchantmentTableEntity::GetType()
 {
     return BlockEntityType::ENCHANTMENT_TABLE_ENTITY;
 }

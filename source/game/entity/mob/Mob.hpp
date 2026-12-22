@@ -51,7 +51,7 @@ public:
 
     Mob(Level* level);
     virtual ~Mob();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     virtual void fjDerivedCtorCalls();
     virtual void defineSynchedData();
     virtual void tick();

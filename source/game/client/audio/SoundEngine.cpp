@@ -796,10 +796,21 @@ void SoundEngine::ConfigureSound(void* userData, void* soundData, bool* is3D, fl
     }
 }
 
+#ifdef PC_PS4
+extern "C" bool PcLowHeapReady();
+#endif
+
 void SoundEngine::playMusicUpdate()
 {
     static float s_musicVolume;
     static bool s_firstUpdate = true;
+
+#ifdef PC_PS4
+    // Without the sound pool Miles never starts, and opening music streams on an
+    // uninitialised Miles corrupts the heap.
+    if (!PcLowHeapReady())
+        return;
+#endif
 
     if (s_firstUpdate)
     {

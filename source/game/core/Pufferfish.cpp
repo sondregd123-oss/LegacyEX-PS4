@@ -219,7 +219,7 @@ ResourceLocation* Pufferfish::getDefaultLootTable()
     return &BuiltInLootTables::PUFFERFISH;
 }
 
-unsigned long long Pufferfish::GetType()
+uint64_t Pufferfish::GetType()
 {
     return EntityType::PUFFERFISH;
 }

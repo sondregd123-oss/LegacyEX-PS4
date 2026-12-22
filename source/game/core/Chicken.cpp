@@ -197,7 +197,7 @@ void Chicken::positionRider(const boost::shared_ptr<Entity>& passenger)
     }
 }
 
-unsigned long long Chicken::GetType()
+uint64_t Chicken::GetType()
 {
     return EntityType::CHICKEN;
 }

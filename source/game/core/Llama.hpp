@@ -113,7 +113,7 @@ public:
     double followLeashSpeed();
     virtual void followMommy();
     virtual bool canEatGrass() const;
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     static void addDataWalkers(DataFixerUpper* fixer);
 
 private:

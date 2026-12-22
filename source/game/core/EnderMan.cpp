@@ -346,7 +346,7 @@ Entity* EnderMan::create(Level* level)
 {
     return new EnderMan(level);
 }
-unsigned long long EnderMan::GetType()
+uint64_t EnderMan::GetType()
 {
     return EntityType::ENDER_MAN;
 }

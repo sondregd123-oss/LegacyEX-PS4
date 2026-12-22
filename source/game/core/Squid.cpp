@@ -294,7 +294,7 @@ unsigned int Squid::GetInteractTooltip(const EntityTooltipDataHolder& holder)
     return Mob::GetInteractTooltip(holder);
 }
 
-unsigned long long Squid::GetType()
+uint64_t Squid::GetType()
 {
     return EntityType::SQUID;
 }

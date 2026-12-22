@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include "game/core/RegionFile.hpp"
 
 #include <algorithm>

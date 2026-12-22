@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include "game/ui/UITTFFont.hpp"
 
 #include "game/core/CConsoleMinecraftApp.hpp"

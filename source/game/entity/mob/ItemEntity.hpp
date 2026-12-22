@@ -58,7 +58,7 @@ public:
     bool hasPickUpDelay();
     void setExtendedLifetime();
     void makeFakeItem();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     int getAge() { return mAge; }
 
 private:

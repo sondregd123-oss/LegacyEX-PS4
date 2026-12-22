@@ -76,6 +76,12 @@ void CompassAtlasSprite::updateFromPosition(Level* level, double x, double z, do
         mAngle += mAngleDelta;
     }
 
+    // A sprite without animation frames (e.g. after a texture pack change) has nothing to cycle;
+    // on the Wii U the empty vector was never read, but here it is a null pointer.
+    if (mParent != NULL ? (mParent->mFrames == NULL || mParent->mFrames->empty())
+                        : (mFrames == NULL || mFrames->empty()))
+        return;
+
     if (mParent != NULL)
     {
         int frame = static_cast<int>((mAngle / (pi * 2.0) + 1.0) * mParent->mFrames->size()) % mParent->mFrames->size();

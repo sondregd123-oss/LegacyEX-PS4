@@ -76,7 +76,7 @@ public:
     virtual MobGroupData* finalizeMobSpawn(const DifficultyInstance& difficulty, MobGroupData* data,
                                            const std::wstring& name);
     virtual float getEyeHeight();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 };
 
 #endif

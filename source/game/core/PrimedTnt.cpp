@@ -173,7 +173,7 @@ void PrimedTnt::onSyncedDataUpdated(const EntityDataAccessor_Base* accessor)
     }
 }
 
-unsigned long long PrimedTnt::GetType()
+uint64_t PrimedTnt::GetType()
 {
     return EntityType::PRIMED_TNT;
 }

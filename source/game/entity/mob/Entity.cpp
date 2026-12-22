@@ -3868,7 +3868,7 @@ boost::shared_ptr<Entity> Entity::changeDimension(int dimension)
 
     fromLevel->tick(shared_from_this(), false);
 
-    boost::shared_ptr<Entity> copy = EntityIO::newEntity(GetType(), toLevel);
+    boost::shared_ptr<Entity> copy = EntityIO::newEntity(static_cast<unsigned long long>(GetType()), toLevel);
 
     if (copy)
     {

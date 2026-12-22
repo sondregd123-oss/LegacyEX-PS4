@@ -94,7 +94,7 @@ int MinecartChest::getDefaultDisplayOffset()
     return 8;
 }
 
-unsigned long long MinecartChest::GetType()
+uint64_t MinecartChest::GetType()
 {
     return EntityType::MINECART_CHEST;
 }

@@ -60,7 +60,7 @@ GameMode* GhostPlayer::GetGameMode()
     return mGameMode;
 }
 
-unsigned long long GhostPlayer::GetType()
+uint64_t GhostPlayer::GetType()
 {
     return EntityType::GHOST_PLAYER;
 }

@@ -77,7 +77,7 @@ public:
     virtual const SoundEvent* getSwimSound();
     virtual int getAmbientSoundInterval();
     virtual ResourceLocation* getDefaultLootTable();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     int mLayEggTime;

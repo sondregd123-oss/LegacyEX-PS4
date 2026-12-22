@@ -62,7 +62,7 @@ public:
     virtual void thunderHit(const LightningBolt* lightningBolt);
     virtual bool shouldRender(double distanceSqr);
     virtual bool shouldRenderAtSqrDistance(double distanceSqr);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
     virtual int getWidth() = 0;
     virtual int getHeight() = 0;

@@ -17,7 +17,7 @@ public:
     virtual void onHit(const HitResult* result);
     virtual bool isPickable();
     virtual bool hurt(const DamageSource* source, float damage);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 };
 
 #endif

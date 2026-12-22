@@ -7,7 +7,14 @@ const int kPcFovMinimum = 30;
 const int kPcFovMaximum = 110;
 const int kPcFramerateSteps = 10;
 const int kPcRenderDistanceMinimum = 2;
+#ifdef PC_PS4
+// PS4: the console versions' distance. The renderer shares one chunk budget between split-screen
+// players, so this also bounds the CPU work: at 32 the game drew up to 16,000 times a frame
+// (14 fps) and held far more chunks in memory.
+const int kPcRenderDistanceMaximum = 10;
+#else
 const int kPcRenderDistanceMaximum = 32;
+#endif
 const int kPcRenderDistanceDefault = 10;
 const int kPcSimulationDistanceMinimum = 5;
 const int kPcSimulationDistanceMaximum = 16;

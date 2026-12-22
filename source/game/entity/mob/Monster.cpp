@@ -29,7 +29,7 @@ Monster::Monster(Level* level) : PathfinderMob(level)
     mCategories |= EntityCategory::eEntityCategory_Monster;
 }
 
-unsigned long long Monster::GetType()
+uint64_t Monster::GetType()
 {
     return EntityType::MONSTER;
 }

@@ -38,7 +38,7 @@ public:
     virtual boost::shared_ptr<BlockEntity> clone();
     virtual void load(CompoundTag* tag);
     virtual CompoundTag* save(CompoundTag* tag);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
     static void addDataWalkers(DataFixerUpper* fixer);
     static BlockEntity* create();

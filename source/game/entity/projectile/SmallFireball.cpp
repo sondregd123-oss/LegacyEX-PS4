@@ -91,7 +91,7 @@ bool SmallFireball::hurt(const DamageSource*, float)
     return false;
 }
 
-unsigned long long SmallFireball::GetType()
+uint64_t SmallFireball::GetType()
 {
     return EntityType::SMALL_FIREBALL;
 }

@@ -27,7 +27,7 @@ public:
     virtual const SoundEvent* getFlopSound();
     virtual void customServerAiStep();
     virtual ResourceLocation* getDefaultLootTable();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 };
 
 #endif

@@ -131,7 +131,7 @@ unsigned int Cow::GetInteractTooltip(const EntityTooltipDataHolder& tooltipData)
     return Animal::GetInteractTooltip(tooltipData);
 }
 
-unsigned long long Cow::GetType()
+uint64_t Cow::GetType()
 {
     return EntityType::COW;
 }

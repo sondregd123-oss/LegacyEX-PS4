@@ -143,7 +143,7 @@ public:
     virtual void updateInvisibilityStatus();
     virtual bool generatesBubbles();
     virtual void setAirSupply(int airSupply);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     virtual void thunderHit(const LightningBolt* lightningBolt);
 
     long long mLastHit;

@@ -574,7 +574,7 @@ Entity* FireworksRocketEntity::create(Level* level)
     return new FireworksRocketEntity(level);
 }
 
-unsigned long long FireworksRocketEntity::GetType()
+uint64_t FireworksRocketEntity::GetType()
 {
     return EntityType::FIREWORKS_ROCKET_ENTITY;
 }

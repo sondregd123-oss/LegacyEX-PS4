@@ -539,7 +539,7 @@ boost::shared_ptr<BlockEntity> FurnaceBlockEntity::clone()
     return result;
 }
 
-unsigned long long FurnaceBlockEntity::GetType()
+uint64_t FurnaceBlockEntity::GetType()
 {
     return BlockEntityType::FURNACE;
 }

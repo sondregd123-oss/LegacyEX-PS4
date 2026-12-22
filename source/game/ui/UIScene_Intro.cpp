@@ -13,8 +13,17 @@
 
 uint8_t g_introRunning = 0;
 
+#ifdef PC_PS4
+#include <stdio.h>
+extern "C" double PcPs4Seconds();
+#endif
+
 UIScene_Intro::UIScene_Intro(int sceneType, void*, UILayer* layer) : UIScene(sceneType, layer)
 {
+#ifdef PC_PS4
+    printf("[ps4] intro: Mojang logo scene created (%.2f s)\n", PcPs4Seconds());
+    fflush(stdout);
+#endif
     initialiseMovie();
     m_inputHandled = false;
     m_introFocus = false;

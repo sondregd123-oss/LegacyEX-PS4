@@ -388,7 +388,7 @@ bool Pig::removeWhenFarAway()
     return Animal::removeWhenFarAway() && !hasSaddle();
 }
 
-unsigned long long Pig::GetType()
+uint64_t Pig::GetType()
 {
     return EntityType::PIG;
 }

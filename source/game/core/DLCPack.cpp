@@ -1,3 +1,4 @@
+#include "game/core/StringConversion.hpp"
 #include "game/core/DLCPack.hpp"
 
 #include <algorithm>
@@ -348,11 +349,17 @@ void DLCPack::addParameter(DLCManager::EDLCParameterType type, const std::wstrin
     }
     else if (type == DLCManager::eDLCParameterType_PackID)
     {
+#ifdef PC_PS4
+        // Wide streams read every number as 0 on the PS4 (see _fromString), which gave all DLC
+        // texture packs id 0, the default pack's id.
+        unsigned int packId = _fromString<unsigned int>(value);
+#else
         unsigned int packId = 0;
         std::wstringstream stream;
         stream.setf(std::ios_base::dec, std::ios_base::basefield);
         stream << value.c_str();
         stream >> packId;
+#endif
 #ifdef MINECRAFT_PC
         if (m_pcLauncherPack && !gApp.mDLCManager.PcPackIdFree(this, packId))
         {
@@ -370,11 +377,8 @@ void DLCPack::addParameter(DLCManager::EDLCParameterType type, const std::wstrin
     }
     else if (type == DLCManager::eDLCParameterType_PackVersion)
     {
-        unsigned int version = 0;
-        std::wstringstream stream;
-        stream.setf(std::ios_base::dec, std::ios_base::basefield);
-        stream << value.c_str();
-        stream >> version;
+        // _fromString: wide streams read numbers as 0 on the PS4
+        unsigned int version = _fromString<unsigned int>(value);
         SetPackVersion(version);
     }
     else

@@ -455,7 +455,7 @@ boost::shared_ptr<BlockEntity> ShulkerBoxBlockEntity::clone()
     return result;
 }
 
-unsigned long long ShulkerBoxBlockEntity::GetType()
+uint64_t ShulkerBoxBlockEntity::GetType()
 {
     return BlockEntityType::SHULKER_BOX;
 }

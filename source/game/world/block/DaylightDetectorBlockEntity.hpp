@@ -13,7 +13,7 @@ public:
     static BlockEntity* create();
     virtual boost::shared_ptr<BlockEntity> clone();
     virtual void tick();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 };
 
 #endif

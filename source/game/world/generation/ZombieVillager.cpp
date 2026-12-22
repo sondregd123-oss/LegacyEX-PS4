@@ -275,7 +275,7 @@ not_null_ptr<ItemInstance> ZombieVillager::getSkull()
     return ItemInstance::EMPTY;
 }
 
-unsigned long long ZombieVillager::GetType()
+uint64_t ZombieVillager::GetType()
 {
     return EntityType::ZOMBIE_VILLAGER;
 }

@@ -9,8 +9,83 @@
 #include <string.h>
 #include <vpad/input.h>
 
+#ifdef PC_PS4
+#include <orbis/CommonDialog.h>
+#include <orbis/ImeDialog.h>
+#include <orbis/Sysmodule.h>
+#include <orbis/UserService.h>
+#endif
+
 namespace
 {
+#ifdef PC_PS4
+// The PS4's own on-screen keyboard (sceImeDialog). When it can't be opened the game's drawn keyboard is used.
+bool s_imeOpen = false;
+char16_t s_imeText[513] = {0};
+const char16_t s_imeTitle[] = u"Minecraft";
+
+bool Ps4KeyboardOpen(const char16_t* initialText, unsigned int maxLength)
+{
+    static bool s_ready = false;
+    if (!s_ready)
+    {
+        sceSysmoduleLoadModule(ORBIS_SYSMODULE_IME_DIALOG);
+        sceCommonDialogInitialize();
+        s_ready = true;
+    }
+    if (maxLength == 0 || maxLength > 512)
+        maxLength = 512;
+    memset(s_imeText, 0, sizeof(s_imeText));
+    for (unsigned int i = 0; initialText != 0 && initialText[i] != 0 && i < maxLength; ++i)
+        s_imeText[i] = initialText[i];
+    int32_t user = -1;
+    sceUserServiceGetInitialUser(&user);
+    OrbisImeDialogSetting setting;
+    memset(&setting, 0, sizeof(setting));
+    setting.userId = static_cast<uint32_t>(user);
+    setting.type = ORBIS_TYPE_DEFAULT;
+    setting.enterLabel = ORBIS_BUTTON_LABEL_DEFAULT;
+    setting.maxTextLength = maxLength;
+    setting.inputTextBuffer = reinterpret_cast<wchar_t*>(s_imeText);
+    setting.posx = 960.0f;
+    setting.posy = 540.0f;
+    setting.horizontalAlignment = ORBIS_H_CENTER;
+    setting.verticalAlignment = ORBIS_V_CENTER;
+    setting.title = reinterpret_cast<const wchar_t*>(s_imeTitle);
+    const int32_t result = sceImeDialogInit(&setting, 0);
+    printf("[ps4] keyboard: PS4 keyboard %s (0x%x)\n", result == 0 ? "opened" : "failed, using the drawn one",
+           static_cast<unsigned int>(result));
+    fflush(stdout);
+    s_imeOpen = result == 0;
+    return s_imeOpen;
+}
+
+// Pending until the player closes the keyboard.
+PcTextEntryResult Ps4KeyboardPoll()
+{
+    if (sceImeDialogGetStatus() != ORBIS_DIALOG_STATUS_STOPPED)
+        return ePcTextEntry_Pending;
+    OrbisDialogResult result;
+    memset(&result, 0, sizeof(result));
+    sceImeDialogGetResult(&result);
+    sceImeDialogTerm();
+    s_imeOpen = false;
+    return result.endstatus == ORBIS_DIALOG_OK ? ePcTextEntry_Accepted : ePcTextEntry_Cancelled;
+}
+
+void Ps4KeyboardClose()
+{
+    if (!s_imeOpen)
+        return;
+    if (sceImeDialogGetStatus() == ORBIS_DIALOG_STATUS_RUNNING)
+        sceImeDialogAbort();
+    sceImeDialogTerm();
+    s_imeOpen = false;
+}
+
+bool s_imeUsed = false;
+#endif
+
 nn::swkbd::State s_keyboardState = nn::swkbd::State::Hidden;
 PcTextEntryResult s_keyboardResult = ePcTextEntry_Pending;
 nn::erreula::State s_errorViewerState = nn::erreula::State::Hidden;
@@ -103,6 +178,15 @@ bool Create(const CreateArg&)
 bool AppearInputForm(const AppearArg& arg)
 {
     int maxLength = arg.inputFormArg.maxTextLength;
+#ifdef PC_PS4
+    s_imeUsed = Ps4KeyboardOpen(arg.inputFormArg.initialText, maxLength > 0 ? static_cast<unsigned int>(maxLength) : 64u);
+    if (s_imeUsed)
+    {
+        s_keyboardResult = ePcTextEntry_Pending;
+        s_keyboardState = State::Visible;
+        return true;
+    }
+#endif
     PcTextEntryBegin(arg.inputFormArg.initialText, maxLength > 0 ? static_cast<unsigned int>(maxLength) : 64u);
     PcTextKeyboardBegin();
     s_keyboardResult = ePcTextEntry_Pending;
@@ -112,6 +196,14 @@ bool AppearInputForm(const AppearArg& arg)
 
 bool DisappearInputForm()
 {
+#ifdef PC_PS4
+    if (s_imeUsed)
+    {
+        Ps4KeyboardClose();
+        s_keyboardState = State::Hidden;
+        return true;
+    }
+#endif
     PcTextEntryEnd();
     s_keyboardState = State::Hidden;
     return true;
@@ -119,6 +211,14 @@ bool DisappearInputForm()
 
 void Calc(const ControllerInfo& info)
 {
+#ifdef PC_PS4
+    if (s_imeUsed)
+    {
+        if (s_imeOpen)
+            s_keyboardResult = Ps4KeyboardPoll();
+        return;
+    }
+#endif
     uint32_t hold = 0;
     uint32_t trigger = 0;
     float stickX = 0.0f;
@@ -190,6 +290,10 @@ bool IsDecideCancelButton(bool*)
 
 const char16_t* GetInputFormString()
 {
+#ifdef PC_PS4
+    if (s_imeUsed)
+        return s_imeText;
+#endif
     return PcTextEntryActive() ? PcTextEntryText() : s_emptyText;
 }
 

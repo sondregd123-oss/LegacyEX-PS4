@@ -130,7 +130,8 @@
     X(PFNGLCLEARBUFFERDATAPROC, ClearBufferData) \
     X(PFNGLCLEARTEXIMAGEPROC, ClearTexImage) \
     X(PFNGLDISPATCHCOMPUTEPROC, DispatchCompute) \
-    X(PFNGLMEMORYBARRIERPROC, MemoryBarrier)
+    X(PFNGLMEMORYBARRIERPROC, MemoryBarrier) \
+    X(PFNGLSHADERBINARYPROC, ShaderBinary)
 
 namespace PcGl
 {

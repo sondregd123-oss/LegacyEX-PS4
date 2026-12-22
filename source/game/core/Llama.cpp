@@ -568,7 +568,7 @@ bool Llama::canEatGrass() const
 {
     return false;
 }
-unsigned long long Llama::GetType()
+uint64_t Llama::GetType()
 {
     return EntityType::LLAMA;
 }

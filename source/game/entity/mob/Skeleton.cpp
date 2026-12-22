@@ -92,7 +92,7 @@ boost::shared_ptr<Arrow> Skeleton::getArrow(float distanceFactor)
     return arrow;
 }
 
-unsigned long long Skeleton::GetType()
+uint64_t Skeleton::GetType()
 {
     return EntityType::SKELETON;
 }

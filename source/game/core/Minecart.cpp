@@ -1142,7 +1142,7 @@ boost::shared_ptr<Entity> Minecart::getControllingPassenger()
     return boost::shared_ptr<Entity>();
 }
 
-unsigned long long Minecart::GetType()
+uint64_t Minecart::GetType()
 {
     return EntityType::MINECART;
 }

@@ -24,6 +24,8 @@
 #include "platform/pc/PcProfiler.hpp"
 #include "platform/pc/PcScripts.hpp"
 #include "platform/pc/PcWorldLauncher.hpp"
+#include "platform/pc/PcPs4.hpp"
+#include <sys/stat.h>
 
 #include "game/client/audio/SoundEngine.hpp"
 #include "game/client/render/Renderer.hpp"
@@ -87,6 +89,10 @@ extern CConsoleMinecraftApp gApp;
 extern "C" void PcStartupLog(const char* text);
 extern char* gHeapStart;
 extern char* gHeapEnd;
+#endif
+
+#ifdef PC_PS4
+std::string PcPs4InitialUserName();
 #endif
 
 namespace
@@ -320,6 +326,20 @@ void FindContentRoot()
     }
 }
 
+#ifdef PC_PS4
+// Player 1 is called by the PSN online ID of the user who started the game. Runs even though the
+// PS4 start-up passes its own options (which skip ApplyLauncherName).
+bool ApplyPs4Name()
+{
+    const std::string online = PcPs4InitialUserName();
+    if (online.empty())
+        return false;
+    PcSetPlayerName(online);
+    printf("[ps4] name: player 1 is the signed-in PS4 user\n");
+    return true;
+}
+#endif
+
 void ApplyLauncherName()
 {
     FILE* fp = fopen("username.txt", "rb");
@@ -359,8 +379,13 @@ bool ParseArguments(int argc, char** argv, LaunchOptions* opts)
         }
         ownOptions = ownOptions || strncmp(argv[i], "--", 2) == 0;
     }
+#ifdef PC_PS4
+    if (!ApplyPs4Name() && !ownOptions)
+        ApplyLauncherName();
+#else
     if (!ownOptions)
         ApplyLauncherName();
+#endif
     std::string launcherIp;
     std::string launcherPort;
     for (int i = 1; i < argc; ++i)
@@ -606,24 +631,43 @@ void MarkAddOnsOwned()
     }
 }
 
+#ifdef PC_PS4
+extern "C" double PcPs4Seconds();
+#define PC_PS4_BOOT_STEP(text) (printf("[pc] boot step %s (%.2f s)\n", text, PcPs4Seconds()), fflush(stdout))
+#else
+#define PC_PS4_BOOT_STEP(text) ((void)0)
+#endif
+
 void Boot(bool* noSpaceForSaveQuota)
 {
     ShutdownManager::Initialise();
+    PC_PS4_BOOT_STEP("01 ShutdownManager::Initialise();");
     C4JThreadImpl::SetMainThreadID();
+    PC_PS4_BOOT_STEP("02 C4JThreadImpl::SetMainThreadID();");
     Compression::CreateNewThreadStorage();
+    PC_PS4_BOOT_STEP("03 Compression::CreateNewThreadStorage();");
     gRenderer->Initialise();
+    PC_PS4_BOOT_STEP("04 gRenderer->Initialise();");
     g_pInput->Initialise(1, 0x3d, 0x17);
+    PC_PS4_BOOT_STEP("05 g_pInput->Initialise(1, 0x3d, 0x17);");
 
     DefineActions();
+    PC_PS4_BOOT_STEP("06 DefineActions();");
     g_pInput->SetJoypadMapArraySetupComplete();
+    PC_PS4_BOOT_STEP("07 g_pInput->SetJoypadMapArraySetupComplete();");
     g_pInput->SetKeyRepeatRate(0.3f, 0.2f);
+    PC_PS4_BOOT_STEP("08 g_pInput->SetKeyRepeatRate(0.3f, 0.2f);");
     g_pInput->SetDeadzoneAndMovementRange(0, 20000, 0x7fff);
+    PC_PS4_BOOT_STEP("09 g_pInput->SetDeadzoneAndMovementRange(0, 20000, 0x7fff);");
 
     gApp.loadMediaArchive();
+    PC_PS4_BOOT_STEP("10 gApp.loadMediaArchive();");
     gApp.InitialiseDLCInfo();
+    PC_PS4_BOOT_STEP("11 gApp.InitialiseDLCInfo();");
     if (gApp.ReadProductCodes() == 0)
         gApp.FatalLoadError(L"ReadProductCodes");
     MarkAddOnsOwned();
+    PC_PS4_BOOT_STEP("12 MarkAddOnsOwned();");
 
     switch (gApp.GetProductSKU())
     {
@@ -638,59 +682,95 @@ void Boot(bool* noSpaceForSaveQuota)
         break;
     }
     L10N::loadStringTable();
+    PC_PS4_BOOT_STEP("13 L10N::loadStringTable();");
     g_pInput->SetCircleCrossSwapped(true);
+    PC_PS4_BOOT_STEP("14 g_pInput->SetCircleCrossSwapped(true);");
 
     gConsoleUIController.init(gRenderer->IsWidescreen() ? 1280 : 640, gRenderer->IsWidescreen() ? 720 : 480);
+    PC_PS4_BOOT_STEP("15 gConsoleUIController.init(gRenderer->IsWidescreen() ? 1280 :");
     gApp.CommerceInit();
+    PC_PS4_BOOT_STEP("16 gApp.CommerceInit();");
     gApp.InitTime();
+    PC_PS4_BOOT_STEP("17 gApp.InitTime();");
     static unsigned int s_profileDefaults[5];
     gProfile->Initialise(L"", L"", 0x22, 5, 4, s_profileDefaults, 0x1e60, &gApp.mGameDefinedDataChangedBitmask);
+    PC_PS4_BOOT_STEP("18 gProfile->Initialise(L\"\", L\"\", 0x22, 5, 4, s_profileDefaults");
     gProfile->SetSignInChoicesCallback(CConsoleMinecraftApp::RequestSignInUIChoices);
+    PC_PS4_BOOT_STEP("19 gProfile->SetSignInChoicesCallback(CConsoleMinecraftApp::Req");
     gProfile->SetOnAwardHandler(PopupToast, 0);
+    PC_PS4_BOOT_STEP("20 gProfile->SetOnAwardHandler(PopupToast, 0);");
     RegisterAwardsWithProfileManager();
+    PC_PS4_BOOT_STEP("21 RegisterAwardsWithProfileManager();");
 
     gStorage->Init(0, L10N::GetString(0xc0b26be6), "savegame.dat", 51000000,
                    CConsoleMinecraftApp::DisplaySavingMessageWiiU, &gApp, "", noSpaceForSaveQuota);
     gApp.SetNoSpaceForSaveQuota(*noSpaceForSaveQuota);
+    PC_PS4_BOOT_STEP("22 gApp.SetNoSpaceForSaveQuota(*noSpaceForSaveQuota);");
     gProfile->LoadAllMiiData();
+    PC_PS4_BOOT_STEP("23 gProfile->LoadAllMiiData();");
     gProfile->SetSignInChangeCallback((CProfile::SignInChangeHandler)CMinecraftApp::SignInChangeCallback, &gApp);
+    PC_PS4_BOOT_STEP("24 gProfile->SetSignInChangeCallback((CProfile::SignInChangeHan");
     gProfile->SetProfileReadErrorCallback(CMinecraftApp::ProfileReadErrorCallback, &gApp);
+    PC_PS4_BOOT_STEP("25 gProfile->SetProfileReadErrorCallback(CMinecraftApp::Profile");
 
     static unsigned int s_storageProfileDefaults[5];
     gStorage->InitialiseGenericData();
+    PC_PS4_BOOT_STEP("26 gStorage->InitialiseGenericData();");
     gStorage->InitialiseProfileData(0x22, 5, 4, s_storageProfileDefaults, 0x1e60,
                                     &gApp.mGameDefinedDataChangedBitmask);
     gStorage->SetDefaultOptionsCallback(CMinecraftApp::DefaultOptionsCallback, &gApp);
+    PC_PS4_BOOT_STEP("27 gStorage->SetDefaultOptionsCallback(CMinecraftApp::DefaultOp");
     gStorage->SetOptionsDataCallback(CMinecraftApp::OptionsDataCallback, &gApp);
+    PC_PS4_BOOT_STEP("28 gStorage->SetOptionsDataCallback(CMinecraftApp::OptionsDataC");
     gStorage->SetOldProfileVersionCallback(GameSettings::OldProfileVersionCallback, &gApp);
+    PC_PS4_BOOT_STEP("29 gStorage->SetOldProfileVersionCallback(GameSettings::OldProf");
     gStorage->SetGameSaveFolderPrefix("");
+    PC_PS4_BOOT_STEP("30 gStorage->SetGameSaveFolderPrefix(\"\");");
     gStorage->SetMaxSaves(99);
+    PC_PS4_BOOT_STEP("31 gStorage->SetMaxSaves(99);");
     arrayWithLength<unsigned char> thumb = gApp.getArchiveFile(L"DefaultSaveThumbnail64x64.png", false);
+    PC_PS4_BOOT_STEP("32 arrayWithLength<unsigned char> thumb = gApp.getArchiveFile(L");
     gStorage->SetDefaultImages(0, 0, 0, 0, thumb.data, thumb.length);
+    PC_PS4_BOOT_STEP("33 gStorage->SetDefaultImages(0, 0, 0, 0, thumb.data, thumb.len");
     gStorage->SetIncompleteSaveCallback(CConsoleMinecraftApp::Callback_SaveGameIncomplete, &gApp);
+    PC_PS4_BOOT_STEP("34 gStorage->SetIncompleteSaveCallback(CConsoleMinecraftApp::Ca");
     if (thumb.data != 0)
         delete[] thumb.data;
     gStorage->SetSaveTitle(L"Default Save");
+    PC_PS4_BOOT_STEP("35 gStorage->SetSaveTitle(L\"Default Save\");");
     gStorage->SetOpenDirFn(OpenDir);
+    PC_PS4_BOOT_STEP("36 gStorage->SetOpenDirFn(OpenDir);");
     gStorage->SetReadDirFn(ReadDir);
+    PC_PS4_BOOT_STEP("37 gStorage->SetReadDirFn(ReadDir);");
     gStorage->SetCloseDirFn(CloseDir);
+    PC_PS4_BOOT_STEP("38 gStorage->SetCloseDirFn(CloseDir);");
     gStorage->SetDLCPackageRoot("DLCDrive");
+    PC_PS4_BOOT_STEP("39 gStorage->SetDLCPackageRoot(\"DLCDrive\");");
 
     CreateMainThreadStorage();
+    PC_PS4_BOOT_STEP("40 CreateMainThreadStorage();");
 
     Minecraft::main();
+    PC_PS4_BOOT_STEP("41 Minecraft::main();");
     gApp.InitGameSettings();
+    PC_PS4_BOOT_STEP("42 gApp.InitGameSettings();");
     gStorage->ReadFromProfile(0, 0);
+    PC_PS4_BOOT_STEP("43 gStorage->ReadFromProfile(0, 0);");
     gProfile->SetUpsellCallback(reinterpret_cast<CProfile::UpsellHandler>(CMinecraftApp::UpsellReturnedCallback),
                                 &gApp);
     gApp.InitialiseTips();
+    PC_PS4_BOOT_STEP("44 gApp.InitialiseTips();");
     g_pLeaderboardManager->OpenSession();
+    PC_PS4_BOOT_STEP("45 g_pLeaderboardManager->OpenSession();");
     CGameNetworkManager::sInstance.Initialise();
+    PC_PS4_BOOT_STEP("46 CGameNetworkManager::sInstance.Initialise();");
     CGameNetworkManager::sInstance.SetLocalGame(true);
+    PC_PS4_BOOT_STEP("47 CGameNetworkManager::sInstance.SetLocalGame(true);");
     if (*noSpaceForSaveQuota)
         g_pInput->RequestErrorViewer(1, kStorageFullErrorCode,
                                      reinterpret_cast<C_4JInput::ErrorViewerCallback>(DeviceFullErrorReturn), 0);
     C_AOC::getInstance()->Init();
+    PC_PS4_BOOT_STEP("48 C_AOC::getInstance()->Init();");
 }
 
 void ApplyGameKeys(Minecraft* mc, int pad)
@@ -865,6 +945,46 @@ void RunFrame(Minecraft* minecraft)
 
 int main(int argc, char** argv)
 {
+#ifdef PC_PS4
+    PcPs4Step("2/5: main started");
+    // The PS4 launcher passes no arguments. Game files ship in the package (/app0, read-only);
+    // saves go in the first writable data folder. The renderer draws through PS4GL_GNM
+    // (PcOsWindowPosix.cpp).
+    static std::string ps4Save = PcPs4DataRoot().empty() ? std::string() : PcPs4DataRoot() + "/save";
+    static char* ps4Args[] = {const_cast<char*>("eboot.bin"), const_cast<char*>("--content"),
+                              const_cast<char*>("/app0/content"), const_cast<char*>("--save"),
+                              const_cast<char*>(ps4Save.c_str()), const_cast<char*>("--no-mods"),
+                              const_cast<char*>("--no-native-mods"), 0};
+    if (ps4Save.empty())
+    {
+        PcPs4Notify("LegacyEX: stopping, nowhere to keep saves");
+        PcOsExitImmediately(1);
+    }
+    mkdir(ps4Save.c_str(), 0777);
+    if (argc <= 1)
+    {
+        argc = static_cast<int>(sizeof(ps4Args) / sizeof(ps4Args[0])) - 1;
+        argv = ps4Args;
+        // For testing: extra options, separated by spaces or new lines, from an optional
+        // /app0/legacyex-args.txt (packages for the console don't include it).
+        static std::vector<std::string> extraArgs;
+        static std::vector<char*> allArgs;
+        if (FILE* argsFile = fopen("/app0/legacyex-args.txt", "r"))
+        {
+            char word[512];
+            while (fscanf(argsFile, "%511s", word) == 1)
+                extraArgs.push_back(word);
+            fclose(argsFile);
+            allArgs.assign(argv, argv + argc);
+            for (std::string& arg : extraArgs)
+                allArgs.push_back(const_cast<char*>(arg.c_str()));
+            allArgs.push_back(0);
+            argc = static_cast<int>(allArgs.size()) - 1;
+            argv = &allArgs[0];
+            printf("[ps4] %d extra options from legacyex-args.txt\n", static_cast<int>(extraArgs.size()));
+        }
+    }
+#endif
     bool terminal = false;
     bool dedicated = false;
     for (int i = 1; i < argc; ++i)
@@ -888,10 +1008,18 @@ int main(int argc, char** argv)
                " [--join [HOST]] [--leave SECONDS] [--log-input] [--accept-eula] [--seconds N] [--hidden | --headless] [--screenshot FILE]"
                " [--profile [MS]] [--profile-gpu] [--audio-capture FILE] [--mic-file WAV] [--mic-test] [--voice-chat]\n",
                argv[0]);
+#ifdef PC_PS4
+        PcPs4Notify("LegacyEX: bad launch arguments");
+#endif
         return 2;
     }
     if (!PcPrepareSaveRoot())
+    {
+#ifdef PC_PS4
+        PcPs4Notify("LegacyEX: save folder not usable");
+#endif
         return 1;
+    }
     PcModsLoad();
     PcContentInitialise();
     if (!options.connectAddress.empty())
@@ -925,12 +1053,22 @@ int main(int argc, char** argv)
 #endif
     fflush(stdout);
     bool noSpaceForSaveQuota = false;
+#ifdef PC_PS4
+    PcPs4Step("4/5: booting game");
+#endif
     Boot(&noSpaceForSaveQuota);
     PcSettingsApplyDisplay();
     PcScriptsClientLoad();
     PcNativeModsLoad();
     Minecraft* minecraft = Minecraft::GetInstance();
+#ifdef PC_PS4
+    printf("[pc] boot complete; entering main loop (%.2f s)\n", PcPs4Seconds());
+#else
     printf("[pc] boot complete; entering main loop\n");
+#endif
+#ifdef PC_PS4
+    PcPs4Step("5/5: running");
+#endif
 #ifdef _WIN32
     PcStartupLog("main: boot complete");
 #endif

@@ -649,7 +649,7 @@ void Rabbit::handleEntityEvent(unsigned char event, int data)
     Animal::handleEntityEvent(event, data);
 }
 
-unsigned long long Rabbit::GetType()
+uint64_t Rabbit::GetType()
 {
     return EntityType::RABBIT;
 }

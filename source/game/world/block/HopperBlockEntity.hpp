@@ -79,7 +79,7 @@ public:
     static bool suckInItems(Hopper* hopper);
     bool isFullContainer(boost::shared_ptr<Container> container, const Direction* direction);
     virtual std::wstring getDisplayName();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     NonNullList<not_null_ptr<ItemInstance> > mItems;

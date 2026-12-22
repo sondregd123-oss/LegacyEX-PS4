@@ -176,7 +176,7 @@ bool PigZombie::isPreventingPlayerRest(boost::shared_ptr<Player>)
     return isAngry();
 }
 
-unsigned long long PigZombie::GetType()
+uint64_t PigZombie::GetType()
 {
     return EntityType::PIG_ZOMBIE;
 }

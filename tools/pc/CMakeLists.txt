@@ -99,6 +99,10 @@ target_include_directories(pc_game_flags INTERFACE
     "${DEPS}/stb"
     "${REPO_ROOT}/tools/build/third_party/rapidxml")
 target_include_directories(pc_game_flags SYSTEM INTERFACE "${DEPS}/boost")
+if(PC_PS4)
+    # Desktop GL declarations for the renderer until it is ported to GLES (Piglet).
+    target_include_directories(pc_game_flags SYSTEM INTERFACE "${REPO_ROOT}/tools/ps4/include")
+endif()
 if(WIN32)
     target_include_directories(pc_game_flags SYSTEM INTERFACE "${SOURCE_ROOT}/platform/pc/compat/win32")
 endif()
@@ -117,7 +121,10 @@ if(PC_WUT_TYPES)
         list(REMOVE_ITEM COREINIT_ENTRIES filesystem.h)
         foreach(entry ${COREINIT_ENTRIES})
             if(NOT EXISTS "${WUT_TYPES_DIR}/coreinit/${entry}")
-                file(CREATE_LINK "${DEPS}/wut/include/coreinit/${entry}" "${WUT_TYPES_DIR}/coreinit/${entry}" SYMBOLIC)
+                file(CREATE_LINK "${DEPS}/wut/include/coreinit/${entry}" "${WUT_TYPES_DIR}/coreinit/${entry}" SYMBOLIC RESULT link_result)
+                if(NOT link_result EQUAL 0)
+                    file(COPY "${DEPS}/wut/include/coreinit/${entry}" DESTINATION "${WUT_TYPES_DIR}/coreinit")
+                endif()
             endif()
         endforeach()
         file(READ "${DEPS}/wut/include/coreinit/filesystem.h" WUT_TEXT)
@@ -127,7 +134,11 @@ if(PC_WUT_TYPES)
     endif()
     foreach(entry ${WUT_ENTRIES})
         if(NOT EXISTS "${WUT_TYPES_DIR}/${entry}")
-            file(CREATE_LINK "${DEPS}/wut/include/${entry}" "${WUT_TYPES_DIR}/${entry}" SYMBOLIC)
+            file(CREATE_LINK "${DEPS}/wut/include/${entry}" "${WUT_TYPES_DIR}/${entry}" SYMBOLIC RESULT link_result)
+            if(NOT link_result EQUAL 0)
+                # Windows without symlink rights: copy the file or whole folder instead.
+                file(COPY "${DEPS}/wut/include/${entry}" DESTINATION "${WUT_TYPES_DIR}")
+            endif()
         endif()
     endforeach()
     target_include_directories(pc_game_flags SYSTEM INTERFACE "${WUT_TYPES_DIR}")
@@ -160,6 +171,10 @@ list(REMOVE_ITEM GAME_SOURCES "${SOURCE_ROOT}/game/core/PIXNamedEvents.cpp")
 add_library(mcgame STATIC ${GAME_SOURCES})
 target_link_libraries(mcgame PUBLIC pc_game_flags pc_png pc_zlib)
 set(PC_HOOK_FLAG -fpatchable-function-entry=5)
+if(PC_PS4)
+    # Entry padding only serves native-mod hooks (off on the PS4) and adds ~47k load-time relocations.
+    set(PC_HOOK_FLAG)
+endif()
 target_compile_options(mcgame PRIVATE ${PC_HOOK_FLAG})
 
 set(PC_SHARED_UNITS
@@ -184,8 +199,40 @@ foreach(unit ${PC_SHARED_UNITS})
 endforeach()
 
 file(GLOB PC_PLATFORM_SOURCES CONFIGURE_DEPENDS "${SOURCE_ROOT}/platform/pc/*.cpp" "${SOURCE_ROOT}/platform/pc/shaderpack/*.cpp")
+if(PC_PS4)
+    # Link PcPs4.cpp first so its start-up notification and crash handler run before every
+    # other static constructor, and PcPs4Wide.cpp ahead of the libraries whose 4-byte wchar_t
+    # functions it replaces.
+    list(REMOVE_ITEM PC_PLATFORM_SOURCES "${SOURCE_ROOT}/platform/pc/PcPs4.cpp"
+         "${SOURCE_ROOT}/platform/pc/PcPs4Wide.cpp" "${SOURCE_ROOT}/platform/pc/PcPs4Threads.cpp")
+    list(PREPEND PC_PLATFORM_SOURCES "${SOURCE_ROOT}/platform/pc/PcPs4.cpp"
+         "${SOURCE_ROOT}/platform/pc/PcPs4Wide.cpp" "${SOURCE_ROOT}/platform/pc/PcPs4Threads.cpp")
+    # PS4GL_GNM (MIT, vendor/ps4gl): OpenGL ES-style driver on GNM that the PS4 window layer
+    # (PcOsWindowPosix.cpp) and the GL shims (PcPs4Gl.cpp) run the renderer on.
+    list(APPEND PC_PLATFORM_SOURCES "${SOURCE_ROOT}/vendor/ps4gl/src/ps4gl.cpp")
+    # The PS4 has no shader compiler: build platform/pc/ps4shaders with PS4GL_GNM's offline
+    # compiler (LLVM's AMDGPU target from PS4_LLVM_BIN) and embed the binaries.
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    file(GLOB PC_PS4_SHADER_FILES CONFIGURE_DEPENDS "${SOURCE_ROOT}/platform/pc/ps4shaders/*")
+    file(GLOB PC_PS4_SHADER_TOOLS CONFIGURE_DEPENDS "${SOURCE_ROOT}/vendor/ps4gl/tools/*.py"
+         "${SOURCE_ROOT}/vendor/ps4gl/shaders/*.h")
+    set(PC_PS4_SHADER_SOURCE "${CMAKE_CURRENT_BINARY_DIR}/ps4shaders/PcPs4Shaders.cpp")
+    add_custom_command(OUTPUT "${PC_PS4_SHADER_SOURCE}"
+        COMMAND ${CMAKE_COMMAND} -E env "PS4_LLVM_BIN=$ENV{PS4_LLVM_BIN}"
+                "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/../ps4/build_shaders.py"
+                "${SOURCE_ROOT}/platform/pc/ps4shaders" "${CMAKE_CURRENT_BINARY_DIR}/ps4shaders"
+                "${PC_PS4_SHADER_SOURCE}"
+        DEPENDS ${PC_PS4_SHADER_FILES} ${PC_PS4_SHADER_TOOLS} "${CMAKE_CURRENT_SOURCE_DIR}/../ps4/build_shaders.py"
+        COMMENT "Compiling PS4 shaders"
+        VERBATIM)
+    list(APPEND PC_PLATFORM_SOURCES "${PC_PS4_SHADER_SOURCE}")
+endif()
 add_executable(MinecraftPC ${PC_PLATFORM_SOURCES} ${PC_SHARED_SOURCES})
 target_compile_options(MinecraftPC PRIVATE ${PC_HOOK_FLAG})
+if(PC_PS4)
+    target_include_directories(MinecraftPC PRIVATE "${SOURCE_ROOT}/vendor/ps4gl/include"
+                               "${SOURCE_ROOT}/vendor/ps4gl/src")
+endif()
 file(GLOB PC_KEYBOARD_GLYPHS CONFIGURE_DEPENDS "${SOURCE_ROOT}/platform/pc/glyphs/keyboard/*.png")
 set(PC_KEYBOARD_GLYPH_SOURCE "${CMAKE_CURRENT_BINARY_DIR}/PcKeyboardGlyphData.cpp")
 add_custom_command(OUTPUT "${PC_KEYBOARD_GLYPH_SOURCE}"
@@ -208,8 +255,17 @@ add_custom_command(OUTPUT "${PC_CONTENT_VERSION_SOURCE}" "${PC_NATIVE_SDK_DIR}/P
             "${CMAKE_CURRENT_SOURCE_DIR}/header-hash.cmake"
     VERBATIM)
 target_sources(MinecraftPC PRIVATE "${PC_CONTENT_VERSION_SOURCE}")
-target_link_libraries(MinecraftPC PRIVATE pc_game_flags -Wl,--whole-archive mcgame -Wl,--no-whole-archive pc_png pc_zlib pc_lua pc_opus pc_audio_decoders)
-target_link_options(MinecraftPC PRIVATE -fuse-ld=lld -Wl,--no-gc-sections -Wl,--error-limit=0)
+if(PC_PS4)
+    # The PS4 toolchain file links with ld.lld directly, so linker flags carry no -Wl, prefix.
+    target_link_libraries(MinecraftPC PRIVATE pc_game_flags --whole-archive mcgame --no-whole-archive pc_png pc_zlib pc_lua pc_opus pc_audio_decoders)
+    # --allow-multiple-definition: PcPs4Wide.cpp and PcPs4Threads.cpp replace functions that
+    # libc++ and musl objects pulled in for other symbols also define; the first definition (ours,
+    # linked ahead of the libraries) is used.
+    target_link_options(MinecraftPC PRIVATE --no-gc-sections --error-limit=0 --allow-multiple-definition)
+else()
+    target_link_libraries(MinecraftPC PRIVATE pc_game_flags -Wl,--whole-archive mcgame -Wl,--no-whole-archive pc_png pc_zlib pc_lua pc_opus pc_audio_decoders)
+    target_link_options(MinecraftPC PRIVATE -fuse-ld=lld -Wl,--no-gc-sections -Wl,--error-limit=0)
+endif()
 if(WIN32)
     target_sources(MinecraftPC PRIVATE "${SOURCE_ROOT}/vendor/dlmalloc.cpp")
     enable_language(RC)
@@ -235,6 +291,15 @@ if(WIN32)
     add_custom_command(TARGET MinecraftPC POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E create_symlink MinecraftPC.exe Minecraft.Client.exe
         WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+elseif(PC_PS4)
+    # Turn the ELF into a PS4 fake-signed executable.
+    find_program(PC_CREATE_FSELF NAMES create-fself create-fself.exe
+                 PATHS "${OO_PS4_TOOLCHAIN}/bin/windows" "${OO_PS4_TOOLCHAIN}/bin/linux" NO_DEFAULT_PATH REQUIRED)
+    add_custom_command(TARGET MinecraftPC POST_BUILD
+        COMMAND "${PC_CREATE_FSELF}" -in "$<TARGET_FILE:MinecraftPC>" --out "${CMAKE_BINARY_DIR}/MinecraftPC.oelf"
+                --eboot "${CMAKE_BINARY_DIR}/eboot.bin" --paid 0x3800000000000011
+        WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+        VERBATIM)
 else()
     target_link_libraries(MinecraftPC PRIVATE pthread)
 endif()

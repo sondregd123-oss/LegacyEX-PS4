@@ -36,9 +36,16 @@ static void RewritePlatformName(std::wstring& text)
         {L"Wii U Edition", L"Legacy Edition"},
         {L"the Wii U console game", L"Legacy Edition"},
         {L"Minecraft on the Wii U console", L"Minecraft: Legacy Edition"},
+#ifdef PC_PS4
+        {L"your Wii U console", L"your PS4"},
+        {L"their Wii U console", L"their PS4"},
+        {L"same Wii U console", L"same PS4"},
+        {L"Wii U console", L"PS4"},
+#else
         {L"your Wii U console", L"your PC"},
         {L"their Wii U console", L"their PC"},
         {L"same Wii U console", L"same PC"},
+#endif
         {L" portion of the Wii U Menu", L""},
         {L"from Wii U", L"from Legacy Edition"},
         {L"Wii U", L"Legacy Edition"},

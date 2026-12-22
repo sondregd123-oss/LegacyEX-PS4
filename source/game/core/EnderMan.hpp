@@ -100,7 +100,7 @@ public:
     virtual bool hurt(const DamageSource* source, float damage);
     static Entity* create(Level* level);
     static AttributeModifier* SPEED_MODIFIER_ATTACKING;
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     int mLastCreepySound;

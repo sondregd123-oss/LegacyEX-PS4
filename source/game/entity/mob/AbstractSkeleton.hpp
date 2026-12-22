@@ -60,7 +60,7 @@ public:
     virtual float getEyeHeight();
     virtual double getRidingHeight();
     virtual bool breathesWater();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     static const EntityDataAccessor<bool>* DATA_ID_ATTACKING;

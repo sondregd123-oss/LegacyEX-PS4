@@ -22,7 +22,7 @@ public:
     static void addDataWalkers(DataFixerUpper* fixer);
     void _init();
     virtual void handleEntityEvent(unsigned char event, int data);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 };
 
 #endif

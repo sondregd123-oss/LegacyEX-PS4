@@ -400,7 +400,7 @@ Entity* FallingBlockEntity::create(Level* level)
     return new FallingBlockEntity(level);
 }
 
-unsigned long long FallingBlockEntity::GetType()
+uint64_t FallingBlockEntity::GetType()
 {
     return EntityType::FALLING_BLOCK_ENTITY;
 }

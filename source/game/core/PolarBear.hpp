@@ -92,7 +92,7 @@ public:
     virtual MobGroupData* finalizeMobSpawn(const DifficultyInstance& difficulty, MobGroupData* data,
                                            const std::wstring& name);
     virtual bool checkSpawnRules();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     static const EntityDataAccessor<bool>* DATA_STANDING;

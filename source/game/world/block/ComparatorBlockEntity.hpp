@@ -9,7 +9,7 @@ class ComparatorBlockEntity : public BlockEntity
 {
 public:
     static BlockEntity* create();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     virtual void load(CompoundTag* tag);
     virtual CompoundTag* save(CompoundTag* tag);
     virtual boost::shared_ptr<BlockEntity> clone();

@@ -84,7 +84,7 @@ public:
     const DyeColor* getColor();
     virtual boost::shared_ptr<Packet> getUpdatePacket();
     virtual boost::shared_ptr<BlockEntity> clone();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     ShulkerBoxBlockEntity& operator=(const ShulkerBoxBlockEntity& other);
 
 private:

@@ -383,7 +383,7 @@ boost::shared_ptr<BlockEntity> TheEndGatewayEntity::clone()
     return copy;
 }
 
-unsigned long long TheEndGatewayEntity::GetType()
+uint64_t TheEndGatewayEntity::GetType()
 {
     return BlockEntityType::THE_END_GATEWAY_ENTITY;
 }

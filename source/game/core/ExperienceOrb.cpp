@@ -345,7 +345,7 @@ Entity* ExperienceOrb::create(Level* level)
     return new ExperienceOrb(level);
 }
 
-unsigned long long ExperienceOrb::GetType()
+uint64_t ExperienceOrb::GetType()
 {
     return EntityType::EXPERIENCE_ORB;
 }

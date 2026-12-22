@@ -4168,12 +4168,11 @@ unsigned int CMinecraftApp::getSkinIdFromPath(const std::wstring& path)
     const std::wstring::size_type extension = idText.find(L'.');
     idText = idText.substr(0, extension);
 
-    std::wstringstream stream;
+    // _fromString/_fromHEXString: wide streams read numbers as 0 on the PS4
     if (dlcSkin)
-        stream << std::dec << idText.c_str();
+        id = _fromString<unsigned int>(idText);
     else
-        stream << std::hex << idText.c_str();
-    stream >> id;
+        id = static_cast<unsigned int>(_fromHEXString<long long>(idText));
     id = (dlcSkin ? (1U << SKIN_ID_DLC_FLAG_SHIFT) : 0U) | (id & SKIN_ID_DLC_MASK);
     return id;
 }

@@ -261,7 +261,7 @@ ResourceLocation* Bat::getDefaultLootTable()
     return &BuiltInLootTables::BAT;
 }
 
-unsigned long long Bat::GetType()
+uint64_t Bat::GetType()
 {
     return EntityType::BAT;
 }

@@ -349,7 +349,7 @@ void CauldronBlockEntity::setChanged()
 {
     BlockEntity::setChanged();
 }
-unsigned long long CauldronBlockEntity::GetType()
+uint64_t CauldronBlockEntity::GetType()
 {
     return BlockEntityType::CAULDRON;
 }

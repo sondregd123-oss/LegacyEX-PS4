@@ -130,7 +130,7 @@ std::vector<unsigned long long>* WitherSkull::getEntityTypesToIgnoreCollisionsWi
     types->push_back(GetType());
     return types;
 }
-unsigned long long WitherSkull::GetType()
+uint64_t WitherSkull::GetType()
 {
     return EntityType::WITHER_SKULL;
 }

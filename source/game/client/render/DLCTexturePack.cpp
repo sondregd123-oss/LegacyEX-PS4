@@ -320,11 +320,16 @@ int DLCTexturePack::packMounted(void* data, int userIndex, unsigned int result, 
         }
         else
         {
-            if (!gApp.mDLCManager.readDLCDataFile(
-                    numItemsAdded, gApp.getFilePath(pack->m_dlcPack->GetPackId(), dataPath, true, L"TPACK:"),
-                    pack->m_loadedPack, pack->m_dlcPack->GetPackId(), false))
+            const std::wstring dataFile = gApp.getFilePath(pack->m_dlcPack->GetPackId(), dataPath, true, L"TPACK:");
+            // readDLCDataFile already deletes the pack when the file cannot be opened (removePack), so
+            // only delete it here when the file was there. Deleting it twice went unnoticed on the
+            // Wii U and Windows heaps, but the PS4's C library stops the program on a double free.
+            const bool dataFileExists = File(dataFile).exists();
+            if (!gApp.mDLCManager.readDLCDataFile(numItemsAdded, dataFile, pack->m_loadedPack,
+                                                  pack->m_dlcPack->GetPackId(), false))
             {
-                delete pack->m_loadedPack;
+                if (dataFileExists)
+                    delete pack->m_loadedPack;
                 pack->m_loadedPack = NULL;
             }
             else

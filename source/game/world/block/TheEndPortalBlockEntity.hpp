@@ -13,7 +13,7 @@ public:
     virtual ~TheEndPortalBlockEntity() {}
 
     static BlockEntity* create();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     virtual boost::shared_ptr<BlockEntity> clone();
     virtual bool shouldRenderFace(const Direction* direction);
 };

@@ -54,7 +54,7 @@ public:
     void setCharged(bool charged);
     virtual bool isDarkEnoughToSpawn();
     double getFollowDistance();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     static Entity* create(Level* level);
 
 private:

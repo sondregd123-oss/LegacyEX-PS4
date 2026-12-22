@@ -51,7 +51,7 @@ public:
     virtual CompoundTag* save(CompoundTag*);
     void addCollissionAABBs(Level*, const BlockPos&, const AABB*, std::vector<AABB*>*, boost::shared_ptr<Entity>);
     virtual boost::shared_ptr<BlockEntity> clone();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     const BlockState* mMovedState;

@@ -491,12 +491,26 @@ unsigned int RunConnection(Client* client, PcOsSocket socket, const LobbyHello& 
     {
         int ready = PcOsSocketWaitReadable(socket, kPollMilliseconds);
         if (ready < 0)
+        {
+            printf("[pc] lobby: waiting for data failed\n");
             break;
+        }
         unsigned long long now = PcOsMonotonicNanoseconds();
         if (ready > 0)
         {
             if (!ReceiveFrame(socket, &frame) || frame.empty())
+            {
+                printf("[pc] lobby: the lobby closed the connection\n");
                 break;
+            }
+            static int s_framesLogged = 0;
+            if (s_framesLogged < 40)
+            {
+                ++s_framesLogged;
+                printf("[pc] lobby: got '%c' (%u bytes)\n", frame[0] >= 32 && frame[0] < 127 ? frame[0] : '?',
+                       static_cast<unsigned int>(frame.size()));
+                fflush(stdout);
+            }
             lastHeard = now;
             switch (frame[0])
             {
@@ -893,5 +907,10 @@ bool PcLobbyClientTakeRelayed(PcOsSocket* socket, unsigned int* address, PcVerif
         s_relayed.pop_front();
     }
     Unlock();
+    if (found)
+    {
+        printf("[pc] join: a player is connecting through the lobby relay\n");
+        fflush(stdout);
+    }
     return found;
 }

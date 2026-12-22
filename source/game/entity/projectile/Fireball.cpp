@@ -304,7 +304,7 @@ std::vector<unsigned long long>* Fireball::getEntityTypesToIgnoreCollisionsWith(
     return 0;
 }
 
-unsigned long long Fireball::GetType()
+uint64_t Fireball::GetType()
 {
     return EntityType::FIREBALL;
 }

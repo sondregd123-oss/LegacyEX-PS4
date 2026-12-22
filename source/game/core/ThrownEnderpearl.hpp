@@ -15,7 +15,7 @@ public:
     ThrownEnderpearl(Level* level);
     ThrownEnderpearl(Level* level, boost::shared_ptr<LivingEntity> owner);
     ThrownEnderpearl(Level* level, double x, double y, double z);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     virtual void tick();
     virtual bool onHit(const HitResult* result);
 

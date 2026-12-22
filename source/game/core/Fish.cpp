@@ -156,7 +156,7 @@ bool Fish::canBeLeashed(const boost::shared_ptr<Player>&)
     return false;
 }
 
-unsigned long long Fish::GetType()
+uint64_t Fish::GetType()
 {
     return EntityType::FISH;
 }

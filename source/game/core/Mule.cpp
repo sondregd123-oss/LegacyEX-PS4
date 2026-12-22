@@ -139,7 +139,7 @@ bool Mule::HideUseTooltips()
     return true;
 }
 
-unsigned long long Mule::GetType()
+uint64_t Mule::GetType()
 {
     return EntityType::MULE;
 }

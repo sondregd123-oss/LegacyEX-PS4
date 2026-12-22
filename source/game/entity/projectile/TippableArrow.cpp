@@ -320,7 +320,7 @@ void TippableArrow::handleEntityEvent(unsigned char event, int data)
     }
 }
 
-unsigned long long TippableArrow::GetType()
+uint64_t TippableArrow::GetType()
 {
     return EntityType::TIPPABLE_ARROW;
 }

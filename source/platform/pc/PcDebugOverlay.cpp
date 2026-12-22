@@ -102,7 +102,11 @@ bool PcDebugOverlayLines(Minecraft* minecraft, std::vector<std::wstring>* left, 
     const wchar_t* towards;
     Facing(player->mYRot, &facing, &towards);
 
+#ifdef PC_PS4
+    left->push_back(L"Minecraft Legacy Edition (PS4 port)");
+#else
     left->push_back(L"Minecraft Legacy Edition (PC port)");
+#endif
     left->push_back(Format(L"%d fps", s_fps));
     left->push_back(L"");
     left->push_back(Format(L"XYZ: %.3f / %.5f / %.3f", player->mX, player->mY, player->mZ));
@@ -123,7 +127,20 @@ bool PcDebugOverlayLines(Minecraft* minecraft, std::vector<std::wstring>* left, 
     int renderWidth = 0;
     int renderHeight = 0;
     PcGetRenderSize(&renderWidth, &renderHeight);
+#ifdef PC_PS4
+    PcPs4Stats stats;
+    PcPs4GetStats(&stats);
+    right->push_back(Format(L"CPU: %.1f ms", stats.cpuMs));
+    right->push_back(Format(L"GPU wait: %.1f ms", stats.waitMs));
+    right->push_back(Format(L"Draws: %.0f", stats.draws));
+    right->push_back(L"");
+    right->push_back(Format(L"System memory: %u MB free", stats.systemFreeMb));
+    right->push_back(Format(L"Video memory: %u MB (peak %u)", stats.videoUsedMb, stats.videoPeakMb));
+    right->push_back(Format(L"Buffers: %u / 65535", stats.buffers));
+    right->push_back(L"");
+#else
     right->push_back(sizeof(void*) == 8 ? L"Windows build (64-bit)" : L"Windows build (32-bit)");
+#endif
     right->push_back(Format(L"Display: %dx%d", renderWidth, renderHeight));
     const char* renderer = PcGetGlRendererName();
     if (renderer != 0 && renderer[0] != 0)

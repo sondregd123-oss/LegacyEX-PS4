@@ -36,7 +36,7 @@ public:
     virtual void kill();
     virtual bool shouldRenderAtSqrDistance(double distanceSqr);
     virtual unsigned int GetInteractTooltip(const EntityTooltipDataHolder& tooltipData);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     static Entity* create(Level* level);
 
 private:

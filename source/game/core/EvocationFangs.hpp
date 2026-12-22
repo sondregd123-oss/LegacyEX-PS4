@@ -25,7 +25,7 @@ public:
     void dealDamageTo(const boost::shared_ptr<LivingEntity>& target);
     float getAnimationProgress(float partialTicks) const;
 
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     virtual void defineSynchedData();
     virtual void tick();
     virtual void readAdditionalSaveData(CompoundTag* tag);

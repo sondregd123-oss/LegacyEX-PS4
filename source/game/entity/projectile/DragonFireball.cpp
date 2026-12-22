@@ -104,7 +104,7 @@ bool DragonFireball::shouldBurn()
     return false;
 }
 
-unsigned long long DragonFireball::GetType()
+uint64_t DragonFireball::GetType()
 {
     return EntityType::DRAGON_FIREBALL;
 }

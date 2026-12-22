@@ -39,7 +39,7 @@ void ComparatorBlockEntity::load(CompoundTag* tag)
     mOutputSignal = tag->getInt(L"OutputSignal");
 }
 
-unsigned long long ComparatorBlockEntity::GetType()
+uint64_t ComparatorBlockEntity::GetType()
 {
     return BlockEntityType::COMPARATOR;
 }

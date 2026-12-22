@@ -520,7 +520,7 @@ std::wstring ChestBlockEntity::getDisplayName()
     return LockableContainerBlockEntity::getDisplayName();
 }
 
-unsigned long long ChestBlockEntity::GetType()
+uint64_t ChestBlockEntity::GetType()
 {
     return BlockEntityType::CHEST;
 }

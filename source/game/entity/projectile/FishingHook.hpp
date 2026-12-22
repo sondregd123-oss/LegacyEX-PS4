@@ -44,7 +44,7 @@ public:
     virtual void onSyncedDataUpdated(const EntityDataAccessor_Base* accessor);
     boost::shared_ptr<Player> getOwner();
     virtual void remove();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     virtual bool shouldTick();
 
 private:

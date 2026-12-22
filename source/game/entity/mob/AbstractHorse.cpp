@@ -1218,7 +1218,7 @@ bool AbstractHorse::removeWhenFarAway()
     return Animal::removeWhenFarAway() && !isTamed() && !isSaddled() && !isPassenger();
 }
 
-unsigned long long AbstractHorse::GetType()
+uint64_t AbstractHorse::GetType()
 {
     return EntityType::ABSTRACT_HORSE;
 }

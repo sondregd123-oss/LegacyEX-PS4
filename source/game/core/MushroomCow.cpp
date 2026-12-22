@@ -137,7 +137,7 @@ unsigned int MushroomCow::GetInteractTooltip(const EntityTooltipDataHolder& tool
     return Cow::GetInteractTooltip(tooltipData);
 }
 
-unsigned long long MushroomCow::GetType()
+uint64_t MushroomCow::GetType()
 {
     return EntityType::MUSHROOM_COW;
 }

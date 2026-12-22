@@ -57,7 +57,7 @@ class LivingEntity : public Entity
 public:
     LivingEntity(Level* level);
 
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     virtual ~LivingEntity();
 
     virtual void fjDerivedCtorCalls();

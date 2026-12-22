@@ -438,7 +438,7 @@ void ItemEntity::makeFakeItem()
     mAge = 5999;
 }
 
-unsigned long long ItemEntity::GetType()
+uint64_t ItemEntity::GetType()
 {
     return EntityType::ITEM_ENTITY;
 }

@@ -35,7 +35,7 @@ boost::shared_ptr<BlockEntity> DropperBlockEntity::clone()
     return result;
 }
 
-unsigned long long DropperBlockEntity::GetType()
+uint64_t DropperBlockEntity::GetType()
 {
     return BlockEntityType::DROPPER;
 }

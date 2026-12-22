@@ -35,7 +35,7 @@ public:
     virtual void rotate(Rotation* rotation);
     virtual void mirror(Mirror* mirror);
     virtual boost::shared_ptr<BlockEntity> clone();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     std::wstring getExtraType();
     void setItemValues(not_null_ptr<ItemInstance> item);
 

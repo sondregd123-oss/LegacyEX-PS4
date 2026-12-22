@@ -542,7 +542,7 @@ std::wstring HopperBlockEntity::getDisplayName()
     return LockableContainerBlockEntity::getDisplayName();
 }
 
-unsigned long long HopperBlockEntity::GetType()
+uint64_t HopperBlockEntity::GetType()
 {
     return BlockEntityType::HOPPER;
 }

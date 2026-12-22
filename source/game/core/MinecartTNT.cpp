@@ -229,7 +229,7 @@ void MinecartTNT::addAdditonalSaveData(CompoundTag* tag)
     tag->putInt(std::wstring(L"TNTFuse"), mFuse);
 }
 
-unsigned long long MinecartTNT::GetType()
+uint64_t MinecartTNT::GetType()
 {
     return EntityType::MINECART_TNT;
 }

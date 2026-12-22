@@ -4352,7 +4352,7 @@ bool LivingEntity::IsCreativeFlying()
     return false;
 }
 
-unsigned long long LivingEntity::GetType()
+uint64_t LivingEntity::GetType()
 {
     return EntityType::LIVING_ENTITY;
 }

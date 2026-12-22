@@ -159,7 +159,7 @@ EMobType Silverfish::getMobType()
     return MOB_TYPE_ARTHROPOD;
 }
 
-unsigned long long Silverfish::GetType()
+uint64_t Silverfish::GetType()
 {
     return EntityType::SILVERFISH;
 }

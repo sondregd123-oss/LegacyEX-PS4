@@ -12,7 +12,7 @@ class LeashFenceKnotEntity : public HangingEntity
 public:
     LeashFenceKnotEntity(Level* level);
     LeashFenceKnotEntity(Level* level, const BlockPos& pos);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
     virtual void defineSynchedData();
     virtual void setPos(double x, double y, double z);

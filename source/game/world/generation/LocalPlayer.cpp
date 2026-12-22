@@ -1511,7 +1511,7 @@ void LocalPlayer::SetGameType(const GameType* gameType)
     }
 }
 
-unsigned long long LocalPlayer::GetType()
+uint64_t LocalPlayer::GetType()
 {
     return EntityType::LOCAL_PLAYER;
 }

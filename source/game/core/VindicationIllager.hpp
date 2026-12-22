@@ -43,7 +43,7 @@ public:
     const SoundEvent* getAmbientSound();
     const SoundEvent* getDeathSound();
     const SoundEvent* getHurtSound(const DamageSource* source);
-    unsigned long long GetType();
+    uint64_t GetType();
 
     class LIVING_ENTITY_SELECTOR : public Predicate<boost::shared_ptr<Entity> >
     {

@@ -1,6 +1,9 @@
 #ifndef _WIN32
 
 #include "platform/pc/PcOs.hpp"
+#ifdef PC_PS4
+#include "platform/pc/PcPs4.hpp"
+#endif
 
 #include <stdlib.h>
 
@@ -10,6 +13,7 @@
 #include <pthread.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
+#include <fcntl.h>
 #include <unistd.h>
 
 unsigned long long PcOsMonotonicNanoseconds()
@@ -45,12 +49,19 @@ void PcOsCalendarFromUnixSeconds(long long seconds, bool local, PcOsCalendar* ca
 
 [[noreturn]] void PcOsExitImmediately(int code)
 {
+#ifdef PC_PS4
+    PcPs4Notify("LegacyEX exited (code %d)", code);
+#endif
     fflush(NULL);
     _exit(code);
 }
 
+
 std::string PcOsUserDataDirectory()
 {
+#ifdef PC_PS4
+    return PcPs4DataRoot();
+#endif
     const char* dataHome = getenv("XDG_DATA_HOME");
     if (dataHome != 0 && dataHome[0] != 0)
         return std::string(dataHome) + "/MinecraftWiiU-PC";
@@ -66,6 +77,51 @@ void PcOsUsePreciseTimers()
 
 void PcOsPrepareOutput(bool, bool)
 {
+#ifdef PC_PS4
+    // No console on the PS4: send stdout and stderr to a log file the user can pull over FTP.
+    const std::string& root = PcPs4DataRoot();
+    if (root.empty())
+        return;
+    const std::string log = root + "/log.txt";
+    // Open the file first and only then point stdout/stderr at it: musl's freopen closes the
+    // stream when the open fails and leaves stdout locked for good, which stalls every other
+    // thread's first printf.
+    int fd = open(log.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd < 0)
+        fd = open(log.c_str(), O_WRONLY | O_CREAT | O_APPEND, 0644);
+    if (fd < 0)
+    {
+        PcPs4Notify("LegacyEX: cannot open %s (errno %d)", log.c_str(), errno);
+        return;
+    }
+    fflush(stdout);
+    fflush(stderr);
+    bool redirected = dup2(fd, 1) >= 0 && dup2(fd, 2) >= 0;
+    if (!redirected)
+    {
+        // A PS4 app may not dup2 onto descriptors 1 and 2 (EPERM). musl's FILE keeps its
+        // descriptor at a fixed offset (120 on x86-64); point stdout and stderr at the log
+        // there, after checking the field really holds 1 and 2.
+        const size_t kFdOffset = 120;
+        int* outFd = reinterpret_cast<int*>(reinterpret_cast<char*>(stdout) + kFdOffset);
+        int* errFd = reinterpret_cast<int*>(reinterpret_cast<char*>(stderr) + kFdOffset);
+        if (*outFd == 1 && *errFd == 2)
+        {
+            *outFd = fd;
+            *errFd = fd;
+            redirected = true;
+            fd = -1; // stays open for the rest of the run
+        }
+    }
+    if (fd >= 0)
+        close(fd);
+    setvbuf(stdout, 0, _IOLBF, 0);
+    setvbuf(stderr, 0, _IONBF, 0);
+    if (redirected)
+        PcPs4Step("3/5: log at %s", log.c_str());
+    else
+        PcPs4Notify("LegacyEX: cannot redirect output to %s (errno %d)", log.c_str(), errno);
+#endif
 }
 
 void PcOsSleepMilliseconds(unsigned int milliseconds)
@@ -116,6 +172,11 @@ void PcOsSetCurrentThreadName(const char* name)
 
 clockid_t PcOsConditionClock()
 {
+#ifdef PC_PS4
+    // libkernel's pthread_condattr_setclock takes FreeBSD clock ids, not the Linux ones in
+    // OpenOrbis' <time.h>, so keep condition variables on the default realtime clock.
+    return CLOCK_REALTIME;
+#endif
     return CLOCK_MONOTONIC;
 }
 
@@ -179,8 +240,25 @@ bool PcOsFileSystemIsCaseSensitive()
     return true;
 }
 
+#ifdef PC_PS4
+// The PS4 has no /dev/urandom for apps; its system random library hands out up to 64 bytes a call.
+extern "C" int sceRandomGetRandomNumber(void* buffer, size_t size);
+#endif
+
 bool PcOsRandomBytes(void* buffer, size_t size)
 {
+#ifdef PC_PS4
+    unsigned char* out = static_cast<unsigned char*>(buffer);
+    while (size > 0)
+    {
+        const size_t chunk = size < 64 ? size : 64;
+        if (sceRandomGetRandomNumber(out, chunk) < 0)
+            return false;
+        out += chunk;
+        size -= chunk;
+    }
+    return true;
+#endif
     FILE* file = fopen("/dev/urandom", "rb");
     if (file == 0)
         return false;

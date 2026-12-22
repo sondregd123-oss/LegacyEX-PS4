@@ -47,7 +47,7 @@ public:
     int getTextCacheIndex();
     void disableTextCache();
     bool getTextCacheEnabled();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     bool isEditable();
     void setEditable(bool editable);
 

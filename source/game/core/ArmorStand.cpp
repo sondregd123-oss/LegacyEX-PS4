@@ -1010,7 +1010,7 @@ bool ArmorStand::generatesBubbles()
 void ArmorStand::setAirSupply(int airSupply)
 {
 }
-unsigned long long ArmorStand::GetType()
+uint64_t ArmorStand::GetType()
 {
     return EntityType::ARMOR_STAND;
 }

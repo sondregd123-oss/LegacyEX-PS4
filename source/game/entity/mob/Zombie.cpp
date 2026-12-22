@@ -660,7 +660,7 @@ void Zombie::finishConversion()
     mLevel->addEntity(drowned);
 }
 
-unsigned long long Zombie::GetType()
+uint64_t Zombie::GetType()
 {
     return EntityType::ZOMBIE;
 }

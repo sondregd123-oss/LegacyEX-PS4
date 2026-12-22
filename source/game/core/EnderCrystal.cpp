@@ -167,7 +167,7 @@ unsigned int EnderCrystal::GetInteractTooltip(const EntityTooltipDataHolder& too
     return IDS_NONE;
 }
 
-unsigned long long EnderCrystal::GetType()
+uint64_t EnderCrystal::GetType()
 {
     return EntityType::ENDER_CRYSTAL;
 }

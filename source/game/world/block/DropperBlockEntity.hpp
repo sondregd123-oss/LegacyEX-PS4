@@ -14,7 +14,7 @@ public:
     virtual int getTypeId(bool large);
     static void addDataWalkers(DataFixerUpper* fixer);
     virtual boost::shared_ptr<BlockEntity> clone();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 };
 
 #endif

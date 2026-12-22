@@ -514,7 +514,7 @@ void Ocelot::reassessTameGoals()
         mGoalSelector.addGoal(4, mAvoidPlayersGoal, true);
 }
 
-unsigned long long Ocelot::GetType()
+uint64_t Ocelot::GetType()
 {
     return EntityType::OCELOT;
 }

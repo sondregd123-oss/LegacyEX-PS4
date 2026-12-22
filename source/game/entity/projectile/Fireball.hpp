@@ -44,7 +44,7 @@ public:
     virtual const ParticleType* getTrailParticleType();
     virtual bool shouldBurn();
     virtual std::vector<unsigned long long>* getEntityTypesToIgnoreCollisionsWith();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 protected:
     boost::shared_ptr<LivingEntity> mOwner;

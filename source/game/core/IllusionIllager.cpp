@@ -224,7 +224,7 @@ int IllusionIllager::getArmPose()
 {
     return isCastingSpell() ? 2 : (isAggressive() ? 3 : 0);
 }
-unsigned long long IllusionIllager::GetType()
+uint64_t IllusionIllager::GetType()
 {
     return EntityType::ILLUSION_ILLAGER;
 }

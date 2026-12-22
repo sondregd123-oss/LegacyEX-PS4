@@ -48,7 +48,7 @@ public:
                                       double& movedZ);
     virtual void defineSynchedData();
     static Entity* create(Level* level);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     virtual bool shouldTick();
 
     static const EntityDataAccessor<not_null_ptr<ItemInstance> >* DATA_ITEM;

@@ -1635,7 +1635,7 @@ unsigned int EnderDragon::GetInteractTooltip(const EntityTooltipDataHolder&)
 {
     return 0xffffffffU;
 }
-unsigned long long EnderDragon::GetType()
+uint64_t EnderDragon::GetType()
 {
     return EntityType::ENDER_DRAGON;
 }

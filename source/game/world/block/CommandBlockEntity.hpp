@@ -50,7 +50,7 @@ public:
     virtual void clearRemoved();
     virtual boost::shared_ptr<BlockEntity> clone();
     void updateNamedPosition(const std::wstring& name, const std::wstring& value);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
     CommandStats* getCommandStats();
     void setPowered(bool powered);

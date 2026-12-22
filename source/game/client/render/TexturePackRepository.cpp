@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include "game/client/render/TexturePackRepository.hpp"
 #ifdef MINECRAFT_PC
 #include "platform/pc/PcTextureOverride.hpp"

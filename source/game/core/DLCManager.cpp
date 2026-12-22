@@ -785,10 +785,8 @@ unsigned int DLCManager::retrievePackID(unsigned char* pData, unsigned int size)
                     {
                         {
                             std::wstring packIDText = char16towstring((wchar_t*)(pItemData + 2));
-                            std::wstringstream stream;
-
-                            stream << std::dec << packIDText.c_str();
-                            stream >> packID;
+                            // _fromString: wide streams read numbers as 0 on the PS4
+                            packID = _fromString<unsigned int>(packIDText);
                         }
 
                         parameterTypes.clear();

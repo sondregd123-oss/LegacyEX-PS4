@@ -68,7 +68,7 @@ public:
     virtual bool isDarkEnoughToSpawn();
     virtual bool checkSpawnRules();
     virtual EMobType getMobType();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     SilverfishWakeUpFriendsGoal mWakeUpFriendsGoal;

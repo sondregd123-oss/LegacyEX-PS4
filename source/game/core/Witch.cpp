@@ -249,7 +249,7 @@ float Witch::getEyeHeight()
     float eyeHeight = 1.62f;
     return eyeHeight;
 }
-unsigned long long Witch::GetType()
+uint64_t Witch::GetType()
 {
     return EntityType::WITCH;
 }

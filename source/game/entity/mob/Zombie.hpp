@@ -97,7 +97,7 @@ public:
     virtual void die(const DamageSource* source);
     virtual bool startRiding(boost::shared_ptr<Entity> vehicle, bool force);
     virtual void finishConversion();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 protected:
     Goal* mBreakDoorGoal;

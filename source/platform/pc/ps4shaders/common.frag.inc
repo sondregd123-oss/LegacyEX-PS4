@@ -1,0 +1,11 @@
+uniform sampler2D uTexture0;
+uniform sampler2D uTexture1;
+uniform sampler2D uTexture2;
+uniform sampler2D uTexture3;
+uniform sampler2D uVertexTexture;
+uniform vec4 pr[32];
+uniform float uAlphaReference;
+in vec4 vColour;
+in vec4 vTex;
+in vec4 vLight;
+out vec4 oColour;

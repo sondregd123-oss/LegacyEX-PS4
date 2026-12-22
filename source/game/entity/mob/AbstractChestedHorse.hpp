@@ -22,7 +22,7 @@ class AbstractChestedHorse : public AbstractHorse
 {
 public:
     AbstractChestedHorse(Level* level);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     virtual ~AbstractChestedHorse() {}
     virtual void defineSynchedData();
     virtual void readAdditionalSaveData(CompoundTag* tag);

@@ -55,7 +55,7 @@ public:
     bool hasMovementVector();
     virtual bool hurt(const DamageSource* source, float damage);
     virtual unsigned int GetInteractTooltip(const EntityTooltipDataHolder& holder);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
     float mXBodyRot;
     float mXBodyRotO;

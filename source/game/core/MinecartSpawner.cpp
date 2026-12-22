@@ -79,7 +79,7 @@ MinecartSpawner::MinecartMobSpawner* MinecartSpawner::getSpawner()
     return mSpawner;
 }
 
-unsigned long long MinecartSpawner::GetType()
+uint64_t MinecartSpawner::GetType()
 {
     return EntityType::MINECART_SPAWNER;
 }

@@ -21,7 +21,7 @@ public:
     virtual void onHit(const HitResult* result);
     virtual void addAdditonalSaveData(CompoundTag* tag);
     virtual void readAdditionalSaveData(CompoundTag* tag);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
     int mExplosionPower;
 };

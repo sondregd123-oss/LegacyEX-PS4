@@ -62,7 +62,7 @@ public:
     virtual const SoundEvent* getSwimSound();
     virtual const SoundEvent* getSwimSplashSound();
     virtual bool generatesBubbles();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     static Entity* create(Level* level);
     static void addDataWalkers(DataFixerUpper* fixer);
 

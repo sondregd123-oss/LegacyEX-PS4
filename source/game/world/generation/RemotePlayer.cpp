@@ -99,7 +99,7 @@ const GameType* RemotePlayer::GetGameType()
     return mGameType;
 }
 
-unsigned long long RemotePlayer::GetType()
+uint64_t RemotePlayer::GetType()
 {
     return EntityType::REMOTE_PLAYER;
 }

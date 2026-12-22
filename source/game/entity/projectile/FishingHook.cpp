@@ -671,7 +671,7 @@ void FishingHook::remove()
     }
 }
 
-unsigned long long FishingHook::GetType()
+uint64_t FishingHook::GetType()
 {
     return EntityType::FISHING_HOOK;
 }

@@ -436,7 +436,7 @@ void ShulkerBullet::defineSynchedData()
 {
 }
 
-unsigned long long ShulkerBullet::GetType()
+uint64_t ShulkerBullet::GetType()
 {
     return EntityType::SHULKER_BULLET;
 }

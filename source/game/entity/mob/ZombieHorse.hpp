@@ -29,7 +29,7 @@ public:
     virtual bool mobInteract(const boost::shared_ptr<Player>& player, InteractionHand::EInteractionHand hand);
     virtual unsigned int GetInteractTooltip(const EntityTooltipDataHolder& tooltipData);
     virtual bool breathesWater();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 };
 
 #endif

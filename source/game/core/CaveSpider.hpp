@@ -25,7 +25,7 @@ public:
                                            const std::wstring& name);
     virtual float getEyeHeight();
     virtual ResourceLocation* getDefaultLootTable();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 };
 
 #endif

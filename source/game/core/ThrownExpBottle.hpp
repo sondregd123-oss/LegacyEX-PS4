@@ -21,7 +21,7 @@ public:
     static void addDataWalkers(DataFixerUpper* fixer);
     void _init();
     virtual float getGravity();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 };
 
 #endif

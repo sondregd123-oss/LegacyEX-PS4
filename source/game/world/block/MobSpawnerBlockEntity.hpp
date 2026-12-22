@@ -31,7 +31,7 @@ public:
 
     MobSpawnerBlockEntity();
     virtual ~MobSpawnerBlockEntity();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     static BlockEntity* create();
     BlockEntityMobSpawner* getSpawner();
     static void addDataWalkers(DataFixerUpper* fixer);

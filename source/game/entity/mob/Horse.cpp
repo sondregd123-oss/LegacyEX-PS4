@@ -502,7 +502,7 @@ bool Horse::removeWhenFarAway()
     return AbstractHorse::removeWhenFarAway() && getArmorType() == ARMOR_NONE;
 }
 
-unsigned long long Horse::GetType()
+uint64_t Horse::GetType()
 {
     return EntityType::HORSE;
 }

@@ -211,7 +211,7 @@ bool PolarBear::checkSpawnRules()
     return Animal::checkSpawnRules();
 }
 
-unsigned long long PolarBear::GetType()
+uint64_t PolarBear::GetType()
 {
     return EntityType::POLAR_BEAR;
 }

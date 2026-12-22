@@ -129,7 +129,7 @@ ResourceLocation* Salmon::getDefaultLootTable()
     return &BuiltInLootTables::SALMON_NORMAL;
 }
 
-unsigned long long Salmon::GetType()
+uint64_t Salmon::GetType()
 {
     return EntityType::SALMON;
 }

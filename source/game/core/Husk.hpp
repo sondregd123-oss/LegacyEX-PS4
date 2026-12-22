@@ -24,7 +24,7 @@ public:
     virtual bool doHurtTarget(boost::shared_ptr<Entity> target);
     virtual not_null_ptr<ItemInstance> getSkull();
     virtual void finishConversion();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 };
 
 #endif

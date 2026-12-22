@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include "game/world/LevelGenerationOptions.hpp"
 #include "game/core/StringIds.hpp"
 
@@ -483,6 +484,10 @@ void LevelGenerationOptions::setBaseSaveData(File file)
 {
     if (!file.exists())
     {
+#ifdef PC_PS4
+        printf("[ps4] levelgen: base save %ls not found\n", file.getPath().c_str());
+        fflush(stdout);
+#endif
         return;
     }
 
@@ -499,6 +504,10 @@ void LevelGenerationOptions::setBaseSaveData(File file)
             gApp.FatalLoadError(L"<LevelGenerationOptions@%d> Failed to read %s", 1193, path);
         }
         CloseHandle(handle);
+#ifdef PC_PS4
+        printf("[ps4] levelgen: base save %s, %u bytes\n", path, size);
+        fflush(stdout);
+#endif
         setBaseSaveData(data, size);
     }
 }

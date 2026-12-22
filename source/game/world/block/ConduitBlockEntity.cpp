@@ -378,7 +378,7 @@ void ConduitBlockEntity::incrementWindLevel()
     }
 }
 
-unsigned long long ConduitBlockEntity::GetType()
+uint64_t ConduitBlockEntity::GetType()
 {
     return BlockEntityType::CONDUIT;
 }

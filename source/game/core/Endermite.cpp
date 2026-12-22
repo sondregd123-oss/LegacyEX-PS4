@@ -36,7 +36,7 @@ Endermite::Endermite(Level* level) : Monster(level)
     mCategories |= EntityCategory::eEntityCategory_Arthropod;
 }
 
-unsigned long long Endermite::GetType()
+uint64_t Endermite::GetType()
 {
     return EntityType::ENDERMITE;
 }

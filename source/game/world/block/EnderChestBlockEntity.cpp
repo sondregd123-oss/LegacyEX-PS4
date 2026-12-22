@@ -118,7 +118,7 @@ boost::shared_ptr<BlockEntity> EnderChestBlockEntity::clone()
     return result;
 }
 
-unsigned long long EnderChestBlockEntity::GetType()
+uint64_t EnderChestBlockEntity::GetType()
 {
     return BlockEntityType::ENDER_CHEST;
 }

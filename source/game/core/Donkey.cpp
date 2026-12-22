@@ -165,7 +165,7 @@ bool Donkey::HideUseTooltips()
     return true;
 }
 
-unsigned long long Donkey::GetType()
+uint64_t Donkey::GetType()
 {
     return EntityType::DONKEY;
 }

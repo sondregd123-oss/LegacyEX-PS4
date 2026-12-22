@@ -16,7 +16,7 @@ public:
     FallingBlockEntity(Level* level);
     virtual ~FallingBlockEntity();
 
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     virtual void defineSynchedData();
     virtual void tick();
     virtual bool makeStepSound();

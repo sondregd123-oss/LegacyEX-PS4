@@ -746,7 +746,7 @@ BlockEntity* BeaconBlockEntity::create()
     return new BeaconBlockEntity();
 }
 
-unsigned long long BeaconBlockEntity::GetType()
+uint64_t BeaconBlockEntity::GetType()
 {
     return BlockEntityType::BEACON;
 }

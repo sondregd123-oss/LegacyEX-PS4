@@ -20,7 +20,7 @@ bool TheEndPortalBlockEntity::shouldRenderFace(const Direction* direction)
     return direction == Direction::UP;
 }
 
-unsigned long long TheEndPortalBlockEntity::GetType()
+uint64_t TheEndPortalBlockEntity::GetType()
 {
     return BlockEntityType::THE_END_PORTAL;
 }

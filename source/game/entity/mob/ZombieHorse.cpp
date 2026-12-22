@@ -169,7 +169,7 @@ bool ZombieHorse::breathesWater()
     return true;
 }
 
-unsigned long long ZombieHorse::GetType()
+uint64_t ZombieHorse::GetType()
 {
     return EntityType::ZOMBIE_HORSE;
 }

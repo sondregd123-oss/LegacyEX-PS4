@@ -59,7 +59,7 @@ public:
     MobGroupData* finalizeMobSpawn(const DifficultyInstance& difficulty, MobGroupData* data,
                                    const std::wstring& reason);
     void populateDefaultEquipmentSlots(const DifficultyInstance& difficulty);
-    unsigned long long GetType();
+    uint64_t GetType();
 
     class VexChargeAttackGoal : public Goal
     {

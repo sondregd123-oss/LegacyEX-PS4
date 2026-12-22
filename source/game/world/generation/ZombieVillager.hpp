@@ -46,7 +46,7 @@ public:
     virtual ResourceLocation* getDefaultLootTable();
     virtual ResourceLocation* getDefaultGearTable();
     virtual not_null_ptr<ItemInstance> getSkull();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     static const EntityDataAccessor<bool>* DATA_CONVERTING_ID;

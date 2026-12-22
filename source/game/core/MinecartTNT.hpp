@@ -36,7 +36,7 @@ public:
     virtual bool shouldBlockExplode(Explosion* explosion, Level* level, const BlockPos& pos, float radius);
     virtual void readAdditionalSaveData(CompoundTag* tag);
     virtual void addAdditonalSaveData(CompoundTag* tag);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     int mFuse;

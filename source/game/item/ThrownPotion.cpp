@@ -324,7 +324,7 @@ void ThrownPotion::defineSynchedData()
     getEntityData()->define(DATA_ITEM, ItemInstance::EMPTY);
 }
 
-unsigned long long ThrownPotion::GetType()
+uint64_t ThrownPotion::GetType()
 {
     return EntityType::THROWN_POTION;
 }

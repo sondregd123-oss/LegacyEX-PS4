@@ -39,7 +39,7 @@ public:
     virtual bool hurt(const DamageSource* source, float damage);
     virtual bool isOnFire();
     virtual void defineSynchedData();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     boost::shared_ptr<LivingEntity> mOwner;

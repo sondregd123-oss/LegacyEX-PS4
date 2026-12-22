@@ -18,7 +18,7 @@ public:
     double getProgress();
     void setProgress(double progress);
     GameMode* GetGameMode();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     int mLastCheckpointId;

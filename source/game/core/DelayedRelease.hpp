@@ -19,7 +19,7 @@ public:
     virtual void defineSynchedData();
     virtual void readAdditionalSaveData(CompoundTag* tag);
     virtual void addAdditonalSaveData(CompoundTag* tag);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     boost::shared_ptr<Entity> mEntity;

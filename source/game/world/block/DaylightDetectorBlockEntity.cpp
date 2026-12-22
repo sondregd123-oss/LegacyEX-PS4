@@ -32,7 +32,7 @@ void DaylightDetectorBlockEntity::tick()
     }
 }
 
-unsigned long long DaylightDetectorBlockEntity::GetType()
+uint64_t DaylightDetectorBlockEntity::GetType()
 {
     return BlockEntityType::DAYLIGHT_DETECTOR;
 }

@@ -154,7 +154,7 @@ public:
                                            const std::wstring& entityData);
     void eatCarrot();
     virtual void handleEntityEvent(unsigned char event, int data);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     bool wantsMoreFood();
 
 private:

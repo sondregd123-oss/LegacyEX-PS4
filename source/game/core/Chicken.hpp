@@ -46,7 +46,7 @@ public:
     virtual void addAdditonalSaveData(CompoundTag* tag);
     virtual bool removeWhenFarAway();
     virtual void positionRider(const boost::shared_ptr<Entity>& passenger);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     static Entity* create(Level* level);
 
 private:

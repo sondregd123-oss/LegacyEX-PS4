@@ -1,3 +1,4 @@
+#include "game/core/StringConversion.hpp"
 #include "game/core/DLCFile.hpp"
 
 #include <sstream>
@@ -9,10 +10,8 @@ DLCFile::DLCFile(DLCManager::EDLCType type, const std::wstring& path) : m_pPack(
         std::wstring idString = path.substr(7, path.length());
         idString = idString.substr(0, idString.find(L'.'));
 
-        std::wstringstream stream;
-        stream.setf(std::ios_base::dec, std::ios_base::basefield);
-        stream << idString.c_str();
-        stream >> m_fileID;
+        // _fromString: wide streams read numbers as 0 on the PS4
+        m_fileID = _fromString<unsigned int>(idString);
 
         m_fileID |= 0x80000000;
     }

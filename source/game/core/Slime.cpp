@@ -45,7 +45,7 @@ Slime::Slime(Level* level) : Mob(level)
     mMoveControl = new SlimeMoveControl(this);
 }
 
-unsigned long long Slime::GetType()
+uint64_t Slime::GetType()
 {
     return EntityType::SLIME;
 }

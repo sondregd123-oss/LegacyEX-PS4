@@ -63,7 +63,7 @@ public:
     virtual void positionRider(const boost::shared_ptr<Entity>& passenger);
     virtual unsigned int GetInteractTooltip(const EntityTooltipDataHolder& tooltipData);
     virtual void reassessTameGoals();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     static const EntityDataAccessor<int>* DATA_CAT_TYPE;

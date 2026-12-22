@@ -26,6 +26,10 @@
 #include "game/ui/fuiVert.hpp"
 
 extern fui* gFui;
+#ifdef PC_PS4
+bool PcPs4ControllerArt(const char* fileName, unsigned int index, unsigned int width,
+                        const unsigned char** data, unsigned int* size);
+#endif
 
 struct D3DXIMAGE_INFO
 {
@@ -191,8 +195,12 @@ void fuiFile::initialiseRenderTexture(fuiBitmap* bitmap, bool force)
             D3DXIMAGE_INFO imageInfo;
             imageInfo.Width = bitmap->width;
             imageInfo.Height = bitmap->height;
-            gRenderer->LoadTextureData(imageData + bitmap->imageDataOffset, bitmap->imageDataSize, &imageInfo,
-                                       &textureData);
+            const unsigned char* source = imageData + bitmap->imageDataOffset;
+            unsigned int sourceSize = bitmap->imageDataSize;
+#ifdef PC_PS4
+            PcPs4ControllerArt(header.name, (unsigned int)(bitmap - bitmaps), bitmap->width, &source, &sourceSize);
+#endif
+            gRenderer->LoadTextureData(const_cast<unsigned char*>(source), sourceSize, &imageInfo, &textureData);
         }
         if (textureData == NULL)
         {

@@ -50,7 +50,7 @@ public:
 
     BeaconBlockEntity();
     virtual ~BeaconBlockEntity();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
     virtual unsigned int getContainerSize();
     virtual bool isEmpty();

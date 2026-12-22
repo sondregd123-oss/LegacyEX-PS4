@@ -190,7 +190,7 @@ void Painting::lerpTo(double x, double y, double z, float yRot, float xRot, int 
     setPos((double)pos.x, (double)pos.y, (double)pos.z);
 }
 
-unsigned long long Painting::GetType()
+uint64_t Painting::GetType()
 {
     return EntityType::PAINTING;
 }

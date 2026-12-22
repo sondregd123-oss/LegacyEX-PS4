@@ -64,7 +64,7 @@ public:
     virtual CompoundTag* getUpdateTag();
     virtual boost::shared_ptr<BlockEntity> clone();
     virtual void setChanged();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
     void setCustomName(const std::wstring& name, const std::wstring& uuid, bool chatCensored, bool uuidLocal);
     bool isSplashPotion() const;

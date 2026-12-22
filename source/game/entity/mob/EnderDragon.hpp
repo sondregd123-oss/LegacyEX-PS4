@@ -101,7 +101,7 @@ public:
     double getHeadPartYOffset(int part, arrayWithLength<double> first, arrayWithLength<double> second);
     double getHeadPartYRotDiff(int part, arrayWithLength<double> first, arrayWithLength<double> second);
     virtual unsigned int GetInteractTooltip(const EntityTooltipDataHolder& holder);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     static Entity* create(Level* level);
     bool checkAttack();
 

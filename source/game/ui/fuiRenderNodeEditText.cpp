@@ -1052,12 +1052,24 @@ void fuiRenderNodeEditText::render(fuiRect*, fuiMatrix*)
 
     float left = m_bounds.xMin - m_scrollH;
     float top = m_bounds.yMin;
+#ifdef PC_PS4
+    // The PS4 graphics driver has no stencil buffer, which elsewhere keeps the shadow (drawn
+    // second) from covering the text. Drawing the shadow first and the text over it gives the
+    // same picture.
+    if ((gFui->m_filterStack[gFui->m_filterDepth] & 2) != 0)
+    {
+        float offset = static_cast<float>(m_visible);
+        renderStringShadow(m_text, left + offset, top + offset, m_font, m_glyphScale);
+    }
+    renderString(m_text, left, top, m_font, m_glyphScale, m_colour);
+#else
     renderString(m_text, left, top, m_font, m_glyphScale, m_colour);
     if ((gFui->m_filterStack[gFui->m_filterDepth] & 2) != 0)
     {
         float offset = static_cast<float>(m_visible);
         renderStringShadow(m_text, left + offset, top + offset, m_font, m_glyphScale);
     }
+#endif
     m_dirty = false;
 
     clearScrollRectViewport();

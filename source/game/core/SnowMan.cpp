@@ -241,7 +241,7 @@ const SoundEvent* SnowMan::getDeathSound()
 {
     return SoundEvents::SNOWMAN_DEATH;
 }
-unsigned long long SnowMan::GetType()
+uint64_t SnowMan::GetType()
 {
     return EntityType::SNOW_MAN;
 }

@@ -72,7 +72,7 @@ public:
     virtual const SoundEvent* getHurtSound(const DamageSource* source);
     virtual const SoundEvent* getCastingSoundEvent();
     virtual int getArmPose();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     arrayWithLength<Vec3*> getIllusionOffsets(float partialTick);
     boost::shared_ptr<Arrow> getArrow(float distanceFactor);
 

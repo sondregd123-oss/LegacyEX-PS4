@@ -40,7 +40,7 @@ public:
     virtual void doPostHurtEffects(const boost::shared_ptr<LivingEntity>& entity);
     virtual not_null_ptr<ItemInstance> getPickupItem();
     virtual void handleEntityEvent(unsigned char event, int data);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     static const EntityDataAccessor<int>* DATA_EFFECT_COLOR_ID;

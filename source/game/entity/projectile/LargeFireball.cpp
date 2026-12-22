@@ -77,7 +77,7 @@ void LargeFireball::readAdditionalSaveData(CompoundTag* tag)
     }
 }
 
-unsigned long long LargeFireball::GetType()
+uint64_t LargeFireball::GetType()
 {
     return EntityType::LARGE_FIREBALL;
 }

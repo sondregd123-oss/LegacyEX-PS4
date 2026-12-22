@@ -22,7 +22,7 @@ public:
     virtual void animateRespawn();
     virtual void SetGameType(const GameType* gameType);
     virtual const GameType* GetGameType();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     unsigned char mField0x878;

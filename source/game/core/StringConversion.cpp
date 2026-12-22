@@ -85,6 +85,28 @@ std::wstring _toString(T value)
     return stream.str();
 }
 
+#ifdef PC_PS4
+// The PS4 build's C++ library (libc++ on musl) cannot read numbers from wide streams: every
+// wistringstream >> number gives 0. Numbers are parsed with the C library instead, from the
+// string's ASCII characters, with the same results the streams give elsewhere.
+static std::string NarrowAscii(const std::wstring& value)
+{
+    std::string text;
+    text.reserve(value.size());
+    for (std::wstring::size_type i = 0; i < value.size(); ++i)
+        text.push_back(value[i] < 0x80 ? static_cast<char>(value[i]) : '?');
+    return text;
+}
+
+template <typename T>
+T _fromString(const std::wstring& value)
+{
+    const std::string text = NarrowAscii(value);
+    if (static_cast<T>(0.5) != 0) // float, double
+        return static_cast<T>(std::strtod(text.c_str(), 0));
+    return static_cast<T>(std::strtoll(text.c_str(), 0, 10));
+}
+#else
 template <typename T>
 T _fromString(const std::wstring& value)
 {
@@ -93,6 +115,7 @@ T _fromString(const std::wstring& value)
     stream >> result;
     return result;
 }
+#endif
 
 template <typename T>
 std::wstring _toHexString(T value)
@@ -105,10 +128,14 @@ std::wstring _toHexString(T value)
 template <typename T>
 T _fromHEXString(const std::wstring& value)
 {
+#ifdef PC_PS4
+    return static_cast<T>(std::strtoull(NarrowAscii(value).c_str(), 0, 16));
+#else
     std::wistringstream stream(value);
     T result = T();
     stream >> std::hex >> result;
     return result;
+#endif
 }
 
 template std::wstring _toString<bool>(bool);

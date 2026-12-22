@@ -105,7 +105,7 @@ void ThrownEgg::handleEntityEvent(unsigned char event, int data)
     }
 }
 
-unsigned long long ThrownEgg::GetType()
+uint64_t ThrownEgg::GetType()
 {
     return EntityType::THROWN_EGG;
 }

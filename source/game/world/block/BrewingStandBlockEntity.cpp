@@ -443,7 +443,7 @@ BlockEntity* BrewingStandBlockEntity::create()
     return new BrewingStandBlockEntity();
 }
 
-unsigned long long BrewingStandBlockEntity::GetType()
+uint64_t BrewingStandBlockEntity::GetType()
 {
     return BlockEntityType::BREWING_STAND;
 }

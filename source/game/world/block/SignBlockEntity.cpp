@@ -287,7 +287,7 @@ bool SignBlockEntity::getTextCacheEnabled()
     return mTextCacheEnabled;
 }
 
-unsigned long long SignBlockEntity::GetType()
+uint64_t SignBlockEntity::GetType()
 {
     return BlockEntityType::SIGN;
 }

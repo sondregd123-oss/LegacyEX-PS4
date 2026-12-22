@@ -58,7 +58,7 @@ public:
     virtual boost::shared_ptr<BlockEntity> clone();
     virtual CompoundTag* getUpdateTagForPistonMovement();
     virtual std::wstring getDisplayName();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
     static void addDataWalkers(DataFixerUpper* fixer);
     boost::shared_ptr<ChestBlockEntity> getNeighbour();

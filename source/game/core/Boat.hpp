@@ -100,7 +100,7 @@ public:
     virtual bool canBeLeashed(const boost::shared_ptr<Player>& player);
     bool hasPlayerPassenger();
     virtual void tickLeash();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     static Entity* create(Level* level);
     bool isOutOfControl();
 

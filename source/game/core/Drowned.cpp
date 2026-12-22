@@ -301,7 +301,7 @@ PathNavigation* Drowned::createNavigation(Level* level)
     return new DrownedPathNavigation(this, level);
 }
 
-unsigned long long Drowned::GetType()
+uint64_t Drowned::GetType()
 {
     return EntityType::DROWNED;
 }

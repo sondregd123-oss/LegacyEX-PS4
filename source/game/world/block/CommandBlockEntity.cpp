@@ -208,7 +208,7 @@ void CommandBlockEntity::updateNamedPosition(const std::wstring& name, const std
     }
 }
 
-unsigned long long CommandBlockEntity::GetType()
+uint64_t CommandBlockEntity::GetType()
 {
     return BlockEntityType::COMMAND;
 }

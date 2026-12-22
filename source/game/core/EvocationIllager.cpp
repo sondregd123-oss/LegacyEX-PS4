@@ -149,7 +149,7 @@ Entity* EvocationIllager::create(Level* level)
 {
     return new EvocationIllager(level);
 }
-unsigned long long EvocationIllager::GetType()
+uint64_t EvocationIllager::GetType()
 {
     return EntityType::EVOCATION_ILLAGER;
 }

@@ -39,7 +39,7 @@ public:
     virtual const SoundEvent* getDeathSound();
     virtual const SoundEvent* getSquishSound();
     virtual const SoundEvent* getJumpSound();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 };
 
 #endif

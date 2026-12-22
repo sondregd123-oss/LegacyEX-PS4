@@ -411,7 +411,7 @@ ResourceLocation* Turtle::getDefaultLootTable()
     return &BuiltInLootTables::SEA_TURTLE;
 }
 
-unsigned long long Turtle::GetType()
+uint64_t Turtle::GetType()
 {
     return EntityType::TURTLE;
 }

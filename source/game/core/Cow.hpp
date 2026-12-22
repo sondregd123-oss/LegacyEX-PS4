@@ -18,7 +18,7 @@ class Cow : public Animal
 {
 public:
     Cow(Level* level, bool callDerivedCtor);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     virtual ~Cow() {}
 
     static void addDataWalkers(DataFixerUpper* fixer);

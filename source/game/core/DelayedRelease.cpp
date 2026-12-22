@@ -43,7 +43,7 @@ void DelayedRelease::addAdditonalSaveData(CompoundTag*)
 {
 }
 
-unsigned long long DelayedRelease::GetType()
+uint64_t DelayedRelease::GetType()
 {
     return EntityType::DELAYED_RELEASE;
 }

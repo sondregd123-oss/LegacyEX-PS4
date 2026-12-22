@@ -179,7 +179,7 @@ void Ghast::tick()
     }
 }
 
-unsigned long long Ghast::GetType()
+uint64_t Ghast::GetType()
 {
     return EntityType::GHAST;
 }

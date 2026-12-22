@@ -281,7 +281,7 @@ void LlamaSpit::addAdditonalSaveData(CompoundTag* tag)
     }
 }
 
-unsigned long long LlamaSpit::GetType()
+uint64_t LlamaSpit::GetType()
 {
     return EntityType::LLAMA_SPIT;
 }

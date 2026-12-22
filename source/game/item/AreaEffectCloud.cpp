@@ -598,7 +598,7 @@ int AreaEffectCloud::getPistonPushReaction()
     return 3;
 }
 
-unsigned long long AreaEffectCloud::GetType()
+uint64_t AreaEffectCloud::GetType()
 {
     return EntityType::AREA_EFFECT_CLOUD;
 }

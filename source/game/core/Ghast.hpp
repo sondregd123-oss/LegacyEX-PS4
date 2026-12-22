@@ -99,7 +99,7 @@ public:
     virtual void readAdditionalSaveData(CompoundTag* tag);
     virtual float getEyeHeight();
     virtual void tick();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     int mUnused;

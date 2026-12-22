@@ -154,7 +154,7 @@ boost::shared_ptr<Arrow> WitherSkeleton::getArrow(float distanceFactor)
     return arrow;
 }
 
-unsigned long long WitherSkeleton::GetType()
+uint64_t WitherSkeleton::GetType()
 {
     return EntityType::WITHER_SKELETON;
 }

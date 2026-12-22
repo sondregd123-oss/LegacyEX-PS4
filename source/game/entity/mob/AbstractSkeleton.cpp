@@ -302,7 +302,7 @@ bool AbstractSkeleton::breathesWater()
     return true;
 }
 
-unsigned long long AbstractSkeleton::GetType()
+uint64_t AbstractSkeleton::GetType()
 {
     return EntityType::ABSTRACT_SKELETON;
 }

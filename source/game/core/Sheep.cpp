@@ -392,7 +392,7 @@ float Sheep::getEyeHeight()
     return 0.95f * mBbHeight;
 }
 
-unsigned long long Sheep::GetType()
+uint64_t Sheep::GetType()
 {
     return EntityType::SHEEP;
 }

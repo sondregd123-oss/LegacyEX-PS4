@@ -203,7 +203,7 @@ unsigned int LeashFenceKnotEntity::GetHitTooltip(const EntityTooltipDataHolder& 
     return IDS_TOOLTIPS_UNLEASH;
 }
 
-unsigned long long LeashFenceKnotEntity::GetType()
+uint64_t LeashFenceKnotEntity::GetType()
 {
     return EntityType::LEASH_FENCE_KNOT_ENTITY;
 }

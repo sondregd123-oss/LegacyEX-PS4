@@ -222,7 +222,7 @@ float Spider::getEyeHeight()
 {
     return 0.65f;
 }
-unsigned long long Spider::GetType()
+uint64_t Spider::GetType()
 {
     return EntityType::SPIDER;
 }

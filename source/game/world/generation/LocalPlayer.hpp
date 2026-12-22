@@ -93,7 +93,7 @@ public:
     virtual void StopSpectatingPlayer();
     virtual const GameType* GetGameType();
     virtual void SetGameType(const GameType* gameType);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
     bool isHandsBusy();
     void SetSessionTimerStart();

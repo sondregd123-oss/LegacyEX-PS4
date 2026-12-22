@@ -102,7 +102,7 @@ boost::shared_ptr<BlockEntity> MusicBlockEntity::clone()
     return result;
 }
 
-unsigned long long MusicBlockEntity::GetType()
+uint64_t MusicBlockEntity::GetType()
 {
     return BlockEntityType::MUSIC;
 }

@@ -209,7 +209,7 @@ void Vex::populateDefaultEquipmentSlots(const DifficultyInstance& difficulty)
     Mob::populateDefaultEquipmentSlots(difficulty);
     setDropChance(EquipmentSlot::MAINHAND, 0.0f);
 }
-unsigned long long Vex::GetType()
+uint64_t Vex::GetType()
 {
     return EntityType::VEX;
 }

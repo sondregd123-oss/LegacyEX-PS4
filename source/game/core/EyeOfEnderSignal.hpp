@@ -27,7 +27,7 @@ public:
     virtual int getLightColor();
     virtual bool isAttackable();
     static Entity* create(Level* level);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     int mUnknown;

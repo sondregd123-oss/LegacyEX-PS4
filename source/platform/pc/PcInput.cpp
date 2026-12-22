@@ -166,7 +166,11 @@ float s_modPointerX = 0.0f;
 float s_modPointerY = 0.0f;
 bool s_modPressed = false;
 bool s_modChat = false;
+#ifdef PC_PS4
+PcGlyphSet s_lastDevice = ePcGlyphSet_PS4;
+#else
 PcGlyphSet s_lastDevice = ePcGlyphSet_Keyboard;
+#endif
 unsigned int s_scriptedPad = 0;
 PcGlyphSet s_forcedGlyphs = ePcGlyphSet_Auto;
 bool s_nintendoButtons = false;
@@ -1521,4 +1525,12 @@ bool PcInputKeySectionActive(PcKeySection section)
     default:
         return true;
     }
+}
+
+// The device behind a pad slot (on PS4: the signed-in user's id + 1), or 0 if the slot is empty.
+unsigned int PcInputSlotDeviceId(int slot)
+{
+    if (slot < 0 || slot >= kPadSlots)
+        return 0;
+    return s_slotIds[slot];
 }

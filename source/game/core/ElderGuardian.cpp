@@ -115,7 +115,7 @@ Entity* ElderGuardian::create(Level* level)
     return new ElderGuardian(level);
 }
 
-unsigned long long ElderGuardian::GetType()
+uint64_t ElderGuardian::GetType()
 {
     return EntityType::ELDER_GUARDIAN;
 }

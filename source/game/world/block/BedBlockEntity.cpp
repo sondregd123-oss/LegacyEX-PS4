@@ -78,7 +78,7 @@ bool BedBlockEntity::isHeadPiece()
     return BedBlock::isHeadPiece(getData());
 }
 
-unsigned long long BedBlockEntity::GetType()
+uint64_t BedBlockEntity::GetType()
 {
     return BlockEntityType::BED;
 }

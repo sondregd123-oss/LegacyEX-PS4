@@ -59,7 +59,7 @@ public:
     virtual void destroy(const DamageSource* source);
     virtual void addAdditonalSaveData(CompoundTag* tag);
     virtual void readAdditionalSaveData(CompoundTag* tag);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     bool mEnabled;

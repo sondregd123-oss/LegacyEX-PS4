@@ -15,7 +15,7 @@ MultiEntityMobPart::MultiEntityMobPart(boost::shared_ptr<MultiEntityMob> parentM
     setSize(width, height);
 }
 
-unsigned long long MultiEntityMobPart::GetType()
+uint64_t MultiEntityMobPart::GetType()
 {
     return EntityType::MULTI_ENTITY_MOB_PART;
 }

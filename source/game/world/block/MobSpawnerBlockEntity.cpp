@@ -20,7 +20,7 @@ MobSpawnerBlockEntity::~MobSpawnerBlockEntity()
     delete mSpawner;
 }
 
-unsigned long long MobSpawnerBlockEntity::GetType()
+uint64_t MobSpawnerBlockEntity::GetType()
 {
     return BlockEntityType::MOB_SPAWNER;
 }

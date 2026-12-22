@@ -21,7 +21,7 @@ public:
     virtual bool checkSpawnRules();
     virtual boost::shared_ptr<AgableMob> getBreedOffspring(boost::shared_ptr<AgableMob> parent);
     virtual unsigned int GetInteractTooltip(const EntityTooltipDataHolder& tooltipData);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 };
 
 #endif

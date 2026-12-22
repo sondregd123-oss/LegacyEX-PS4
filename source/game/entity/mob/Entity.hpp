@@ -106,7 +106,7 @@ public:
 
     Entity(Level* level, bool createEntityData);
 
-    virtual unsigned long long GetType() = 0;
+    virtual uint64_t GetType() = 0;
     virtual ~Entity();
     virtual void fjDerivedCtorCalls();
     virtual void kill();

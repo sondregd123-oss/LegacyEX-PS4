@@ -141,7 +141,7 @@ public:
     virtual ResourceLocation* getDefaultLootTable();
     const DyeColor* getColor();
     virtual unsigned int GetInteractTooltip(const EntityTooltipDataHolder& holder);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     void setColor(const DyeColor* color);
 
 private:

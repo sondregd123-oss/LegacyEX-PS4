@@ -437,7 +437,7 @@ boost::shared_ptr<BlockEntity> PistonMovingBlockEntity::clone()
     result->mLastProgress = mLastProgress;
     return result;
 }
-unsigned long long PistonMovingBlockEntity::GetType()
+uint64_t PistonMovingBlockEntity::GetType()
 {
     return BlockEntityType::PISTON_MOVING;
 }

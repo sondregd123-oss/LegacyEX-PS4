@@ -36,7 +36,12 @@ void PcOsSetCurrentThreadName(const char* name);
 uintptr_t PcOsProgramBase();
 clockid_t PcOsConditionClock();
 
+#ifdef PC_PS4
+// OpenOrbis' musl headers make pthread_mutex_t 40 bytes on x86_64.
+const size_t kPcOsLockBytes = 48;
+#else
 const size_t kPcOsLockBytes = 24;
+#endif
 
 void PcOsLockAcquire(void* lock);
 bool PcOsLockTryAcquire(void* lock);

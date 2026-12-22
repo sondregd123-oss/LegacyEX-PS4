@@ -300,7 +300,7 @@ boost::shared_ptr<BlockEntity> BannerBlockEntity::clone()
     return boost::shared_ptr<BlockEntity>();
 }
 
-unsigned long long BannerBlockEntity::GetType()
+uint64_t BannerBlockEntity::GetType()
 {
     return BlockEntityType::BANNER;
 }

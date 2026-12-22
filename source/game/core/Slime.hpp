@@ -98,7 +98,7 @@ public:
     };
 
     Slime(Level* level);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     virtual void defineSynchedData();
     virtual void tick();
     virtual void remove();

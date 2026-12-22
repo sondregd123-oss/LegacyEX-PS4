@@ -111,7 +111,7 @@ void Snowball::handleEntityEvent(unsigned char event, int data)
     Entity::handleEntityEvent(event, data);
 }
 
-unsigned long long Snowball::GetType()
+uint64_t Snowball::GetType()
 {
     return EntityType::SNOWBALL;
 }

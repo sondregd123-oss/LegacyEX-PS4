@@ -19,7 +19,7 @@ class Monster : public PathfinderMob, public Enemy
 public:
     Monster(Level* level);
     virtual ~Monster() {}
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     virtual void tick();
     virtual const SoundEvent* getSwimSound();
     virtual const SoundEvent* getSwimSplashSound();

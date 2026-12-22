@@ -32,7 +32,7 @@ public:
     virtual float getDamageAfterMagicAbsorb(const DamageSource* source, float damage);
     virtual ResourceLocation* getDefaultLootTable();
     virtual float getEyeHeight();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
     static void DEATH_LOOT();
 
 private:

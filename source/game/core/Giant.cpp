@@ -47,7 +47,7 @@ ResourceLocation* Giant::getDefaultLootTable()
     return &BuiltInLootTables::GIANT;
 }
 
-unsigned long long Giant::GetType()
+uint64_t Giant::GetType()
 {
     return EntityType::GIANT;
 }

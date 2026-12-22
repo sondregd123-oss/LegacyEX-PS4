@@ -118,7 +118,7 @@ ResourceLocation* CaveSpider::getDefaultLootTable()
     return &BuiltInLootTables::CAVE_SPIDER;
 }
 
-unsigned long long CaveSpider::GetType()
+uint64_t CaveSpider::GetType()
 {
     return EntityType::CAVE_SPIDER;
 }

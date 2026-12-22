@@ -25,7 +25,7 @@ public:
     virtual CompoundTag* getUpdateTag();
     virtual boost::shared_ptr<Packet> getUpdatePacket();
     bool isHeadPiece();
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
     static BlockEntity* create();
 

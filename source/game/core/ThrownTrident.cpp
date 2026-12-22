@@ -269,7 +269,7 @@ bool ThrownTrident::shouldRenderAtSqrDistance(double)
     return true;
 }
 
-unsigned long long ThrownTrident::GetType()
+uint64_t ThrownTrident::GetType()
 {
     return EntityType::THROWN_TRIDENT;
 }

@@ -26,7 +26,7 @@ public:
     virtual void addAdditonalSaveData(CompoundTag* tag);
     virtual not_null_ptr<ItemInstance> getPickupItem();
     virtual void doPostHurtEffects(const boost::shared_ptr<LivingEntity>& entity);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     int mDuration;

@@ -163,7 +163,7 @@ void ThrownEnderpearl::tick()
     PIXEndNamedEvent();
 }
 
-unsigned long long ThrownEnderpearl::GetType()
+uint64_t ThrownEnderpearl::GetType()
 {
     return EntityType::THROWN_ENDERPEARL;
 }

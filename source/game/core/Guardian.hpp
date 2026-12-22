@@ -107,7 +107,7 @@ public:
     virtual void travel(float xxa, float yya, float zza);
     virtual MobGroupData* finalizeMobSpawn(const DifficultyInstance& difficulty, MobGroupData* data,
                                            const std::wstring& dataString);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 
 private:
     static const EntityDataAccessor<int>* DATA_ID_ATTACK_TARGET;

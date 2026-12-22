@@ -27,7 +27,7 @@ public:
     virtual const SoundEvent* getStepSound();
     virtual void die(const DamageSource* source);
     virtual boost::shared_ptr<Arrow> getArrow(float distanceFactor);
-    virtual unsigned long long GetType();
+    virtual uint64_t GetType();
 };
 
 #endif
