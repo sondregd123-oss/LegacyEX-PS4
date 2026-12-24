@@ -548,6 +548,9 @@ bool MinecraftServer::loadLevel(LevelStorageSource* storageSource, const std::ws
     postProcessThread->SetProcessor(2);
     postProcessThread->Run();
 
+#ifdef PC_PS4
+    const long long spawnAreaStart = System::processTimeInMilliSecs();
+#endif
     const int radius = 196;
     const int span = radius * 2 + 1;
     for (unsigned int i = 0; i < mLevels.length; ++i)
@@ -589,6 +592,10 @@ bool MinecraftServer::loadLevel(LevelStorageSource* storageSource, const std::ws
 
     postProcessTerminating = true;
     postProcessTerminate(progressRenderer);
+#ifdef PC_PS4
+    printf("[ps4] world: spawn areas ready in %.1f s\n",
+           (System::processTimeInMilliSecs() - spawnAreaStart) / 1000.0);
+#endif
 
     if (mLevels.data[0]->mDimension->getType() == DimensionType::OVERWORLD)
     {

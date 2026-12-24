@@ -3,6 +3,7 @@
 #include "platform/pc/PcMods.hpp"
 #include "platform/pc/PcOs.hpp"
 
+#include "game/core/CriticalSection.hpp"
 #include "platform/wiiu/C4JStorage.hpp"
 #include "platform/wiiu/NintendoFileSystem_WiiU.hpp"
 #include "platform/wiiu/WiiU_FileCache.hpp"
@@ -18,6 +19,8 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
+#include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -61,8 +64,106 @@ bool Exists(const std::string& path)
     return stat(path.c_str(), &info) == 0;
 }
 
+#ifdef PC_PS4
+// The game looks for most textures in several folders, and every miss used to read whole folders
+// again to look for the name in another case. The package (/app0) can't change while the game runs,
+// so each of its folders is read once and remembered.
+struct PackageFolder
+{
+    std::set<std::string> names;
+    std::map<std::string, std::string> byLowerCase;
+};
+
+OSFastMutex packageFolderSection; // zeroed is a valid unlocked section
+std::map<std::string, PackageFolder*>* packageFolders = 0;
+
+std::string LowerCase(std::string text)
+{
+    for (size_t i = 0; i < text.size(); ++i)
+    {
+        if (text[i] >= 'A' && text[i] <= 'Z')
+            text[i] = (char)(text[i] - 'A' + 'a');
+    }
+    return text;
+}
+
+// Returns 0 for a folder that can't be read. `folder` ends in a slash.
+const PackageFolder* ReadPackageFolder(const std::string& folder)
+{
+    EnterCriticalSection(&packageFolderSection);
+    if (packageFolders == 0)
+        packageFolders = new std::map<std::string, PackageFolder*>;
+    std::map<std::string, PackageFolder*>::iterator known = packageFolders->find(folder);
+    PackageFolder* found = 0;
+    if (known != packageFolders->end())
+        found = known->second;
+    else
+    {
+        if (DIR* dir = opendir(folder.c_str()))
+        {
+            found = new PackageFolder;
+            while (struct dirent* e = readdir(dir))
+            {
+                found->names.insert(e->d_name);
+                found->byLowerCase.insert(std::make_pair(LowerCase(e->d_name), std::string(e->d_name)));
+            }
+            closedir(dir);
+            if (found->names.empty())
+            {
+                delete found;
+                found = 0;
+            }
+        }
+        (*packageFolders)[folder] = found;
+    }
+    LeaveCriticalSection(&packageFolderSection);
+    return found;
+}
+
+// False when a folder on the way can't be read; the caller then asks the file system instead.
+bool MatchInPackage(const std::string& path, std::string* out)
+{
+    std::string resolved = "/app0/";
+    size_t start = resolved.size();
+    while (start < path.size())
+    {
+        size_t end = path.find('/', start);
+        if (end == std::string::npos)
+            end = path.size();
+        const std::string component = path.substr(start, end - start);
+        start = end + 1;
+        if (component.empty())
+            continue;
+        const PackageFolder* folder = ReadPackageFolder(resolved);
+        if (folder == 0)
+            return false;
+        if (folder->names.count(component) != 0)
+            resolved += component;
+        else
+        {
+            std::map<std::string, std::string>::const_iterator match = folder->byLowerCase.find(LowerCase(component));
+            if (match == folder->byLowerCase.end())
+            {
+                *out = path; // not in the package
+                return true;
+            }
+            resolved += match->second;
+        }
+        if (end < path.size())
+            resolved += "/";
+    }
+    *out = resolved;
+    return true;
+}
+#endif
+
 std::string MatchCaseInsensitively(const std::string& path)
 {
+#ifdef PC_PS4
+    std::string inPackage;
+    if (StartsWith(path, "/app0/") && path.find("/.") == std::string::npos && MatchInPackage(path, &inPackage))
+        return inPackage;
+#endif
     if (path.empty() || !PcOsFileSystemIsCaseSensitive() || Exists(path))
         return path;
     std::string resolved = path[0] == '/' ? "/" : "";

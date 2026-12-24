@@ -39,7 +39,8 @@ set(CMAKE_CXX_COMPILER_TARGET ${PS4_TARGET})
 # Compiler checks must not try to link: linking needs the OpenOrbis crt and link script below.
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 
-set(PS4_COMMON_FLAGS "-fPIC -funwind-tables -D_GNU_SOURCE -DPC_PS4 -isysroot \"${OO_PS4_TOOLCHAIN}\" -isystem \"${OO_PS4_TOOLCHAIN}/include\"")
+# btver2 is the PS4's Jaguar processor (AVX, BMI1, no FMA, so floating-point results stay the same).
+set(PS4_COMMON_FLAGS "-march=btver2 -fPIC -funwind-tables -D_GNU_SOURCE -DPC_PS4 -isysroot \"${OO_PS4_TOOLCHAIN}\" -isystem \"${OO_PS4_TOOLCHAIN}/include\"")
 set(CMAKE_C_FLAGS_INIT "${PS4_COMMON_FLAGS}")
 # OpenOrbis' libc++ <cmath> does `using ::abs` without including stdlib.h first.
 # _LIBCPP_DISABLE_EXTERN_TEMPLATE: the game uses a 2-byte wchar_t (-fshort-wchar) but OpenOrbis'

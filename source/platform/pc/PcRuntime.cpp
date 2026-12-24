@@ -37,6 +37,96 @@ uintptr_t CurrentThreadKey()
     return reinterpret_cast<uintptr_t>(&s_key);
 }
 
+#ifdef PC_PS4
+// The game takes a critical section for every block it reads (ElementStorage), millions of times
+// while a world generates, and a libkernel mutex is a library call each time. Here the lock is a
+// word taken with one atomic instruction; only a thread that has to wait goes to the system.
+// The word is 0 free, 1 taken, 2 taken and somebody may be sleeping on it.
+struct WaitBucket
+{
+    pthread_mutex_t mutex;
+    pthread_cond_t changed;
+};
+
+const unsigned int kWaitBuckets = 64;
+WaitBucket s_waitBuckets[kWaitBuckets]; // zeroed is what PTHREAD_*_INITIALIZER is on the PS4
+
+WaitBucket& BucketFor(const int* word)
+{
+    return s_waitBuckets[(reinterpret_cast<uintptr_t>(word) >> 4) * 2654435761u % kWaitBuckets];
+}
+
+int* LockWord(PcCriticalSection* cs)
+{
+    return reinterpret_cast<int*>(cs->lock);
+}
+
+bool TryAcquireWord(int* word)
+{
+    int expected = 0;
+    return __atomic_compare_exchange_n(word, &expected, 1, false, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED);
+}
+
+__attribute__((noinline)) void AcquireWordSlow(int* word)
+{
+    for (int spins = 0; spins < 100; ++spins)
+    {
+        if (__atomic_load_n(word, __ATOMIC_RELAXED) == 0 && TryAcquireWord(word))
+            return;
+        __builtin_ia32_pause();
+    }
+    WaitBucket& bucket = BucketFor(word);
+    while (__atomic_exchange_n(word, 2, __ATOMIC_ACQUIRE) != 0)
+    {
+        pthread_mutex_lock(&bucket.mutex);
+        while (__atomic_load_n(word, __ATOMIC_RELAXED) == 2)
+            pthread_cond_wait(&bucket.changed, &bucket.mutex);
+        pthread_mutex_unlock(&bucket.mutex);
+    }
+}
+
+__attribute__((noinline)) void WakeWaiters(int* word)
+{
+    WaitBucket& bucket = BucketFor(word);
+    // Taking the mutex means a waiter has either not looked at the word yet or is already asleep.
+    pthread_mutex_lock(&bucket.mutex);
+    pthread_cond_broadcast(&bucket.changed);
+    pthread_mutex_unlock(&bucket.mutex);
+}
+
+inline void AcquireLock(PcCriticalSection* cs)
+{
+    if (!TryAcquireWord(LockWord(cs)))
+        AcquireWordSlow(LockWord(cs));
+}
+
+inline bool TryAcquireLock(PcCriticalSection* cs)
+{
+    return TryAcquireWord(LockWord(cs));
+}
+
+inline void ReleaseLock(PcCriticalSection* cs)
+{
+    if (__atomic_exchange_n(LockWord(cs), 0, __ATOMIC_RELEASE) == 2)
+        WakeWaiters(LockWord(cs));
+}
+#else
+inline void AcquireLock(PcCriticalSection* cs)
+{
+    PcOsLockAcquire(cs->lock);
+}
+
+inline bool TryAcquireLock(PcCriticalSection* cs)
+{
+    return PcOsLockTryAcquire(cs->lock);
+}
+
+inline void ReleaseLock(PcCriticalSection* cs)
+{
+    PcOsLockRelease(cs->lock);
+}
+#endif
+
 bool OwnsCriticalSection(PcCriticalSection* cs)
 {
     return __atomic_load_n(&cs->depth, __ATOMIC_ACQUIRE) > 0
@@ -104,7 +194,7 @@ void EnterCriticalSection(OSFastMutex* criticalSection)
         ++cs->depth;
         return;
     }
-    PcOsLockAcquire(cs->lock);
+    AcquireLock(cs);
     __atomic_store_n(&cs->owner, CurrentThreadKey(), __ATOMIC_RELAXED);
     __atomic_store_n(&cs->depth, 1, __ATOMIC_RELEASE);
 }
@@ -117,7 +207,7 @@ int TryEnterCriticalSection(OSFastMutex* criticalSection)
         ++cs->depth;
         return 1;
     }
-    if (!PcOsLockTryAcquire(cs->lock))
+    if (!TryAcquireLock(cs))
         return 0;
     __atomic_store_n(&cs->owner, CurrentThreadKey(), __ATOMIC_RELAXED);
     __atomic_store_n(&cs->depth, 1, __ATOMIC_RELEASE);
@@ -136,7 +226,7 @@ void LeaveCriticalSection(OSFastMutex* criticalSection)
     }
     __atomic_store_n(&cs->owner, 0UL, __ATOMIC_RELAXED);
     __atomic_store_n(&cs->depth, 0, __ATOMIC_RELEASE);
-    PcOsLockRelease(cs->lock);
+    ReleaseLock(cs);
 }
 
 void DeleteCriticalSection(OSFastMutex*)

@@ -11,6 +11,13 @@
 #include <cstdlib>
 
 static unsigned int sElementThreadStorageIndex = TlsAlloc();
+#ifdef PC_PS4
+// Every block read asks for this twice, so keep it in a thread variable of its own.
+static __thread void* sElementThreadStorage = 0;
+#define ELEMENT_THREAD_STORAGE() sElementThreadStorage
+#else
+#define ELEMENT_THREAD_STORAGE() TlsGetValue(sElementThreadStorageIndex)
+#endif
 static int sMainThreadStorageCount = 0;
 static int sRenderThreadStorageCount = 0;
 static OSFastMutex sElementLocks[128];
@@ -68,7 +75,9 @@ int ElementStorage::getCriticalSectionIndex(bool mainThread)
 
 void ElementStorage::getWriteLock(int)
 {
+#ifndef PC_PS4
     TlsGetValue(sElementThreadStorageIndex);
+#endif
     EnterCriticalSection(&sElementLocks[mCriticalSectionIndex]);
 }
 
@@ -95,7 +104,7 @@ bool ElementStorage::shouldLockForRead(ThreadStorage* storage)
 
 void ElementStorage::getReadLock(int reason)
 {
-    ThreadStorage* storage = static_cast<ThreadStorage*>(TlsGetValue(sElementThreadStorageIndex));
+    ThreadStorage* storage = static_cast<ThreadStorage*>(ELEMENT_THREAD_STORAGE());
     if (shouldLockForRead(storage))
     {
         ++storage->mReadLocks;
@@ -105,7 +114,7 @@ void ElementStorage::getReadLock(int reason)
 
 void ElementStorage::releaseReadLock()
 {
-    ThreadStorage* storage = static_cast<ThreadStorage*>(TlsGetValue(sElementThreadStorageIndex));
+    ThreadStorage* storage = static_cast<ThreadStorage*>(ELEMENT_THREAD_STORAGE());
     if (storage->mReadLocks > 0)
     {
         --storage->mReadLocks;
@@ -372,6 +381,9 @@ void ElementStorage::CreateNewThreadStorage(eHESThreadId threadId)
                              && storage->mThreadId <= eHESThreadId_ClientChunkStorage);
     storage->mHasTempData = storage->mBlockReadLock || storage->mDataLock;
     TlsSetValue(sElementThreadStorageIndex, storage);
+#ifdef PC_PS4
+    sElementThreadStorage = storage;
+#endif
     if (storage->mHasTempData)
         storage->mTempData = (unsigned char*)std::malloc(getRawDataMaxBytes());
     else
@@ -392,7 +404,7 @@ void ElementStorage::CreateNewThreadStorage(eHESThreadId threadId)
 
 void ElementStorage::ReleaseThreadStorage()
 {
-    ThreadStorage* storage = static_cast<ThreadStorage*>(TlsGetValue(sElementThreadStorageIndex));
+    ThreadStorage* storage = static_cast<ThreadStorage*>(ELEMENT_THREAD_STORAGE());
     if (storage->mBlockReadLock)
     {
         EnterCriticalSection(&sThreadCountLock);
@@ -427,7 +439,7 @@ void ElementStorage::releaseReadLockUnconditional()
 }
 unsigned char* ElementStorage::getTempData()
 {
-    ThreadStorage* storage = static_cast<ThreadStorage*>(TlsGetValue(sElementThreadStorageIndex));
+    ThreadStorage* storage = static_cast<ThreadStorage*>(ELEMENT_THREAD_STORAGE());
     if (storage == 0 || storage->mTempData == 0)
         return HierarchicalElementStorage::getTempData();
     return storage->mTempData;

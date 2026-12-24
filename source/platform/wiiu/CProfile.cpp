@@ -416,7 +416,10 @@ int CProfile::SignInUser(MiiDataEntry* mii, int pad)
             }
 #ifdef PC_PS4
             // The PSN online ID of whoever holds this controller, if the system has one.
-            const unsigned int device = PcInputSlotDeviceId(pad);
+            // "pad" is a player number (0-3, which can point at any controller) or, when joining inside a
+            // world, the controller itself plus 4. GetControllerID turns both into the latter.
+            const int controller = g_pInputInstance->GetControllerID(pad);
+            const unsigned int device = PcInputSlotDeviceId(controller >= 4 ? controller - 4 : pad);
             if (device != 0)
             {
                 const std::string online = PcPs4UserName(static_cast<int32_t>(device - 1));

@@ -21,6 +21,7 @@ struct Mapping
     char* address;
     size_t size;
     off_t physical;
+    bool writable; // plain read-write memory, which may be kept as a spare
 };
 
 Mapping s_mappings[kMaxMappings];
@@ -42,6 +43,48 @@ void Unlock()
     __sync_lock_release(&s_lock);
 }
 
+// Building chunk graphics allocates and frees a few big blocks for every chunk, and each time costs
+// four system calls. Freed blocks of those sizes wait here to be handed out again.
+struct Spare
+{
+    char* address;
+    size_t size;
+    off_t physical;
+};
+
+const size_t kSpareMinimum = 0x10000;
+const size_t kSpareMaximum = 0x400000;
+const size_t kSpareTotal = 0x2000000;
+const int kMaxSpares = 32;
+
+Spare s_spares[kMaxSpares];
+int s_spareCount = 0;
+size_t s_spareBytes = 0;
+
+// Both are called with the lock held.
+bool KeepSpare(char* address, size_t size, off_t physical)
+{
+    if (size < kSpareMinimum || size > kSpareMaximum || s_spareCount == kMaxSpares || s_spareBytes + size > kSpareTotal)
+        return false;
+    s_spares[s_spareCount++] = {address, size, physical};
+    s_spareBytes += size;
+    return true;
+}
+
+bool TakeSpare(size_t size, Spare* out)
+{
+    for (int i = s_spareCount - 1; i >= 0; --i)
+    {
+        if (s_spares[i].size != size)
+            continue;
+        *out = s_spares[i];
+        s_spares[i] = s_spares[--s_spareCount];
+        s_spareBytes -= size;
+        return true;
+    }
+    return false;
+}
+
 void* KernelMmap(void* address, size_t length, int prot, int flags, int fd, off_t offset)
 {
     void* out = 0;
@@ -51,6 +94,20 @@ void* KernelMmap(void* address, size_t length, int prot, int flags, int fd, off_
 void* DirectMmap(void* hint, size_t length, int prot)
 {
     const size_t size = (length + kPage - 1) & ~(kPage - 1);
+    if (prot == (PROT_READ | PROT_WRITE) && size >= kSpareMinimum && size <= kSpareMaximum)
+    {
+        Spare spare;
+        Lock();
+        const bool found = s_mappingCount < kMaxMappings && TakeSpare(size, &spare);
+        if (found)
+            s_mappings[s_mappingCount++] = {spare.address, size, spare.physical, true};
+        Unlock();
+        if (found)
+        {
+            memset(spare.address, 0, size);
+            return spare.address;
+        }
+    }
     off_t physical = 0;
     if (sceKernelAllocateDirectMemory(0, sceKernelGetDirectMemorySize(), size, kPage, 0 /* WB_ONION */,
                                       &physical) != 0)
@@ -69,7 +126,7 @@ void* DirectMmap(void* hint, size_t length, int prot)
         sceKernelReleaseDirectMemory(physical, size);
         return 0;
     }
-    s_mappings[s_mappingCount++] = {static_cast<char*>(out), size, physical};
+    s_mappings[s_mappingCount++] = {static_cast<char*>(out), size, physical, prot == (PROT_READ | PROT_WRITE)};
     Unlock();
     memset(out, 0, size); // anonymous mappings start zeroed; reused direct memory need not be
     return out;
@@ -92,12 +149,18 @@ extern "C" int munmap(void* address, size_t length)
     char* begin = static_cast<char*>(address);
     char* end = begin + ((length + kPage - 1) & ~(kPage - 1));
     Lock();
-    for (int i = 0; i < s_mappingCount; ++i)
+    for (int i = s_mappingCount - 1; i >= 0; --i)
     {
         Mapping& m = s_mappings[i];
         if (begin < m.address || end > m.address + m.size)
             continue;
         const off_t physical = m.physical + (begin - m.address);
+        if (begin == m.address && end == m.address + m.size && m.writable && KeepSpare(begin, m.size, m.physical))
+        {
+            s_mappings[i] = s_mappings[--s_mappingCount];
+            Unlock();
+            return 0;
+        }
         if (begin == m.address && end == m.address + m.size)
             s_mappings[i] = s_mappings[--s_mappingCount];
         else if (begin == m.address)
