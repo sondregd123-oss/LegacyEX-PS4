@@ -56,6 +56,11 @@
 #include "game/world/generation/MultiplayerLocalPlayer.hpp"
 #include "game/world/generation/Player.hpp"
 #include "game/item/ItemId.hpp"
+#include "game/entity/ai/NearestAttackableTargetGoal.hpp"
+
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 const EntityDataAccessor<int>* Ocelot::DATA_CAT_TYPE = NULL;
 const EntityDataAccessor<bool>* Ocelot::DATA_IS_TEMPTED = NULL;
@@ -110,6 +115,13 @@ void Ocelot::SetIsTempted(bool tempted)
 
 void Ocelot::registerGoals()
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        registerGoals114();
+        return;
+    }
+#endif
     delete mSitGoal;
     mSitGoal = new SitGoal(this);
 
@@ -143,6 +155,43 @@ void Ocelot::registerGoals()
     mTargetSelector.addGoal(
         1, new NonTameRandomTargetGoal(this, typeid(Turtle), false, Turtle::BABY_ON_LAND_SELECTOR, false), true);
 }
+
+#ifdef MINECRAFT_PC
+void Ocelot::registerGoals114()
+{
+    delete mSitGoal;
+    mSitGoal = NULL;
+
+    static Item* temptItems[2] = {Items::fish, Items::fish};
+    static int temptAuxValues[2] = {static_cast<int>(FishFoodItem::Type::COD->getId()),
+                                    static_cast<int>(FishFoodItem::Type::SALMON->getId())};
+
+    arrayWithLength<Item*> items;
+    items.data = temptItems;
+    items.length = 2;
+
+    arrayWithLength<int> auxValues;
+    auxValues.data = temptAuxValues;
+    auxValues.length = 2;
+
+    mTemptGoal = new TemptGoal(this, 0.6, items, true, auxValues);
+
+    mGoalSelector.addGoal(1, new FloatGoal(this), true);
+    mGoalSelector.addGoal(3, mTemptGoal, false);
+    mGoalSelector.addGoal(7, new LeapAtTargetGoal(this, 0.3f), true);
+    mGoalSelector.addGoal(8, new OcelotAttackGoal(this), true);
+    mGoalSelector.addGoal(9, new BreedGoal(this, 0.8), true);
+    mGoalSelector.addGoal(
+        10, new WaterAvoidingRandomStrollGoal(this, 0.8, WaterAvoidingRandomStrollGoal::PROBABILITY / 100.0f), true);
+    mGoalSelector.addGoal(11, new LookAtPlayerGoal(this, typeid(Player), 10.0f), true);
+
+    mTargetSelector.addGoal(1, new NearestAttackableTargetGoal(this, typeid(Chicken), false, true, true), true);
+    mTargetSelector.addGoal(1,
+                            new NearestAttackableTargetGoal(this, typeid(Turtle), 10, false, true,
+                                                            Turtle::BABY_ON_LAND_SELECTOR, true, false),
+                            true);
+}
+#endif
 
 void Ocelot::defineSynchedData()
 {
@@ -185,6 +234,10 @@ void Ocelot::customServerAiStep()
 
 bool Ocelot::removeWhenFarAway()
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        return Animal::removeWhenFarAway() && !isTrusting() && mTickCount > 2400;
+#endif
     return Animal::removeWhenFarAway() && !isTame() && mTickCount > 2400;
 }
 
@@ -202,12 +255,20 @@ void Ocelot::causeFallDamage(float, float)
 void Ocelot::addAdditonalSaveData(CompoundTag* tag)
 {
     TamableAnimal::addAdditonalSaveData(tag);
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        return;
+#endif
     tag->putInt(L"CatType", getCatType());
 }
 
 void Ocelot::readAdditionalSaveData(CompoundTag* tag)
 {
     TamableAnimal::readAdditionalSaveData(tag);
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        return;
+#endif
     if (isTame())
         setCatType(tag->getInt(L"CatType"));
     else
@@ -216,6 +277,10 @@ void Ocelot::readAdditionalSaveData(CompoundTag* tag)
 
 const SoundEvent* Ocelot::getAmbientSound()
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        return SoundEvents::OCELOT_AMBIENT;
+#endif
     if (isTame())
     {
         if (isInLove())
@@ -229,13 +294,28 @@ const SoundEvent* Ocelot::getAmbientSound()
 
 const SoundEvent* Ocelot::getHurtSound(const DamageSource*)
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        return SoundEvents::OCELOT_HURT;
+#endif
     return SoundEvents::CAT_HURT;
 }
 
 const SoundEvent* Ocelot::getDeathSound()
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        return SoundEvents::OCELOT_DEATH;
+#endif
     return SoundEvents::CAT_DEATH;
 }
+
+#ifdef MINECRAFT_PC
+const SoundEvent* Ocelot::getEatingSound()
+{
+    return SoundEvents::OCELOT_EAT;
+}
+#endif
 
 float Ocelot::getSoundVolume()
 {
@@ -255,7 +335,8 @@ bool Ocelot::hurt(const DamageSource* source, float damage)
     if (isInvulnerableTo(source))
         return false;
 
-    mSitGoal->wantToSit(false);
+    if (mSitGoal != NULL)
+        mSitGoal->wantToSit(false);
     return Animal::hurt(source, damage);
 }
 
@@ -266,6 +347,10 @@ ResourceLocation* Ocelot::getDefaultLootTable()
 
 bool Ocelot::mobInteract(const boost::shared_ptr<Player>& player, InteractionHand::EInteractionHand hand)
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        return mobInteract114(player, hand);
+#endif
     not_null_ptr<ItemInstance> item = player->getItemInHand(hand);
 
     if (!isTame())
@@ -330,9 +415,59 @@ bool Ocelot::mobInteract(const boost::shared_ptr<Player>& player, InteractionHan
     return Animal::mobInteract(player, hand);
 }
 
+#ifdef MINECRAFT_PC
+bool Ocelot::mobInteract114(const boost::shared_ptr<Player>& player, InteractionHand::EInteractionHand hand)
+{
+    not_null_ptr<ItemInstance> item = player->getItemInHand(hand);
+
+    if (isTrusting())
+        return Animal::mobInteract(player, hand);
+
+    if ((mEntityData->get(DATA_IS_TEMPTED) || (!isBaby() && player->mAbilities.mInstabuild)) && isFood(item)
+        && player->distanceToSqr(shared_from_this()) < 9.0)
+    {
+        if (!player->mAbilities.mInstabuild)
+            item->shrink(1);
+
+        mLevel->broadcastEntityEvent(shared_from_this(), EntityEvent::EAT_ITEM_PARTICLES, Item::getId(item->getItem()));
+
+        if (!mLevel->mIsClientSide)
+        {
+            if (mRandom->nextInt(3) == 0)
+            {
+                trust();
+                player->awardStat(GenericStats::tamedEntity(EntityType::OCELOT),
+                                  GenericStats::param_tamedEntity(EntityType::OCELOT));
+                spawnTamingParticles(true);
+                mLevel->broadcastEntityEvent(shared_from_this(), EntityEvent::TAMING_SUCCEEDED, 0);
+            }
+            else
+            {
+                spawnTamingParticles(false);
+                mLevel->broadcastEntityEvent(shared_from_this(), EntityEvent::TAMING_FAILED, 0);
+            }
+        }
+        return true;
+    }
+
+    if (AgeUpBaby(player, item))
+        return true;
+    return AgableMob::mobInteract(player, hand);
+}
+#endif
+
 boost::shared_ptr<AgableMob> Ocelot::getBreedOffspring(boost::shared_ptr<AgableMob>)
 {
     boost::shared_ptr<Ocelot> offspring(new Ocelot(mLevel));
+
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        if (isTrusting())
+            offspring->setTrusting(true);
+        return offspring;
+    }
+#endif
 
     if (isTame())
     {
@@ -361,13 +496,18 @@ bool Ocelot::canMate(const boost::shared_ptr<Animal>& other)
 {
     if (other == shared_from_this())
         return false;
-    if (!isTame())
+
+    bool trust114 = false;
+#ifdef MINECRAFT_PC
+    trust114 = PcUpdate114Enabled();
+#endif
+    if (trust114 ? !isTrusting() : !isTame())
         return false;
 
     boost::shared_ptr<Ocelot> ocelot = boost::dynamic_pointer_cast<Ocelot>(other);
     if (ocelot == NULL)
         return false;
-    if (!ocelot->isTame())
+    if (trust114 ? !ocelot->isTrusting() : !ocelot->isTame())
         return false;
 
     return isInLove() && ocelot->isInLove();
@@ -445,6 +585,10 @@ void Ocelot::positionRider(const boost::shared_ptr<Entity>& passenger)
 
 unsigned int Ocelot::GetInteractTooltip(const EntityTooltipDataHolder& tooltipData)
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        return GetInteractTooltip114(tooltipData);
+#endif
     int itemId = Item::getId(tooltipData.m_pItemInstance->getItem());
 
     if (itemId == ItemId::SPAWN_EGG && SpawnEggItem::fjGetType(tooltipData.m_pItemInstance) == EntityType::OCELOT)
@@ -503,6 +647,51 @@ unsigned int Ocelot::GetInteractTooltip(const EntityTooltipDataHolder& tooltipDa
     return IDS_NONE;
 }
 
+#ifdef MINECRAFT_PC
+unsigned int Ocelot::GetInteractTooltip114(const EntityTooltipDataHolder& tooltipData)
+{
+    int itemId = Item::getId(tooltipData.m_pItemInstance->getItem());
+
+    if (itemId == ItemId::SPAWN_EGG && SpawnEggItem::fjGetType(tooltipData.m_pItemInstance) == EntityType::OCELOT)
+        return IDS_TOOLTIPS_PLACE;
+
+    if (!isPassenger() && itemId == ItemId::NAME_TAG && tooltipData.m_pItemInstance->hasCustomHoverName())
+    {
+        if (!hasCustomName() || !(tooltipData.m_pItemInstance->getHoverName() == getCustomName()))
+            return IDS_TOOLTIPS_NAME;
+    }
+
+    if (!isFood(tooltipData.m_pItemInstance))
+        return IDS_NONE;
+
+    if (isTrusting())
+    {
+        if (isBaby())
+            return IDS_TOOLTIPS_FEED;
+        if (!isInLove() && !isBaby() && !isBreedCoolingDown())
+            return IDS_TOOLTIPS_LOVEMODE;
+        return IDS_NONE;
+    }
+
+    if (mEntityData->get(DATA_IS_TEMPTED) || (!isBaby() && tooltipData.m_pPlayer->mAbilities.mInstabuild))
+    {
+        if (tooltipData.m_pPlayer->distanceToSqr(shared_from_this()) < 9.0 && getPassengers()->empty())
+            return IDS_TOOLTIPS_TAME;
+        return IDS_NONE;
+    }
+    if (isBaby())
+        return IDS_TOOLTIPS_FEED;
+    return IDS_NONE;
+}
+
+void Ocelot::setTame(bool tame)
+{
+    if (PcUpdate114Enabled())
+        return;
+    TamableAnimal::setTame(tame);
+}
+#endif
+
 void Ocelot::reassessTameGoals()
 {
     if (mAvoidPlayersGoal == NULL)
@@ -510,6 +699,14 @@ void Ocelot::reassessTameGoals()
 
     mGoalSelector.removeGoal(mAvoidPlayersGoal);
 
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        if (!isTrusting())
+            mGoalSelector.addGoal(4, mAvoidPlayersGoal, true);
+        return;
+    }
+#endif
     if (!isTame())
         mGoalSelector.addGoal(4, mAvoidPlayersGoal, true);
 }

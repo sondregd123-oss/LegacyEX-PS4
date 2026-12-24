@@ -10,6 +10,9 @@
 #include "game/world/Level.hpp"
 #include "game/world/WorldBorder.hpp"
 #include "game/world/generation/Villages.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 DerivedServerLevel::DerivedServerLevel(MinecraftServer* server, boost::shared_ptr<LevelStorage> storage, int dimension,
                                        ServerLevel* level)
@@ -38,19 +41,31 @@ Level* DerivedServerLevel::postConstruct()
     serverScoreboard = mLevel->GetServerScoreboard();
     mLootTables = mLevel->getLootTables();
 
-    std::wstring id = Villages::getFileId(mDimension);
-    boost::shared_ptr<Villages> villages = boost::dynamic_pointer_cast<Villages>(
-        mSavedDataStorage->get(typeid(Villages), id));
-    if (!villages)
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
     {
         mVillages = boost::shared_ptr<Villages>(new Villages(this));
-        mSavedDataStorage->set(id, mVillages);
     }
     else
+#endif
     {
-        mVillages = villages;
-        mVillages->setLevel(this);
+        std::wstring id = Villages::getFileId(mDimension);
+        boost::shared_ptr<Villages> villages = boost::dynamic_pointer_cast<Villages>(
+            mSavedDataStorage->get(typeid(Villages), id));
+        if (!villages)
+        {
+            mVillages = boost::shared_ptr<Villages>(new Villages(this));
+            mSavedDataStorage->set(id, mVillages);
+        }
+        else
+        {
+            mVillages = villages;
+            mVillages->setLevel(this);
+        }
     }
+#ifdef MINECRAFT_PC
+    createVillageManager();
+#endif
     return this;
 }
 

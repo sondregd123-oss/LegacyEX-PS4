@@ -31,7 +31,11 @@ public:
         MAX_DISPLAYED_SCORE = 9999999,
         MAX_DISPLAYED_STAT = 99999,
         DEBUG_MASK_FAKE_LEADERBOARD = 0x10000,
+#ifdef MINECRAFT_PC
+        LEADERBOARD_ICON_COUNT = 42,
+#else
         LEADERBOARD_ICON_COUNT = 28,
+#endif
         ICON_ID_32002 = 32002,
         ICON_ID_32003 = 32003,
         ICON_ID_32005 = 32005,
@@ -68,7 +72,7 @@ public:
 
     UIScene_LeaderboardsMenu(int type, void* data, UILayer* layer);
     virtual ~UIScene_LeaderboardsMenu();
-    virtual bool OnStatsReadComplete(LeaderboardManager::eStatsReturn result, int userIndex,
+    virtual bool OnStatsReadComplete(LeaderboardManager::eStatsReturn result, int numResults,
                                      LeaderboardManager::ReadView readView);
     virtual std::wstring getMoviePath();
     virtual unsigned int mapElementsAndNames();

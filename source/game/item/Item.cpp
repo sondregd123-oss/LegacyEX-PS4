@@ -1,6 +1,7 @@
 #include "game/item/Item.hpp"
 #ifdef MINECRAFT_PC
 #include "platform/pc/PcModContent.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 #endif
 #include "game/core/StringIds.hpp"
 
@@ -33,11 +34,15 @@
 #include "game/item/ArmorStandItem.hpp"
 #include "game/item/AxeItem.hpp"
 #include "game/item/BannerItem.hpp"
+#ifdef MINECRAFT_PC
+#include "game/item/BannerPatternItem.hpp"
+#endif
 #include "game/item/BedItem.hpp"
 #include "game/item/BoatItem.hpp"
 #include "game/item/BookItem.hpp"
 #include "game/item/BottleItem.hpp"
 #include "game/item/BowItem.hpp"
+#include "game/item/CrossbowItem.hpp"
 #include "game/item/BowlFoodItem.hpp"
 #include "game/item/BucketItem.hpp"
 #include "game/item/CarrotOnAStickItem.hpp"
@@ -50,6 +55,7 @@
 #include "game/item/DyeItem.hpp"
 #include "game/item/EggItem.hpp"
 #include "game/item/ElytraItem.hpp"
+#include "game/item/ShieldItem.hpp"
 #include "game/item/EmptyMapItem.hpp"
 #include "game/item/EnchantedBookItem.hpp"
 #include "game/item/EndCrystalItem.hpp"
@@ -104,6 +110,7 @@
 #include "game/world/block/CoralFanBlockItem.hpp"
 #include "game/world/block/DefaultedMappedRegistry.hpp"
 #include "game/world/block/DirtBlock.hpp"
+#include "game/world/block/GrassBlock.hpp"
 #include "game/world/block/DoublePlantBlock.hpp"
 #include "game/world/block/FlowerBlock.hpp"
 #include "game/world/block/HalfSlabBlock.hpp"
@@ -137,6 +144,10 @@
 #include "game/world/block/TypedBoxed.hpp"
 #include "game/world/block/WallBlock.hpp"
 #include "game/world/block/WaterLilyBlockItem.hpp"
+#include "game/world/block/CampfireBlockItem.hpp"
+#include "game/world/block/BambooBlockItem.hpp"
+#include "game/world/block/BellBlockItem.hpp"
+#include "game/world/block/ScaffoldingBlockItem.hpp"
 #include "game/world/generation/Player.hpp"
 #include "game/util/Random.hpp"
 
@@ -166,7 +177,8 @@ static const int WOOL_BLOCK_NAME_IDS[] = {0x4EE0C673, 0x6333B0A7, 0xBC7213BF, 0x
                                           0x1E9ABF39, 0x261A069B, 0xE335FA61, 0xB5D7B8D8, 0x8536CAD9, 0xAE40AC60,
                                           0x26CC1F13, 0x61BD1619, 0xF8F21E7C, 0x61FFACAB};
 
-static const int QUARTZ_BLOCK_NAME_IDS[] = {IDS_TILE_QUARTZ_BLOCK, IDS_TILE_QUARTZ_BLOCK_CHISELED, 0x33529C72};
+static const int QUARTZ_BLOCK_NAME_IDS[] = {IDS_TILE_QUARTZ_BLOCK, IDS_TILE_QUARTZ_BLOCK_CHISELED, 0x33529C72,
+                                            IDS_TILE_QUARTZ_BLOCK_SMOOTH};
 
 static const int STAINED_CLAY_BLOCK_NAME_IDS[] = {
     IDS_TILE_STAINED_CLAY_BLACK,      IDS_TILE_STAINED_CLAY_RED,     IDS_TILE_STAINED_CLAY_GREEN,
@@ -517,6 +529,18 @@ int Item::Log2BlockNameResolver(not_null_ptr<ItemInstance> itemInstance)
     return LOG_BLOCK_NAME_IDS[variant->getData()];
 }
 
+#ifdef MINECRAFT_PC
+int Item::WoodBlockNameResolver(not_null_ptr<ItemInstance> itemInstance)
+{
+    return Blocks::wood->getDescriptionId(itemInstance->getAuxValue());
+}
+
+int Item::WoodBlockDescResolver(not_null_ptr<ItemInstance> itemInstance)
+{
+    return Blocks::wood->getUseDescriptionId(itemInstance->getAuxValue());
+}
+#endif
+
 int Item::SpongeBlockNameResolver(not_null_ptr<ItemInstance> itemInstance)
 {
     if (Blocks::sponge->getBlockState(itemInstance->getAuxValue())->getValue(SpongeBlock::WET))
@@ -579,6 +603,10 @@ int Item::CobblestoneWallBlockNameResolver(not_null_ptr<ItemInstance> itemInstan
 int Item::QuartzBlockNameResolver(not_null_ptr<ItemInstance> itemInstance)
 {
     unsigned int auxValue = itemInstance->getAuxValue();
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled() && auxValue == 5)
+        return QUARTZ_BLOCK_NAME_IDS[3];
+#endif
     return QUARTZ_BLOCK_NAME_IDS[auxValue < 3 ? auxValue : 0];
 }
 
@@ -1081,6 +1109,26 @@ int Item::GetArmorType()
     return 0;
 }
 
+#ifdef MINECRAFT_PC
+bool Item::isBannerPatternItem()
+{
+    return false;
+}
+
+void Item::useTimeDepleted(not_null_ptr<ItemInstance>, Level*, boost::shared_ptr<LivingEntity>)
+{
+}
+
+void Item::onUseTick(boost::shared_ptr<LivingEntity>, Level*, not_null_ptr<ItemInstance>, int)
+{
+}
+
+bool Item::allowsRepeatUse()
+{
+    return true;
+}
+#endif
+
 int Item::GetOverrideCount()
 {
     return -1;
@@ -1459,6 +1507,10 @@ void Item::staticCtor()
     registerBlock(Blocks::red_shulker_box, new ShulkerBoxBlockItem(Blocks::red_shulker_box));
 
     registerBlock(Blocks::black_shulker_box, new ShulkerBoxBlockItem(Blocks::black_shulker_box));
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        registerBlock(Blocks::undyed_shulker_box, new ShulkerBoxBlockItem(Blocks::undyed_shulker_box));
+#endif
 
     registerBlock(Blocks::white_glazed_terracotta);
     registerBlock(Blocks::orange_glazed_terracotta);
@@ -1532,12 +1584,67 @@ void Item::staticCtor()
     registerBlock(Blocks::dark_oak_button);
     registerBlock(Blocks::jungle_button);
     registerBlock(Blocks::spruce_button);
-    registerBlock(Blocks::bark_spruce);
-    registerBlock(Blocks::bark_birch);
-    registerBlock(Blocks::bark_acacia);
-    registerBlock(Blocks::bark_jungle);
-    registerBlock(Blocks::bark_dark_oak);
-    registerBlock(Blocks::bark_oak);
+#ifdef MINECRAFT_PC
+    if (!PcUpdate114Enabled())
+#endif
+    {
+        registerBlock(Blocks::bark_spruce);
+        registerBlock(Blocks::bark_birch);
+        registerBlock(Blocks::bark_acacia);
+        registerBlock(Blocks::bark_jungle);
+        registerBlock(Blocks::bark_dark_oak);
+        registerBlock(Blocks::bark_oak);
+    }
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        registerBlock(Blocks::cobblestone_stairs);
+        registerBlock(Blocks::mossy_cobblestone_stairs);
+        registerBlock(Blocks::andesite_stairs);
+        registerBlock(Blocks::diorite_stairs);
+        registerBlock(Blocks::granite_stairs);
+        registerBlock(Blocks::smooth_andesite_stairs);
+        registerBlock(Blocks::smooth_diorite_stairs);
+        registerBlock(Blocks::smooth_granite_stairs);
+        registerBlock(Blocks::smooth_quartz_stairs);
+        registerBlock(Blocks::mossy_stone_brick_stairs);
+        registerBlock(Blocks::smooth_sandstone_stairs);
+        registerBlock(Blocks::smooth_red_sandstone_stairs);
+        registerBlock(Blocks::red_nether_brick_stairs);
+        registerBlock(Blocks::end_brick_stairs);
+        registerBlock(Blocks::lantern);
+        registerBlock(Blocks::lectern);
+        registerBlock(Blocks::campfire, new CampfireBlockItem(Blocks::campfire));
+        registerBlock(Blocks::smooth_stone);
+        registerBlock(Blocks::blast_furnace);
+        registerBlock(Blocks::smoker);
+        registerBlock(Blocks::barrel);
+        registerBlock(Blocks::composter);
+        registerBlock(Blocks::bell, new BellBlockItem(Blocks::bell));
+        registerBlock(Blocks::loom);
+        registerBlock(Blocks::grindstone);
+        registerBlock(Blocks::stonecutter);
+        registerBlock(Blocks::bamboo_sapling);
+        registerBlock(Blocks::bamboo, new BambooBlockItem(Blocks::bamboo));
+        registerBlock(Blocks::scaffolding, new ScaffoldingBlockItem(Blocks::scaffolding));
+        registerBlock(Blocks::standing_sign_spruce);
+        registerBlock(Blocks::standing_sign_birch);
+        registerBlock(Blocks::standing_sign_acacia);
+        registerBlock(Blocks::standing_sign_jungle);
+        registerBlock(Blocks::standing_sign_dark_oak);
+        registerBlock(Blocks::wall_sign_spruce);
+        registerBlock(Blocks::wall_sign_birch);
+        registerBlock(Blocks::wall_sign_acacia);
+        registerBlock(Blocks::wall_sign_jungle);
+        registerBlock(Blocks::wall_sign_dark_oak);
+        registerBlock(Blocks::wood,
+                      (new MultiBlockItem(Blocks::wood, Blocks::log, WoodBlockNameResolver, WoodBlockDescResolver))
+                          ->setDescriptionId(Blocks::log->getDescriptionId(-1)));
+        registerBlock(Blocks::fletching_table);
+        registerBlock(Blocks::smithing_table);
+        registerBlock(Blocks::cartography_table);
+    }
+#endif
     registerItem(256, L"iron_shovel",
                  (new ShovelItem(Tier::IRON))
                      ->setIconName(L"shovelIron")
@@ -1929,9 +2036,15 @@ void Item::staticCtor()
                      ->setBaseItemTypeAndMaterial(38, 46)
                      ->setDescriptionId(IDS_ITEM_APPLE_GOLD));
 
+#ifdef MINECRAFT_PC
+    registerItem(323, L"sign",
+                 (PcUpdate114Enabled() ? new SignItem(0) : new SignItem())
+                     ->setIconName(L"sign")
+#else
     registerItem(323, L"sign",
                  (new SignItem())
                      ->setIconName(L"sign")
+#endif
                      ->setBaseItemTypeAndMaterial(34, 1)
                      ->setDescriptionId(IDS_ITEM_SIGN, IDS_DESC_SIGN));
 
@@ -2564,6 +2677,17 @@ void Item::staticCtor()
                      ->setIconName(L"lingering_potion")
                      ->setDescriptionId(IDS_ITEM_LINGERING_POTION, IDS_DESC_ITEM_LINGERING_POTION));
 
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        registerItem(442, L"shield",
+                     (new ShieldItem())
+                         ->setIconName(L"cookie")
+                         ->setDescriptionId(IDS_ITEM_SHIELD, IDS_DESC_ITEM_SHIELD)
+                         ->setAllowOffhand(true));
+    }
+#endif
+
     registerItem(443, L"elytra",
                  (new ElytraItem())->setIconName(L"elytra")->setDescriptionId(IDS_ITEM_ELYTRA, IDS_DESC_ITEM_ELYTRA));
 
@@ -2690,6 +2814,71 @@ void Item::staticCtor()
                  (new Item())
                      ->setIconName(L"phantom_membrane")
                      ->setDescriptionId(IDS_ITEM_PHANTOM_MEMBRANE, IDS_DESC_PHANTOM_MEMBRANE));
+
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        registerItem(466, L"sign_spruce",
+                     (new SignItem(1))
+                         ->setIconName(L"spruce_sign")
+                         ->setBaseItemTypeAndMaterial(34, 39)
+                         ->setDescriptionId(IDS_TILE_SIGN_SPRUCE, IDS_DESC_SIGN));
+        registerItem(467, L"sign_birch",
+                     (new SignItem(2))
+                         ->setIconName(L"birch_sign")
+                         ->setBaseItemTypeAndMaterial(34, 40)
+                         ->setDescriptionId(IDS_TILE_SIGN_BIRCH, IDS_DESC_SIGN));
+        registerItem(468, L"sign_acacia",
+                     (new SignItem(4))
+                         ->setIconName(L"acacia_sign")
+                         ->setBaseItemTypeAndMaterial(34, 42)
+                         ->setDescriptionId(IDS_TILE_SIGN_ACACIA, IDS_DESC_SIGN));
+        registerItem(469, L"sign_jungle",
+                     (new SignItem(3))
+                         ->setIconName(L"jungle_sign")
+                         ->setBaseItemTypeAndMaterial(34, 41)
+                         ->setDescriptionId(IDS_TILE_SIGN_JUNGLE, IDS_DESC_SIGN));
+        registerItem(470, L"sign_dark_oak",
+                     (new SignItem(5))
+                         ->setIconName(L"dark_oak_sign")
+                         ->setBaseItemTypeAndMaterial(34, 43)
+                         ->setDescriptionId(IDS_TILE_SIGN_DARK_OAK, IDS_DESC_SIGN));
+    }
+
+    if (PcUpdate114Enabled())
+    {
+        registerItem(471, L"crossbow",
+                     (new CrossbowItem())
+                         ->setIconName(L"crossbow")
+                         ->setBaseItemTypeAndMaterial(24, 75)
+                         ->setDescriptionId(IDS_ITEM_CROSSBOW, IDS_DESC_ITEM_CROSSBOW));
+    }
+
+    if (PcUpdate114Enabled())
+    {
+        registerItem(472, L"banner_pattern",
+                     (new BannerPatternItem())
+                         ->setMaxStackSize(1)
+                         ->setIconName(L"banner_pattern")
+                         ->setBaseItemTypeAndMaterial(46, 50)
+                         ->setDescriptionId(IDS_ITEM_BANNER_PATTERN, IDS_DESC_BANNER_PATTERN));
+    }
+
+    if (PcUpdate114Enabled())
+    {
+        std::vector<const BlockState*> soils;
+        soils.push_back(Blocks::grass->defaultBlockState()->setValue(GrassBlock::SNOWY, false));
+        const BlockState* dirt = Blocks::dirt->defaultBlockState();
+        soils.push_back(dirt);
+        soils.push_back(dirt->setValue(DirtBlock::VARIANT, DirtBlock::Variant::COARSE_DIRT));
+        soils.push_back(dirt->setValue(DirtBlock::VARIANT, DirtBlock::Variant::PODZOL));
+        registerItem(473, L"sweet_berries",
+                     (new SeedFoodItem(2, FoodConstants::FOOD_SATURATION_LOW, Blocks::sweet_berry_bush, soils,
+                                       SoundEvents::SWEET_BERRY_BUSH_PLACE))
+                         ->setIconName(L"sweet_berries")
+                         ->setDescriptionId(IDS_ITEM_SWEET_BERRIES, IDS_DESC_ITEM_SWEET_BERRIES));
+    }
+#endif
 
     registerItem(2255, L"debug_fourj_item", (new DebugFourjItem())->setIconName(L"barrier"));
 

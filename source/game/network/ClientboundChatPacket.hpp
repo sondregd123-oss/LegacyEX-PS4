@@ -194,6 +194,9 @@ public:
     virtual int getEstimatedSize();
 
     std::wstring getMobCustomName(Level* level);
+#ifdef MINECRAFT_PC
+    unsigned long long getEntityType() const;
+#endif
 
     EChatPacketMessage getMessage() const { return message; }
 

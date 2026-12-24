@@ -109,6 +109,11 @@ public:
     int getShipwreckSeparation();
     int getWoodlandMansionSpacing();
     int getWoodlandMansionSeparation();
+    bool hasPillagerOutposts();
+    void setPillagerOutposts(bool enabled);
+    void setPillagerOutposts(int spacing, int separation);
+    int getPillagerOutpostSpacing();
+    int getPillagerOutpostSeparation();
     std::wstring generateDescription();
     void reduceLayers();
     static FlatGeneratorInfo getDefault();

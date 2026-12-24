@@ -212,6 +212,59 @@ bool SwapSettingsToHostOrder(const BankImageView& image, unsigned int offset)
     return SwapWords(image, cursor, variableCount * SETTINGS_VARIABLE_WORDS);
 }
 
+#ifdef MINECRAFT_PC
+// PS4 v1.95 banks ("KNAB" on disk: little endian) are built for a 64-bit runtime: the six header offsets are
+// eight bytes wide, so the counts sit at 0x40 and the name at 0x50. Everything after the header (asset tables,
+// sound records, settings, the text event scripts, the "*length*offset" data paths) matches the Wii U bank once
+// that one is in host order. A native-order bank whose word 5 (the events offset in the 32-bit layout, never
+// 0) is 0 is a 64-bit one.
+const unsigned int WIDE_BANK_OFFSETS_OFFSET = 0x10;
+const unsigned int WIDE_BANK_OFFSET_COUNT = 6;
+const unsigned int WIDE_BANK_COUNTS_OFFSET = 0x40;
+const unsigned int WIDE_BANK_COUNT_COUNT = 4;
+const unsigned int WIDE_BANK_NAME_OFFSET = 0x50;
+const unsigned int BANK_NAME_OFFSET = 0x38;
+
+bool IsWideBank(const unsigned char* header)
+{
+    unsigned int eventsOffset;
+    memcpy(&eventsOffset, header + BANK_EVENTS_WORD * WORD_SIZE, WORD_SIZE);
+    return eventsOffset == 0;
+}
+
+// Rewrites a 64-bit bank header in place into the 32-bit layout. The name moves from 0x50 to 0x38; the asset
+// tables start after the 64-bit header, so nothing else is overwritten.
+bool ConvertWideBankHeader(unsigned char* header, unsigned int size)
+{
+    unsigned long long offsets[WIDE_BANK_OFFSET_COUNT];
+    unsigned int counts[WIDE_BANK_COUNT_COUNT];
+    memcpy(offsets, header + WIDE_BANK_OFFSETS_OFFSET, sizeof(offsets));
+    memcpy(counts, header + WIDE_BANK_COUNTS_OFFSET, sizeof(counts));
+    const unsigned char* nameEnd = static_cast<const unsigned char*>(
+        memchr(header + WIDE_BANK_NAME_OFFSET, 0, size - WIDE_BANK_NAME_OFFSET));
+    if (nameEnd == NULL)
+    {
+        return false;
+    }
+
+    unsigned int narrowOffsets[WIDE_BANK_OFFSET_COUNT];
+    for (unsigned int i = 0; i < WIDE_BANK_OFFSET_COUNT; ++i)
+    {
+        if (offsets[i] > 0xffffffffULL)
+        {
+            return false;
+        }
+        narrowOffsets[i] = static_cast<unsigned int>(offsets[i]);
+    }
+
+    const size_t nameSize = nameEnd - (header + WIDE_BANK_NAME_OFFSET) + 1;
+    memcpy(header + WIDE_BANK_OFFSETS_OFFSET, narrowOffsets, sizeof(narrowOffsets));
+    memcpy(header + WIDE_BANK_OFFSETS_OFFSET + sizeof(narrowOffsets), counts, sizeof(counts));
+    memmove(header + BANK_NAME_OFFSET, header + WIDE_BANK_NAME_OFFSET, nameSize);
+    return true;
+}
+#endif
+
 bool IsBigEndianBank(const SoundBankImage& header)
 {
     return header.magic == BigEndian::ToHost(SOUND_BANK_MAGIC);
@@ -301,6 +354,15 @@ extern "C" SoundBank* AIL_open_soundbank(const char* fileName, const char* bankN
     {
         ConvertBankHeaderToHostOrder(&header.image);
     }
+#ifdef MINECRAFT_PC
+    else if (header.image.magic == SOUND_BANK_MAGIC && IsWideBank(header.bytes)
+             && !ConvertWideBankHeader(header.bytes, sizeof(header.bytes)))
+    {
+        CloseAsync(&request);
+        AIL_set_error(NOT_A_BANK_ERROR);
+        return NULL;
+    }
+#endif
 #endif
 
     if (header.image.magic != SOUND_BANK_MAGIC)

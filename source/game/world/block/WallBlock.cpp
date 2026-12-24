@@ -18,6 +18,9 @@
 #include "game/world/block/EnumProperty.hpp"
 #include "game/world/block/FenceGateBlock.hpp"
 #include "game/world/block/Material.hpp"
+#include "game/world/block/StoneBlock.hpp"
+#include "game/world/block/StoneBrickBlock.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 #include "game/world/block/Predicates.hpp"
 #include "game/world/block/TypedBoxed.hpp"
 
@@ -66,7 +69,43 @@ WallBlock::Variant* WallBlock::Variant::COBBLESTONE = new WallBlock::Variant(0, 
                                                                              IDS_TILE_COBBLESTONE_WALL);
 WallBlock::Variant* WallBlock::Variant::MOSSY = new WallBlock::Variant(1, L"mossy_cobblestone",
                                                                        IDS_TILE_COBBLESTONE_WALL_MOSSY);
+#ifdef MINECRAFT_PC
+WallBlock::Variant* WallBlock::Variant::BRICK = new WallBlock::Variant(2, L"brick", IDS_TILE_BRICK_WALL);
+WallBlock::Variant* WallBlock::Variant::STONE_BRICK = new WallBlock::Variant(3, L"stone_brick",
+                                                                             IDS_TILE_STONEBRICK_WALL);
+WallBlock::Variant* WallBlock::Variant::MOSSY_STONE_BRICK = new WallBlock::Variant(4, L"mossy_stone_brick",
+                                                                                   IDS_TILE_STONEBRICK_WALL_MOSSY);
+WallBlock::Variant* WallBlock::Variant::ANDESITE = new WallBlock::Variant(5, L"andesite",
+                                                                          IDS_TILE_STONE_ANDESITE_WALL);
+WallBlock::Variant* WallBlock::Variant::DIORITE = new WallBlock::Variant(6, L"diorite", IDS_TILE_STONE_DIORITE_WALL);
+WallBlock::Variant* WallBlock::Variant::GRANITE = new WallBlock::Variant(7, L"granite", IDS_TILE_STONE_GRANITE_WALL);
+WallBlock::Variant* WallBlock::Variant::SANDSTONE = new WallBlock::Variant(8, L"sandstone", IDS_TILE_SANDSTONE_WALL);
+WallBlock::Variant* WallBlock::Variant::RED_SANDSTONE = new WallBlock::Variant(9, L"red_sandstone",
+                                                                               IDS_TILE_REDSANDSTONE_WALL);
+WallBlock::Variant* WallBlock::Variant::NETHER_BRICK = new WallBlock::Variant(10, L"nether_brick",
+                                                                              IDS_TILE_NETHERBRICK_WALL);
+WallBlock::Variant* WallBlock::Variant::RED_NETHER_BRICK = new WallBlock::Variant(11, L"red_nether_brick",
+                                                                                  IDS_TILE_RED_NETHERBRICK_WALL);
+WallBlock::Variant* WallBlock::Variant::END_STONE_BRICK = new WallBlock::Variant(12, L"endstone_brick",
+                                                                                 IDS_TILE_ENDSTONE_BRICK_WALL);
+WallBlock::Variant* WallBlock::Variant::PRISMARINE = new WallBlock::Variant(13, L"prismarine",
+                                                                            IDS_TILE_PRISMARINE_WALL);
+WallBlock::Variant* WallBlock::Variant::VALUES[14] = {
+    WallBlock::Variant::COBBLESTONE,      WallBlock::Variant::MOSSY,         WallBlock::Variant::BRICK,
+    WallBlock::Variant::STONE_BRICK,      WallBlock::Variant::MOSSY_STONE_BRICK, WallBlock::Variant::ANDESITE,
+    WallBlock::Variant::DIORITE,          WallBlock::Variant::GRANITE,       WallBlock::Variant::SANDSTONE,
+    WallBlock::Variant::RED_SANDSTONE,    WallBlock::Variant::NETHER_BRICK,  WallBlock::Variant::RED_NETHER_BRICK,
+    WallBlock::Variant::END_STONE_BRICK,  WallBlock::Variant::PRISMARINE};
+
+static unsigned int VariantCount()
+{
+    if (PcUpdate114Enabled())
+        return 14;
+    return 2;
+}
+#else
 WallBlock::Variant* WallBlock::Variant::VALUES[2] = {WallBlock::Variant::COBBLESTONE, WallBlock::Variant::MOSSY};
+#endif
 EnumProperty<WallBlock::Variant*>* WallBlock::VARIANT = NULL;
 const double WallBlock::POST_HEIGHT = 1.0;
 const float WallBlock::ARM_HALF_WIDTH = 0.1875f;
@@ -87,7 +126,11 @@ int WallBlock::Variant::getData()
 
 WallBlock::Variant* WallBlock::Variant::byData(int data)
 {
+#ifdef MINECRAFT_PC
+    return VALUES[(unsigned int)data < VariantCount() ? data : 0];
+#else
     return VALUES[(unsigned int)data < 2 ? data : 0];
+#endif
 }
 
 std::wstring WallBlock::Variant::toString() const
@@ -110,7 +153,11 @@ void WallBlock::blockStaticCtor()
     const Predicate<Variant*>* filter = Predicates<Variant*>::alwaysTrue;
     {
         boost::unordered_set<Variant*> values;
+#ifdef MINECRAFT_PC
+        for (unsigned int i = 0; i < VariantCount(); ++i)
+#else
         for (int i = 0; i < 2; ++i)
+#endif
         {
             values.insert(Variant::VALUES[i]);
         }
@@ -185,6 +232,11 @@ bool WallBlock::isPathfindable(LevelSource*, const BlockPos&)
 bool WallBlock::isSolidRender(const BlockState*) const
 {
     return false;
+}
+
+bool WallBlock::canHoldHangingBlock(const BlockState*)
+{
+    return true;
 }
 bool WallBlock::canContainLiquid(const BlockState*) const
 {
@@ -263,6 +315,50 @@ EBlockFaceShape WallBlock::getBlockFaceShape(LevelSource*, const BlockState*, co
 
 TextureAtlasSprite* WallBlock::getTexture(const Direction* direction, const BlockState* state)
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        Variant* variant = state->getValue(VARIANT);
+        Block* block = NULL;
+        int data = -1;
+        if (variant == Variant::BRICK)
+            block = Blocks::brick_block;
+        else if (variant == Variant::STONE_BRICK || variant == Variant::MOSSY_STONE_BRICK)
+        {
+            block = Blocks::stonebrick;
+            StoneBrickBlock::Variant* brick =
+                variant == Variant::STONE_BRICK ? StoneBrickBlock::Variant::DEFAULT : StoneBrickBlock::Variant::MOSSY;
+            data = brick->getData();
+        }
+        else if (variant == Variant::ANDESITE || variant == Variant::DIORITE || variant == Variant::GRANITE)
+        {
+            block = Blocks::stone;
+            StoneBlock::Variant* stone = StoneBlock::Variant::GRANITE;
+            if (variant == Variant::ANDESITE)
+                stone = StoneBlock::Variant::ANDESITE;
+            else if (variant == Variant::DIORITE)
+                stone = StoneBlock::Variant::DIORITE;
+            data = stone->getData();
+        }
+        else if (variant == Variant::SANDSTONE)
+            block = Blocks::sandstone;
+        else if (variant == Variant::RED_SANDSTONE)
+            block = Blocks::red_sandstone;
+        else if (variant == Variant::NETHER_BRICK)
+            block = Blocks::nether_brick;
+        else if (variant == Variant::RED_NETHER_BRICK)
+            block = Blocks::red_nether_brick;
+        else if (variant == Variant::END_STONE_BRICK)
+            block = Blocks::end_bricks;
+        else if (variant == Variant::PRISMARINE)
+            block = Blocks::prismarine;
+
+        if (block != NULL && data >= 0)
+            return block->getTexture(direction, block->getBlockState(data));
+        if (block != NULL)
+            return block->getTexture(direction);
+    }
+#endif
     if (state->getValue(VARIANT) == Variant::MOSSY)
         return Blocks::mossy_cobblestone->getTexture(direction);
     return Blocks::cobblestone->getTexture(direction);
@@ -276,3 +372,14 @@ EBlockRenderShape WallBlock::getRenderShape(const BlockState*)
 {
     return BLOCK_RENDER_WALL;
 }
+
+#ifdef MINECRAFT_PC
+bool WallBlock::canProvideSupport(const BlockState* state, const Direction* direction, EBlockSupportType supportType)
+{
+    if (!PcUpdate114Enabled())
+    {
+        return Block::canProvideSupport(state, direction, supportType);
+    }
+    return direction == Direction::UP && (supportType == BLOCK_SUPPORT_CENTER || supportType == BLOCK_SUPPORT_ANY);
+}
+#endif

@@ -111,6 +111,8 @@ struct ShaderLinkedProgram
     std::vector<std::pair<int, GLint>> customUniforms;
     std::vector<Sampler> samplers;
     std::vector<Image> images;
+    // LegacyEX: a sampler the pack never gets a texture for reads unit 0 and the program has no gtexture of its own
+    bool strayOnAlbedo = false;
     unsigned long long frameStamp = ~0ull;
     std::vector<float> drawCache;
 };
@@ -188,6 +190,20 @@ private:
     void ScanDirectives(const std::string& preprocessed, ShaderProgramSource& program, ShaderStage stage);
     void LoadCompute(const ShaderPack& pack, const ShaderPackOptions& options, const ShaderMacros& macros,
                      const std::string& world, ShaderProgramSource& program);
+    struct PendingLink
+    {
+        ShaderProgramSource* program;
+        ShaderAdapter adapter;
+        ShaderComputeSource* compute;
+        GLuint shaders[ShaderStage_Count];
+        GLuint name;
+    };
+    bool StageTexts(const ShaderProgramSource& program, ShaderAdapter adapter, std::string texts[ShaderStage_Count],
+                    std::string& error) const;
+    bool ComputeText(const ShaderComputeSource& compute, std::string& text, std::string& error) const;
+    void SubmitLink(ShaderProgramSource& program, ShaderAdapter adapter, std::vector<PendingLink>& pending);
+    void SubmitCompute(ShaderProgramSource& program, ShaderComputeSource& compute, std::vector<PendingLink>& pending);
+    void FinishLinks(std::vector<PendingLink>& pending);
     static bool IsComposite(const ShaderProgramSource& program);
     std::string MapLog(const std::string& log, const std::vector<std::string>& files) const;
     void BindProgram(ShaderLinkedProgram& linked, const ShaderProgramSource& program, bool composite);

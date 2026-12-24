@@ -1,5 +1,3 @@
-#if defined(_WIN32) || defined(PC_PS4)
-
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -112,5 +110,3 @@ unsigned char PcUnreachableNexInstantiationContextVariable[64];
 
 extern "C" unsigned char PcUnreachableNexBadEventsInstance[64] asm(PC_LABEL_PREFIX "_ZN2nn3nex9BadEvents11s_pInstanceE");
 unsigned char PcUnreachableNexBadEventsInstance[64];
-
-#endif

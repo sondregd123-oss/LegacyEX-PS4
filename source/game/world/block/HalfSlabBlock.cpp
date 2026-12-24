@@ -134,6 +134,11 @@ bool HalfSlabBlock::isSolidRender(const BlockState* state) const
     return isFullSize();
 }
 
+bool HalfSlabBlock::canHoldHangingBlock(const BlockState* state)
+{
+    return isBottomSlab(convertBlockStateToLegacyData(state));
+}
+
 const BlockState* HalfSlabBlock::getStateForPlacement(Level* level, const BlockPos& pos, const Direction* direction,
                                                       float hitX, float hitY, float hitZ, int auxValue,
                                                       boost::shared_ptr<LivingEntity> placer)

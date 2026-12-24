@@ -1,5 +1,6 @@
 #include "game/core/MasterGameMode.hpp"
 #ifdef MINECRAFT_PC
+#include "platform/pc/PcRand.hpp"
 #include "platform/pc/PcTextureOverride.hpp"
 #endif
 
@@ -584,7 +585,7 @@ void MasterGameMode::ChooseNextGameRules(bool preview)
         unsigned int mapSize;
         if (GetMiniGame()->GetMapSizeOverride() == 0)
         {
-            mapSize = static_cast<unsigned int>(GetPlayerCount(false, false)) > MAX_PLAYERS
+            mapSize = static_cast<unsigned int>(GetPlayerCount(false, false)) > LARGE_MAP_MAX_PLAYERS
                           ? LevelGenerationOptions::eMapSize_Large
                           : LevelGenerationOptions::eMapSize_Medium;
             if (static_cast<unsigned int>(GetPlayerCount(false, false)) <= GetMiniGame()->GetMaxPlayersForSmallMaps())
@@ -601,6 +602,11 @@ void MasterGameMode::ChooseNextGameRules(bool preview)
             for (std::vector<LevelRuleset*>::const_iterator ruleset = rulesets.begin(); ruleset != rulesets.end();
                  ++ruleset)
             {
+#ifdef MINECRAFT_PC
+                if ((*ruleset)->getGenerationOptions() != NULL
+                    && !(*ruleset)->getGenerationOptions()->PcBaseSaveAvailable())
+                    continue;
+#endif
                 if ((*ruleset)->getGenerationOptions() != NULL
                     && (*ruleset)->getGenerationOptions()->getMapSize() == mapSize)
                 {
@@ -629,6 +635,14 @@ void MasterGameMode::ChooseNextGameRules(bool preview)
         }
     }
 
+#ifdef MINECRAFT_PC
+    if (!preview && chosenOptions != NULL)
+    {
+        printf("[pc] mini game: next map %ls (size %u) for %d players\n", chosenOptions->getBaseSavePath().c_str(),
+               chosenOptions->getMapSize(), GetPlayerCount(false, false));
+        fflush(stdout);
+    }
+#endif
     mNextLevelGenOptions = chosenOptions;
     SyncNextLevelGen();
 }
@@ -1085,6 +1099,9 @@ bool MasterGameMode::LoadNewGameRules()
     mNextLevelGenOptions->getRequiredGameRules()->getActiveViewAreas(&mActiveViewAreas);
 
     mRoundInfo.setUniqueThemeId(mNextLevelGenOptions->getUniqueId());
+#ifdef MINECRAFT_PC
+    mPcSittingOut.clear();
+#endif
     GameModePacket::ChangeCustomGameMode customGameMode(GetMiniGame()->GetId(), mRoundInfo.getThemeUniqueId());
     BroadcastGameModePacket(GameModePacket::eMessage_ChangeCustomGameMode, customGameMode);
     ServerPlayers()->broadcastAll(GetMiniGame()->GetPlayerSettingsPacket());
@@ -1896,7 +1913,14 @@ void MasterGameMode::Tick()
         mPlayedRuleGroups.clear();
         mRemainingRuleGroups.clear();
         mRemainingRuleGroups.insert(mRemainingRuleGroups.end(), mPlaylist.begin(), mPlaylist.end());
+#ifdef MINECRAFT_PC
+        {
+            PcSharedRandom random;
+            std::random_shuffle(mRemainingRuleGroups.begin(), mRemainingRuleGroups.end(), random);
+        }
+#else
         std::random_shuffle(mRemainingRuleGroups.begin(), mRemainingRuleGroups.end());
+#endif
         ChooseNextGameRules(true);
         mLobbyChestsPopulated = false;
         SetState(eInternalGameModeState_Lobby);
@@ -2068,6 +2092,16 @@ void MasterGameMode::Tick()
         PreparePlayersForGamemode(ServerPlayers()->getPlayers());
         ResetGameRules();
         SetPlayersInvulnerable(true);
+#ifdef MINECRAFT_PC
+        {
+            std::vector<boost::shared_ptr<ServerPlayer> >* everyone = ServerPlayers()->getPlayers();
+            for (unsigned int index = 0; index < everyone->size(); ++index)
+            {
+                if (PcIsSittingOut(everyone->at(index)))
+                    PcMakeSpectator(everyone->at(index));
+            }
+        }
+#endif
 
         CountdownInfo* countdown = new CountdownInfo();
         countdown->message = ClientboundChatPacket::eChatPacketMessage_TimeToStartCountdown;
@@ -2743,6 +2777,48 @@ void MasterGameMode::OnStartSpectating(boost::shared_ptr<ServerPlayer> player)
         UpdateClientsCameras(player);
     }
 }
+
+#ifdef MINECRAFT_PC
+bool MasterGameMode::PcIsSittingOut(boost::shared_ptr<ServerPlayer> player)
+{
+    const std::wstring name = player->getName();
+    for (unsigned int index = 0; index < mPcSittingOut.size(); ++index)
+    {
+        if (mPcSittingOut[index] == name)
+            return true;
+    }
+    return false;
+}
+
+void MasterGameMode::PcMakeSpectator(boost::shared_ptr<ServerPlayer> player)
+{
+    player->closeContainer();
+    player->setGameMode(GameType::SPECTATOR);
+    player->sendMessage(ClientboundChatPacket::eChatPacketMessage_Spectating, NULL, 0, NULL, 0);
+    Scoreboard* scoreboard = gMinecraftServer->getLevel(0)->GetScoreboard();
+    scoreboard->addPlayerToTeam(player->mXuid, scoreboard->getPlayerTeam(SPECTATOR_TEAM_NAME));
+    std::vector<boost::shared_ptr<ServerPlayer> > spectators;
+    spectators.push_back(player);
+    PlaceSpectators(&spectators);
+    UpdateClientsCameras(player);
+}
+
+void MasterGameMode::PcPlayerLacksMap(boost::shared_ptr<ServerPlayer> player)
+{
+    if (player == NULL || PcIsSittingOut(player))
+        return;
+
+    const std::wstring wideName = player->getName();
+    const std::string name(wideName.begin(), wideName.end());
+    printf("[pc] mini game: %s has no copy of this round's map and sits the round out as a spectator\n",
+           name.c_str());
+    fflush(stdout);
+    mPcSittingOut.push_back(wideName);
+
+    if (IsInRound() && !player->isSpectator())
+        PcMakeSpectator(player);
+}
+#endif
 
 void MasterGameMode::OnServerResume(long long suspendedTime)
 {

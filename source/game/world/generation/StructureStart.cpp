@@ -59,6 +59,13 @@ void StructureStart::postProcess(Level* level, Random& random, BoundingBox* box)
             ++it;
         }
     }
+#ifdef MINECRAFT_PC
+    for (it = mPieces.begin(); it != mPieces.end(); ++it)
+    {
+        if ((*it)->getBoundingBox()->intersects(box))
+            (*it)->spawnEntities(level, random, box);
+    }
+#endif
 }
 
 void StructureStart::calculateBoundingBox()

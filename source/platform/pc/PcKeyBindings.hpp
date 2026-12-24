@@ -51,6 +51,7 @@ enum PcKeyAction
     ePcKey_RestartRace,
     ePcKey_LookBehind,
     ePcKey_GlideGhost,
+    ePcKey_SwapHands,
     ePcKey_Count
 };
 

@@ -14,7 +14,6 @@
 #include "game/world/generation/PlayerUID.hpp"
 #include "game/world/chunk/OldChunkStorage.hpp"
 
-
 class ByteArrayOutputStream;
 class CompoundTag;
 class ConsoleSaveFile;
@@ -52,6 +51,9 @@ public:
         };
 
         boost::unordered_map<long long, short> mMappings;
+#ifdef MINECRAFT_PC
+        boost::unordered_map<long long, std::vector<short> > mLockedMaps;
+#endif
     };
 
     DirectoryLevelStorage(ConsoleSaveFile* saveFile, File folder, const std::wstring& levelId, bool createIfMissing,
@@ -83,6 +85,9 @@ public:
     virtual StructureManager* getStructureManager();
     virtual ConsoleSaveFile* getSaveFile();
     virtual int getAuxValueForMap(PlayerUID uid, int dimension, int centreX, int centreZ, int scale);
+#ifdef MINECRAFT_PC
+    virtual int getAuxValueForLockedMap(PlayerUID uid, int mapId, int* lockIndex);
+#endif
     void resetPlayerPositionsInDimension(int dimension);
     virtual void resetNetherPlayerPositions();
     virtual void resetEndPlayerPositions();
@@ -92,7 +97,11 @@ private:
         PlayerMappingsMap;
     typedef boost::unordered_map<std::wstring, ByteArrayOutputStream*> CachedSaveDataMap;
 
+#ifdef MINECRAFT_PC
+    static const unsigned int MAX_PLAYER_DATA_SAVES = 16384;
+#else
     static const unsigned int MAX_PLAYER_DATA_SAVES = 80;
+#endif
 
     File mFolder;
     std::wstring mPlayerDir;

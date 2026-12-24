@@ -10,8 +10,21 @@
 #include "game/item/Items.hpp"
 #include "game/world/biome/arrayWithLength.hpp"
 #include "platform/wiiu/TLSStorageCafe.hpp"
+#ifdef MINECRAFT_PC
+#include "game/core/Mth.hpp"
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 #include <vector>
+
+static int FireworkDyeIndex(int auxValue)
+{
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        return Mth::clamp(auxValue, 0, 15);
+#endif
+    return auxValue & 15;
+}
 
 static unsigned int g_fireworksRecipeTlsIndex = 0;
 static FireworksRecipe::ThreadStorage* g_pDefaultThreadStorage = NULL;
@@ -302,7 +315,7 @@ bool FireworksRecipe::matches(boost::shared_ptr<CraftingContainer> craftingConta
 
             if (item->getItem() == Items::dye)
             {
-                colors.push_back(DyeItem::DYE_COLORS[item->getAuxValue() & 15]);
+                colors.push_back(DyeItem::DYE_COLORS[FireworkDyeIndex(item->getAuxValue())]);
             }
             else if (item->getItem() == Items::glowstoneDust)
             {
@@ -360,7 +373,7 @@ bool FireworksRecipe::matches(boost::shared_ptr<CraftingContainer> craftingConta
 
             if (item->getItem() == Items::dye)
             {
-                colors.push_back(DyeItem::DYE_COLORS[item->getAuxValue() & 15]);
+                colors.push_back(DyeItem::DYE_COLORS[FireworkDyeIndex(item->getAuxValue())]);
             }
             else if (item->getItem() == Items::fireworkCharge)
             {

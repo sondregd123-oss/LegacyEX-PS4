@@ -9,6 +9,7 @@
 #include "game/core/Mth.hpp"
 #include "game/entity/mob/Entity.hpp"
 #include "game/entity/mob/Zombie.hpp"
+#include "game/world/generation/Villager.hpp"
 
 VillagerZombieModel::VillagerZombieModel(const ModelDefinition& definition)
     : HumanoidModel(definition, 0.0f, 0.0f, 64, 64, false, true, true)
@@ -25,6 +26,16 @@ VillagerZombieModel::VillagerZombieModel(float scale, float yOffset, bool armour
 
 void VillagerZombieModel::_init(float scale, float yOffset, bool armourModel, const ModelDefinition& definition)
 {
+    mHelmet = NULL;
+    mBrim = NULL;
+
+    if (!armourModel && definition.hasModelPart(L"helmet"))
+    {
+        mHelmet = new ModelPartSkin(this, L"helmet", definition, mHead, 0.0f, NULL);
+        if (definition.hasModelPart(L"brim"))
+            mBrim = new ModelPartSkin(this, L"brim", definition, mHead, 0.0f, NULL);
+    }
+
     if (!definition.DoesOverrideModel())
     {
         delete mHead;
@@ -114,4 +125,12 @@ void VillagerZombieModel::setupAnim(float limbSwing, float limbSwingAmount, floa
     mLeftArm->mZRot -= Mth::cos(ageInTicks * 0.09f) * 0.05f + 0.05f;
     mRightArm->mXRot += Mth::sin(ageInTicks * 0.067f) * 0.05f;
     mLeftArm->mXRot -= Mth::sin(ageInTicks * 0.067f) * 0.05f;
+
+    if (Villager::useTradeTiers() && !mRiding)
+    {
+        mLeftLeg->mXRot = Mth::cos(limbSwing * 0.6662f) * 1.4f * limbSwingAmount * 0.5f;
+        mRightLeg->mXRot = Mth::cos(limbSwing * 0.6662f + 3.1415927f) * 1.4f * limbSwingAmount * 0.5f;
+        mLeftLeg->mYRot = 0.0f;
+        mRightLeg->mYRot = 0.0f;
+    }
 }

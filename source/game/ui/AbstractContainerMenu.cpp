@@ -25,6 +25,9 @@ AbstractContainerMenu::AbstractContainerMenu()
     m_needsRendered = false;
     m_uiQuickCraftActive = false;
     m_uiQuickCraftRemaining = 0;
+#ifdef MINECRAFT_PC
+    m_pcQuickCraftType = 0;
+#endif
 }
 
 AbstractContainerMenu::~AbstractContainerMenu()
@@ -504,7 +507,9 @@ not_null_ptr<ItemInstance> AbstractContainerMenu::clicked(int index, int button,
             not_null_ptr<ItemInstance> cloned = slot->getItem()->copy();
             cloned->setCount(cloned->getMaxStackSize());
             inventory->setCarried(cloned);
+#ifndef MINECRAFT_PC
             slot->set(ItemInstance::EMPTY);
+#endif
         }
     }
     else if (type == ClickType::eClickType_Throw && inventory->getCarried()->isEmpty() && index >= 0)
@@ -809,7 +814,12 @@ not_null_ptr<ItemInstance> AbstractContainerMenu::GetQuickCraftItem(int playerIn
                 if (placeable)
                 {
                     preview = minecraft->mLocalPlayers[playerIndex]->mInventory->getCarried()->copy();
+#ifdef MINECRAFT_PC
+                    getQuickCraftSlotCount(&m_uiQuickCraftSlots, m_pcQuickCraftType, preview,
+                                           slot->getItem()->getCount());
+#else
                     getQuickCraftSlotCount(&m_uiQuickCraftSlots, 0, preview, slot->getItem()->getCount());
+#endif
                     if (preview->getCount() > preview->getMaxStackSize())
                         preview->setCount(preview->getMaxStackSize());
                     if (preview->getCount() > slot->getMaxStackSize(preview))

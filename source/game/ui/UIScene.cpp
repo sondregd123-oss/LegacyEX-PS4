@@ -541,8 +541,19 @@ unsigned int UIScene::getControlChildFocus()
     return m_controlChildFocus;
 }
 
+#ifdef MINECRAFT_PC
+void UIScene::customDrawSlotControlFui(fuiRect* rect, int slot, not_null_ptr<ItemInstance> item, float partialTick,
+                                       bool flat, bool drawDecorations, bool drawOverlay)
+{
+    customDrawSlotControlFui(rect, slot, item, partialTick, flat, drawDecorations, drawOverlay, 0);
+}
+
+void UIScene::customDrawSlotControlFui(fuiRect* rect, int, not_null_ptr<ItemInstance> item, float partialTick,
+                                       bool flat, bool drawDecorations, bool drawOverlay, int struckCount)
+#else
 void UIScene::customDrawSlotControlFui(fuiRect* rect, int, not_null_ptr<ItemInstance> item, float partialTick,
                                        bool flat, bool drawDecorations, bool drawOverlay)
+#endif
 {
     Minecraft* minecraft = Minecraft::GetInstance();
     const float x = rect->xMin;
@@ -592,6 +603,12 @@ void UIScene::customDrawSlotControlFui(fuiRect* rect, int, not_null_ptr<ItemInst
         countIcon = item->getItem()->GetOverrideCountIcon(item);
     }
 
+#ifdef MINECRAFT_PC
+    std::wstring struckCountText = L"";
+    if (struckCount > 0)
+        struckCountText = _toString(struckCount);
+#endif
+
     m_itemRenderer->renderAndDecorateItem(item, x, y, scaleX, scaleY, partialTick, flat, true, !drawOverlay, countIcon);
     PIXEndNamedEvent();
 
@@ -609,13 +626,21 @@ void UIScene::customDrawSlotControlFui(fuiRect* rect, int, not_null_ptr<ItemInst
             gRenderer->StateSetBlendFactor(0xFFFFFFFF);
             m_itemRenderer->renderGuiItemDecorations(minecraft->mFont, item, static_cast<int>(x / scaleX + 0.5f),
                                                      static_cast<int>(y / scaleY + 0.5f), countText, countColour,
+#ifdef MINECRAFT_PC
+                                                     partialTick, struckCountText);
+#else
                                                      partialTick);
+#endif
             GlStateManager::popMatrix();
         }
         else
         {
             m_itemRenderer->renderGuiItemDecorations(minecraft->mFont, item, static_cast<int>(x), static_cast<int>(y),
+#ifdef MINECRAFT_PC
+                                                     countText, countColour, partialTick, struckCountText);
+#else
                                                      countText, countColour, partialTick);
+#endif
         }
     }
 

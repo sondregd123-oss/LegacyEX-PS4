@@ -102,6 +102,27 @@ const wchar_t* L10N::GetString(int id)
         return L"Accept Request";
     if (id == ePcString_DenyRequest)
         return L"Deny Request";
+    if (id == ePcString_LinkLceOnline)
+        return L"Link with LCEOnline?";
+    if (id == ePcString_LinkLceOnlineDescription)
+        return L"Authenticates with LCEOnline account. Link and type your LCEOnline username:";
+    if (id == ePcString_Link)
+        return L"Link";
+    if (id == ePcString_SwordBlocking)
+        return L"Sword Blocking";
+    if (id == ePcString_SwordBlockingDescription)
+        return L"When enabled, players can block with swords. Shields are disabled.";
+    if (id == ePcString_DisableSwordBlocking)
+        return L"Disable Sword Blocking";
+    if (id == ePcString_DisableSwordBlockingDescription)
+        return L"When enabled, players can't block with swords.";
+    if (id == ePcString_SaveManager)
+        return L"Save Manager";
+    if (id == ePcString_SaveManagerFailed)
+        return L"The Save Manager couldn't open or closed with an error. Check that the SaveManager folder next to "
+               L"the game is complete.";
+    if (id == ePcString_SwordBlockingShields)
+        return L"Sword Blocking is active, which disables shields";
     if (id == IDS_VOICE_CHAT)
         return L"Voice Chat";
     if (id == IDS_IN_GAME_GAMERTAGS)
@@ -109,8 +130,7 @@ const wchar_t* L10N::GetString(int id)
     if (id == STRING_MII_ALREADY_IN_USE)
         return L"Someone using your player identity is already in this game.";
     if (id == ePcString_FriendsOnlyDescription)
-        return L"When enabled, only your friends can see and join this world through the online lobby. Add "
-               L"friends with /friend in the Discord Server!";
+        return L"When enabled, only your friends can see and join this world through the online lobby.";
 #endif
     if (g_stringTable == NULL)
         return L"";

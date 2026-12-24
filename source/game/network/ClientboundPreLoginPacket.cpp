@@ -1,3 +1,6 @@
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcWire.hpp"
+#endif
 #include "game/network/ClientboundPreLoginPacket.hpp"
 #include "game/core/SharedConstants.hpp"
 
@@ -9,6 +12,9 @@
 #include "game/core/DataOutputStream.hpp"
 #include "game/network/PacketListener.hpp"
 #include "game/world/generation/PlayerUID.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 ClientboundPreLoginPacket::ClientboundPreLoginPacket()
 {
@@ -78,7 +84,11 @@ void ClientboundPreLoginPacket::read(DataInputStream* input)
 
 void ClientboundPreLoginPacket::write(DataOutputStream* output)
 {
+#ifdef MINECRAFT_PC
+    output->writeShort(PcWireConsole() ? kPcWireConsoleProtocolVersion : PcUpdate114ProtocolVersion());
+#else
     output->writeShort(SharedConstants::NETWORK_PROTOCOL_VERSION);
+#endif
     Packet::writeUtf(mName, output);
     output->writeByte(mGameMode);
     output->writeInt(mSeed);

@@ -10,10 +10,12 @@ class BlockPos;
 class BlockState;
 class BlockStateDefinition;
 class Boxed;
+class Direction;
 class Level;
 class Random;
 class Property;
 class ItemInstance;
+class TextureAtlasSprite;
 
 template <class T> class EnumProperty;
 
@@ -30,6 +32,22 @@ public:
         virtual std::wstring getSerializedName() const;
 
         std::wstring mName;
+#ifdef MINECRAFT_PC
+        static Variant* MOSSY_STONE_BRICKS;
+        static Variant* SMOOTH_QUARTZ;
+        static Variant* STONE;
+        static Variant* CUT_SANDSTONE;
+        static Variant* CUT_RED_SANDSTONE;
+        static Variant* END_STONE_BRICK;
+
+        Variant(int data, const std::wstring& name, int nameId);
+        static Variant* byData(int data);
+        int getData();
+        int getNameId();
+
+        int mData;
+        int mNameId;
+#endif
     };
 
     static EnumProperty<Variant*>* VARIANT;
@@ -46,6 +64,10 @@ public:
     virtual Property* getTypeProperty();
     virtual Boxed* getTypeForItem(not_null_ptr<ItemInstance> itemInstance);
     static void blockStaticCtor();
+#ifdef MINECRAFT_PC
+    virtual int getSpawnResourcesAuxValue(const BlockState* state);
+    virtual TextureAtlasSprite* getTexture(const Direction* direction, const BlockState* state);
+#endif
 };
 
 #endif

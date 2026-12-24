@@ -42,6 +42,9 @@ public:
     virtual bool isValidForPostProcess(ChunkPos* chunkPos);
     virtual void notifyPostProcessAt(ChunkPos* chunkPos);
     virtual EStructureStart GetType() = 0;
+#ifdef MINECRAFT_PC
+    virtual int getInsideMargin() { return 0; }
+#endif
 
 public:
     std::vector<StructurePiece*> mPieces;

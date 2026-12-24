@@ -1,3 +1,6 @@
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/core/RepairResultSlot.hpp"
 #include "game/world/LevelEvent.hpp"
 
@@ -11,6 +14,8 @@
 #include "game/world/block/BlockState.hpp"
 #include "game/world/block/TypedBoxed.hpp"
 #include "game/world/generation/Player.hpp"
+#include "game/core/GenericStats.hpp"
+#include "game/world/block/ShulkerBoxBlockItem.hpp"
 
 RepairResultSlot::RepairResultSlot(AnvilMenu* menu, const BlockPos& position, boost::shared_ptr<Container> container,
                                    int index, int x, int y)
@@ -86,6 +91,11 @@ not_null_ptr<ItemInstance> RepairResultSlot::onTake(boost::shared_ptr<Player> pl
         mMenu->mLevel->levelEvent(LevelEvent::SOUND_ANVIL_USED, mPosition, 0);
     }
 
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled() && dynamic_cast<ShulkerBoxBlockItem*>(item->getItem()) != NULL
+        && item->hasCustomHoverName())
+        player->awardStat(GenericStats::organizationalWizard(), GenericStats::param_organizationalWizard());
+#endif
     return item;
 }
 

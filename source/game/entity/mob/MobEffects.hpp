@@ -39,6 +39,8 @@ public:
     static MobEffect* UNLUCK;
     static MobEffect* CONDUIT_POWER;
     static MobEffect* SLOW_FALLING;
+    static MobEffect* BAD_OMEN;
+    static MobEffect* HERO_OF_THE_VILLAGE;
 
 private:
     static MobEffect* get(const std::wstring& name);

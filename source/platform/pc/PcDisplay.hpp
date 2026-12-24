@@ -11,6 +11,7 @@ enum PcDisplayMode
 };
 
 void PcSetDisplayMode(PcDisplayMode mode);
+void PcSetGlProbes(bool probe);
 PcDisplayMode PcGetDisplayMode();
 void PcRequestScreenshot(const char* path);
 void PcSetRenderHeight(int height);
@@ -22,6 +23,7 @@ void PcSetCoverUiPass(bool cover);
 void PcSetBarFillPass(int bar);
 bool PcHasUiBars();
 float PcGetUiWidthScale();
+float PcGetUiCoverScale();
 void PcClearOutsideUiArea();
 float PcGetWorldAspect();
 bool PcBeginExternalTarget(unsigned int framebuffer, int width, int height);
@@ -30,7 +32,7 @@ void PcCopyToMainTarget(unsigned int framebuffer, int width, int height);
 void PcScaleTarget(unsigned int source, int sourceWidth, int sourceHeight, unsigned int destination,
                    int destinationWidth, int destinationHeight);
 void PcResyncRendererState();
-bool PcShaderPackTarget(unsigned int* framebuffer, int* width, int* height);
+bool PcShaderPackTarget(unsigned int* framebuffer, int* view);
 void PcSetQuadElements(const unsigned short* elements);
 void PcShaderPackRestore();
 void PcNeutralGlState();

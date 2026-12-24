@@ -81,6 +81,9 @@ public:
     virtual void warn(const std::wstring& message);
     virtual std::wstring getConsoleName();
     void disconnect(DisconnectPacket::eDisconnectReason reason);
+#ifdef MINECRAFT_PC
+    void pcKick(DisconnectPacket::eDisconnectReason reason);
+#endif
     void setShowOnMaps(bool show);
     bool isLocal();
     int countDelayedPackets();
@@ -123,6 +126,9 @@ public:
     virtual void handlePlayerInfo(boost::shared_ptr<PlayerInfoPacket> packet);
     virtual void handlePlayerAbilities(boost::shared_ptr<ServerboundPlayerAbilitiesPacket> packet);
     void NameItemOnAnvil(const boost::shared_ptr<ServerboundCustomPayloadPacket>& packet, bool useName);
+#ifdef MINECRAFT_PC
+    void NameMapOnCartographyTable(const boost::shared_ptr<ServerboundCustomPayloadPacket>& packet, bool censored);
+#endif
     virtual void handleCustomPayload(boost::shared_ptr<ServerboundCustomPayloadPacket> packet);
     virtual bool isDisconnected();
     virtual void handleCraftItem(boost::shared_ptr<CraftItemPacket> packet);
@@ -163,6 +169,7 @@ public:
     int mViewDistance;
     int mRequestedViewDistance;
     static const std::wstring VIEW_DISTANCE_PACKET;
+    static const std::wstring MISSING_MAP_PACKET;
 #endif
 
 private:

@@ -53,6 +53,8 @@ public:
     template <class T>
     T get(const EntityDataAccessor<T>* accessor)
     {
+        if (accessor == NULL)
+            return T();
         T value = static_cast<DataItem_Impl<T>*>(mItemsById[accessor->getId()])->getValue();
         return value;
     }
@@ -62,6 +64,8 @@ public:
     template <class T>
     void markDirty(const EntityDataAccessor<T>* accessor)
     {
+        if (accessor == NULL)
+            return;
         DataItem* item = mItemsById[accessor->getId()];
         item->mDirty = true;
         mIsDirty = true;
@@ -94,6 +98,10 @@ public:
     static std::vector<DataItem*>* unpack(DataInputStream* input);
     static void pack(std::vector<DataItem*>* items, DataOutputStream* output);
     static void writeDataItem(DataOutputStream* output, DataItem* item);
+#ifdef MINECRAFT_PC
+    static void PcSetLivingOwner(bool living);
+    bool PcOwnerIsLiving();
+#endif
 
     static OSFastMutex sDataItemLock;
 
@@ -117,6 +125,9 @@ private:
 template <class T>
 void SynchedEntityData::createDateItem(const EntityDataAccessor<T>* accessor, T value)
 {
+    if (accessor == NULL)
+        return;
+
     MemSect(17);
 
     DataItem_Impl<T>* item = new DataItem_Impl<T>(accessor, value);
@@ -135,6 +146,9 @@ void SynchedEntityData::createDateItem(const EntityDataAccessor<T>* accessor, T 
 template <class T>
 void SynchedEntityData::set(const EntityDataAccessor<T>* accessor, T value, bool updateDirty)
 {
+    if (accessor == NULL)
+        return;
+
     int id = accessor->getId();
     DataItem_Impl<T>* item = static_cast<DataItem_Impl<T>*>(mItemsById[id]);
 

@@ -1,6 +1,8 @@
 #ifndef GAME_CLIENT_RENDER_VILLAGERRENDERER_HPP
 #define GAME_CLIENT_RENDER_VILLAGERRENDERER_HPP
 
+#include <string>
+
 #include <boost/shared_ptr.hpp>
 
 #include "game/client/render/MobRenderer.hpp"
@@ -22,6 +24,10 @@ public:
     virtual Model* getModel();
     virtual Model* createModel(const ModelDefinition& definition);
     virtual void scale(boost::shared_ptr<LivingEntity>& entity, float partialTicks);
+    virtual void bindTexture(const ResourceLocation* location);
+    virtual void renderModel(boost::shared_ptr<LivingEntity>& entity, float limbSwing, float limbSwingAmount,
+                             float ageInTicks, float netHeadYaw, float headPitch, float scale);
+    virtual std::wstring getModelName();
 };
 
 #endif

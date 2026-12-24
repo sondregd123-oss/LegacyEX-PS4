@@ -26,6 +26,9 @@ public:
     static MobCategory* ENDER_CRYSTAL;
     static MobCategory* DOLPHIN;
     static MobCategory* PHANTOM;
+#ifdef MINECRAFT_PC
+    static MobCategory* PILLAGER;
+#endif
 
     static arrayWithLength<MobCategory*> CATEGORIES;
 

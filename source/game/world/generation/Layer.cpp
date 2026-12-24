@@ -126,6 +126,11 @@ arrayWithLength<boost::shared_ptr<Layer> > Layer::getDefaultLayers(long long see
     boost::shared_ptr<Layer> biomeLayer = layer;
 
     biomeLayer = boost::shared_ptr<Layer>(new BiomeInitLayer(200LL, biomeLayer, levelType, levelTypeOptions));
+#ifdef MINECRAFT_PC
+    if (Biome::BAMBOO_JUNGLE != NULL)
+        biomeLayer = boost::shared_ptr<Layer>(
+            new RareBiomeSpotLayer(1001LL, biomeLayer, Biome::JUNGLE->id, Biome::BAMBOO_JUNGLE->id, 10));
+#endif
     biomeLayer = ZoomLayer::zoom(1000LL, biomeLayer, biomeScale);
     biomeLayer = boost::shared_ptr<Layer>(new BiomeEdgeLayer(1000LL, biomeLayer));
 

@@ -21,6 +21,7 @@ class SuperflatConfig;
 class Player;
 
 #ifdef MINECRAFT_PC
+#include "game/world/WorldSize.hpp"
 #include "platform/pc/PcModStorage.hpp"
 #endif
 
@@ -115,11 +116,23 @@ public:
     virtual int getHellScale();
     virtual void setModernEnd();
     virtual bool getModernEnd();
+#ifdef MINECRAFT_PC
+    virtual bool getNativeStructures() const;
+    virtual void setNativeStructures(bool nativeStructures);
+    virtual int getOldXZSize() const;
+    virtual int getOldNetherWidth() const;
+    virtual bool hasMoat(EWorldSize size) const;
+    virtual bool hadWorldSize(EWorldSize size) const;
+#endif
     virtual unsigned char getBiomeScale();
     virtual int getBiomeCentreXChunk();
     virtual int getBiomeCentreZChunk();
 
 private:
+#ifdef MINECRAFT_PC
+    void loadWorldSizeHistory(CompoundTag* tag);
+    void applyNewWorldSize();
+#endif
     long long mSeed;
     LevelType* mGeneratorType;
     SuperflatConfig* mGeneratorOptions;
@@ -153,6 +166,13 @@ private:
     int mXZSize;
     int mHellScale;
     bool mModernEnd;
+#ifdef MINECRAFT_PC
+    bool mNativeStructures;
+    int mOldXZSize;
+    int mOldHellScale;
+    int mMoats;
+    int mEarlierSizes;
+#endif
     int mSpawnXStronghold;
     int mSpawnYStronghold;
     int mSpawnZStronghold;

@@ -204,6 +204,12 @@ void PcSetIdentityDirectory(const std::string& directory)
     s_identityDirectory = directory;
 }
 
+std::string PcIdentityPath()
+{
+    const std::string folder = s_identityDirectory.empty() ? PcOsUserDataDirectory() : s_identityDirectory;
+    return folder.empty() ? PcSaveRoot() + "/pcidentity.dat" : folder + "/identity.dat";
+}
+
 namespace
 {
 struct GuestIdentity

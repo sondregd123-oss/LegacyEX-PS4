@@ -15,7 +15,15 @@ files contains the game's data: keep it for your own console and don't share it.
 - Online play through the lobby server
 - Debug overlay: press L3 + R3 in a world
 
-Not tested yet: rest mode, and split-screen speed with 3-4 players.
+This version includes the 1.14 (Village & Pillage) update and is a test version:
+
+- On a console, starting the game and playing in a hosted 1.14 world work.
+- Joining a world hosted by the PS4 used to crash the console. The fix works in an emulator but is not
+  yet confirmed on a console.
+- Not tested with 1.14 yet: split screen, and saving and reloading 1.14 content. Back up
+  `/data/LegacyEX/save` first; worlds saved with 1.14 may not open in older versions.
+
+Not tested at all yet: rest mode, and split-screen speed with 3-4 players.
 
 ## Building
 

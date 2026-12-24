@@ -308,6 +308,10 @@ const BlockPathTypes* AmphibiousNodeEvaluator::getBlockPathType(LevelSource* lev
             type = BlockPathTypes::OPEN;
         if (typeBelow == BlockPathTypes::DAMAGE_FIRE || blockBelow == Blocks::magma)
             type = BlockPathTypes::DAMAGE_FIRE;
+#ifdef MINECRAFT_PC
+        if (blockBelow != NULL && blockBelow == Blocks::campfire)
+            type = BlockPathTypes::DAMAGE_FIRE;
+#endif
         if (typeBelow == BlockPathTypes::DAMAGE_CACTUS)
             type = BlockPathTypes::DAMAGE_CACTUS;
     }

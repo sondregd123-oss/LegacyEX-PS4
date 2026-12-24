@@ -58,6 +58,9 @@ public:
     virtual std::vector<Biome::MobSpawnerData*>* getMobsAt(MobCategory* category, const BlockPos& pos);
     virtual BlockPos* findNearestMapFeature(Level* level, const std::wstring& feature, const BlockPos& pos,
                                             bool takeBlock);
+#ifdef MINECRAFT_PC
+    virtual bool isPosInFeature(Level* level, const std::wstring& feature, const BlockPos& pos);
+#endif
     virtual void recreateLogicStructuresForChunk(LevelChunk* chunk, int x, int z);
     virtual LevelChunk* getChunkAt(const BlockPos& pos);
     static unsigned int runSaveThreadProc(void* data);
@@ -65,6 +68,8 @@ public:
     void setOverrideBoundFunction(bool (*function)(void*, int, int), void* data);
     virtual LevelChunk** getCache();
 #ifdef MINECRAFT_PC
+    void overwriteChunk(int x, int z);
+    void removeOldNetherWall(int x, int z, int first, int last);
     void PcLockGeneration();
     void PcUnlockGeneration();
 #endif

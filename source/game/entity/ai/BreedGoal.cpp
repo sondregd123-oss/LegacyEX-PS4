@@ -21,6 +21,7 @@
 #include "game/world/Level.hpp"
 #include "game/world/block/BlockPos.hpp"
 #include "game/world/generation/Player.hpp"
+#include "game/core/EntityType.hpp"
 
 BreedGoal::BreedGoal(Animal* animal, double speedModifier) : mPartner()
 {
@@ -128,6 +129,10 @@ void BreedGoal::breed()
     {
         player->awardStat(GenericStats::breedEntity(child->GetType()),
                           GenericStats::param_breedEntity(child->GetType()));
+#ifdef MINECRAFT_PC
+        if (mAnimal->GetType() == EntityType::PANDA && partner->GetType() == EntityType::PANDA)
+            player->awardStat(GenericStats::zoologist(), GenericStats::param_noArgs());
+#endif
     }
 
     mAnimal->setAge(6000);

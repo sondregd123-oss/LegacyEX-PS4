@@ -14,6 +14,7 @@
 #include "game/world/block/BlockState.hpp"
 #include "game/world/block/BlockStateDefinition.hpp"
 #include "game/world/block/Blocks.hpp"
+#include "game/world/block/CauldronBlock.hpp"
 #include "game/world/block/BooleanProperty.hpp"
 #include "game/world/block/LeafBlock.hpp"
 #include "game/world/block/Material.hpp"
@@ -117,7 +118,7 @@ const AABB* ThinFenceBlock::getShape(const BlockState* state, LevelSource* level
 bool ThinFenceBlock::isExceptionBlockForAttachingPlusPiston(Block* block)
 {
     return (block != NULL && (dynamic_cast<ShulkerBoxBlock*>(block) != NULL || dynamic_cast<LeafBlock*>(block) != NULL))
-           || block == Blocks::beacon || block == Blocks::cauldron || block == Blocks::glowstone || block == Blocks::ice
+           || block == Blocks::beacon || CauldronBlock::isCauldron(block) || block == Blocks::glowstone || block == Blocks::ice
            || block == Blocks::sea_lantern || block == Blocks::piston || block == Blocks::sticky_piston
            || block == Blocks::piston_head || block == Blocks::melon_block || block == Blocks::pumpkin
            || block == Blocks::carved_pumpkin || block == Blocks::lit_pumpkin || block == Blocks::barrier

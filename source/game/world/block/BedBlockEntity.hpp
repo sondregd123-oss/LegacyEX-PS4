@@ -9,6 +9,7 @@
 class CompoundTag;
 class DyeColor;
 class ItemInstance;
+class Level;
 
 class BedBlockEntity : public BlockEntity
 {
@@ -26,11 +27,18 @@ public:
     virtual boost::shared_ptr<Packet> getUpdatePacket();
     bool isHeadPiece();
     virtual uint64_t GetType();
+#ifdef MINECRAFT_PC
+    bool claimPet(int entityId);
+    void releasePet(Level* level, bool forced);
+#endif
 
     static BlockEntity* create();
 
 private:
     const DyeColor* mColor;
+#ifdef MINECRAFT_PC
+    int mPetId;
+#endif
 };
 
 #endif

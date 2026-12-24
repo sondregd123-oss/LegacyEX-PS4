@@ -30,6 +30,9 @@ Input::Input()
     mLeft = false;
     mRight = false;
     mSwimming = false;
+#ifdef MINECRAFT_PC
+    mSneakHeld = false;
+#endif
 }
 
 Input::~Input()
@@ -103,7 +106,13 @@ void Input::tick(LocalPlayer* player)
         mSwimming = false;
     }
 
+#ifdef MINECRAFT_PC
+    bool sneakToggles = !player->mAbilities.mFlying && !swimming && !player->isInScaffolding()
+                        && !player->isAboveScaffolding();
+    if (sneakToggles || player->isPassenger())
+#else
     if ((!player->mAbilities.mFlying && !swimming) || player->isPassenger())
+#endif
     {
         if ((player->mButtonsDown & (1LL << EControllerActions_Sneak)) != 0
             && minecraft->mGameModes[playerIndex]->isInputAllowed(EControllerActions_Sneak))

@@ -43,7 +43,13 @@ InteractionResult::EInteractionResult SkullItem::useOn(boost::shared_ptr<Player>
     BlockPos placePos = pos;
     if (!level->getBlockState(placePos)->getBlock()->mayReplaceWithPlace(level, placePos))
     {
-        if (!level->getBlockState(placePos)->getMaterial()->isSolid())
+        bool solid = level->getBlockState(placePos)->getMaterial()->isSolid();
+#ifdef MINECRAFT_PC
+        if (!solid && Blocks::scaffolding != NULL && level->getBlock(placePos) == Blocks::scaffolding
+            && direction == Direction::UP)
+            solid = true;
+#endif
+        if (!solid)
         {
             return InteractionResult::eInteractionResult_Fail;
         }

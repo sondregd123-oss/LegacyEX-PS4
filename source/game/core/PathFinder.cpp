@@ -14,8 +14,14 @@
 PathFinder::PathFinder(NodeEvaluator* nodeEvaluator)
     : openSet(),
       mNeighbors(new arrayWithLength<Node*>(32, true)),
-      mNodeEvaluator(nodeEvaluator)
+      mNodeEvaluator(nodeEvaluator),
+      mMaxVisitedNodes(200)
 {
+}
+
+void PathFinder::setMaxVisitedNodes(int maxVisitedNodes)
+{
+    mMaxVisitedNodes = maxVisitedNodes;
 }
 
 PathFinder::~PathFinder()
@@ -59,7 +65,7 @@ Path* PathFinder::findPath(Node* start, Node* end, float maxDistance)
 
     Node* best = start;
     int iterations = 0;
-    while (!openSet.isEmpty() && ++iterations < 200)
+    while (!openSet.isEmpty() && ++iterations < mMaxVisitedNodes)
     {
         Node* current = openSet.pop();
         if (current->equals(end))

@@ -54,7 +54,15 @@ public:
             eContentsDeadBush = 19,
             eContentsFern = 20,
             eContentsCactus = 21,
-            eContents_Count = 22
+#ifdef MINECRAFT_PC
+            eContentsBamboo = 22,
+            eContentsCornflower = 23,
+            eContentsLilyOfTheValley = 24,
+            eContents_Count = 25,
+#else
+            eContents_Count = 22,
+#endif
+            eContents_CountTU75 = 22
         };
 
         Contents(EContents contents, const std::wstring& name);
@@ -83,6 +91,12 @@ public:
         static Contents* DEAD_BUSH;
         static Contents* FERN;
         static Contents* CACTUS;
+#ifdef MINECRAFT_PC
+        static Contents* BAMBOO;
+        static Contents* CORNFLOWER;
+        static Contents* LILY_OF_THE_VALLEY;
+        static int getCount();
+#endif
         static const Contents* VALUES[eContents_Count];
 
         std::wstring mName;

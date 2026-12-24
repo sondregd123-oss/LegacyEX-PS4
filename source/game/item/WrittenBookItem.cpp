@@ -23,6 +23,11 @@
 #include "game/world/Level.hpp"
 #include "game/world/generation/MultiplayerLocalPlayer.hpp"
 #include "game/world/generation/Player.hpp"
+#include "game/world/block/BlockState.hpp"
+#include "game/world/block/Blocks.hpp"
+#include "game/world/block/LecternBlock.hpp"
+#include "game/world/block/LecternBlockEntity.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 
 const std::wstring WrittenBookItem::TAG_TITLE = L"title";
 const std::wstring WrittenBookItem::TAG_AUTHOR = L"author";
@@ -182,9 +187,28 @@ InteractionResultHolder WrittenBookItem::use(Level* level, boost::shared_ptr<Pla
         resolveBookComponents(itemInstance, player);
     }
 
-    player->openItemInstanceGui(itemInstance, hand);
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled() && !level->mIsClientSide)
+        return InteractionResultHolder(InteractionResult::eInteractionResult_Success, itemInstance);
+#endif
+    player->openItemInstanceGui(itemInstance, hand, boost::shared_ptr<LecternBlockEntity>());
     return InteractionResultHolder(InteractionResult::eInteractionResult_Success, itemInstance);
 }
+
+#ifdef MINECRAFT_PC
+InteractionResult::EInteractionResult WrittenBookItem::useOn(boost::shared_ptr<Player> player, Level* level,
+                                                             const BlockPos& pos, InteractionHand::EInteractionHand hand,
+                                                             const Direction* direction, float hitX, float hitY,
+                                                             float hitZ, bool simulate)
+{
+    const BlockState* state = level->getBlockState(pos);
+    if (!PcUpdate114Enabled() || simulate || state->getBlock() != Blocks::lectern)
+        return Item::useOn(player, level, pos, hand, direction, hitX, hitY, hitZ, simulate);
+    if (LecternBlock::tryPlaceBook(level, pos, state, player->getItemInHand(hand)))
+        return InteractionResult::eInteractionResult_Success;
+    return InteractionResult::eInteractionResult_Fail;
+}
+#endif
 
 bool WrittenBookItem::TestUse(Level* level, boost::shared_ptr<Player> player, InteractionHand::EInteractionHand hand)
 {

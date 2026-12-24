@@ -6,6 +6,9 @@ LaunchMoreOptionsMenuInitData::LaunchMoreOptionsMenuInitData()
     mTimeTrial = false;
     mHostPrivileges = false;
     mMatchmakingFilters[1] = 0;
+#ifdef MINECRAFT_PC
+    mPcGameSize = -1;
+#endif
     mDoTileDrops = true;
     mMatchmakingFilters[0] = 0;
     mInviteOnly = false;
@@ -26,6 +29,13 @@ LaunchMoreOptionsMenuInitData::LaunchMoreOptionsMenuInitData()
     mHostMiniGame = false;
     mResetNether = false;
     mFlatWorld = false;
+#ifdef MINECRAFT_PC
+    mAmplified = false;
+    mNativeStructures = false;
+    mImmediateRespawn = false;
+    mSwordBlocking = false;
+    mNoSwordBlocking = false;
+#endif
     mNewWorld = false;
     mMobGriefing = true;
     mOnlineGame = true;
@@ -39,7 +49,7 @@ LaunchMoreOptionsMenuInitData::LaunchMoreOptionsMenuInitData()
     mFireSpreads = true;
     mTNT = true;
     mSeed.assign(L"");
-    mFlag54 = false;
+    mOverwriteWorldEdges = false;
     mValue44 = 3;
     mDisableSaving = false;
     mWorldSize = 0;

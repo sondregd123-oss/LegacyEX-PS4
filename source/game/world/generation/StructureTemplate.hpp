@@ -24,7 +24,6 @@ class StructurePlaceSettings;
 class StructureProcessor;
 class Vec3;
 
-
 class StructureTemplate
 {
 public:
@@ -71,6 +70,24 @@ public:
         CompoundTag* mNbt;
     };
 
+    class JigsawInfo
+    {
+    public:
+        JigsawInfo(const BlockPos& pos, const Direction* facing, const std::wstring& attachementType,
+                   const std::wstring& targetPool)
+            : mPos(pos),
+              mFacing(facing),
+              mAttachementType(attachementType),
+              mTargetPool(targetPool)
+        {
+        }
+
+        BlockPos mPos;
+        const Direction* mFacing;
+        std::wstring mAttachementType;
+        std::wstring mTargetPool;
+    };
+
     typedef boost::unordered_map<const BlockPos, std::wstring, boost::hash<const BlockPos>,
                                  std::equal_to<const BlockPos>,
                                  std::allocator<std::pair<const BlockPos, std::wstring> > >
@@ -114,11 +131,13 @@ public:
     static void addWalkers(DataFixerUpper* fixerUpper);
 
     void load(CompoundTag* tag);
+    const std::vector<JigsawInfo>& getJigsaws() const;
 
 private:
     std::vector<const BlockState*> mPalette;
     std::vector<StructureBlockInfo*> mBlocks;
     std::vector<StructureEntityInfo*> mEntities;
+    std::vector<JigsawInfo> mJigsaws;
     BlockPos mSize;
     std::wstring mAuthor;
 };

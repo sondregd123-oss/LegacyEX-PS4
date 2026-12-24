@@ -46,10 +46,15 @@ private:
     static std::string DiskName(const std::wstring& name);
     static std::wstring SaveName(const std::string& diskName);
 
+    static const unsigned int SAVE_TITLE_BYTES = 0x100;
+
     std::string CurrentSaveName();
-    void UseDirectoryFor(const std::string& saveName);
+    void RememberSaveIdentity();
+    void UseOwnSaveIdentity();
     void ScanDirectory();
+    void HandleLeftoverWorkFile(const std::string& workFileName, bool hasSavedCopy);
     void MigrateContainerRegions();
+    void ReportMissingRegions();
     Region* Find(const std::wstring& name);
     Region* FindOrCreate(const std::wstring& name);
     Region* RegionFor(FileEntry* entry);
@@ -65,6 +70,7 @@ private:
     std::map<std::wstring, Region*> mRegions;
     std::map<FileEntry*, Region*> mRegionsByEntry;
     std::string mSaveName;
+    wchar_t mSaveTitle[SAVE_TITLE_BYTES];
     std::string mDirectory;
     unsigned long long mUseCounter;
     unsigned long long mBytesRead;

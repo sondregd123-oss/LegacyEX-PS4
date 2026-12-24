@@ -1,6 +1,7 @@
 #include "game/entity/mob/EntityIO.hpp"
 #ifdef MINECRAFT_PC
 #include "platform/pc/PcModHooks.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 #endif
 #include "game/core/StringIds.hpp"
 #include "game/core/EntityType.hpp"
@@ -87,6 +88,11 @@
 #include "game/core/MushroomCow.hpp"
 #include "game/core/SnowMan.hpp"
 #include "game/core/Ocelot.hpp"
+#include "game/core/Cat.hpp"
+#include "game/core/Panda.hpp"
+#include "game/core/Pillager.hpp"
+#include "game/core/Ravager.hpp"
+#include "game/core/WanderingTrader.hpp"
 #include "game/world/generation/VillagerGolem.hpp"
 #include "game/entity/mob/Horse.hpp"
 #include "game/util/Rabbit.hpp"
@@ -122,7 +128,6 @@ std::vector<std::wstring> sTranslationNames;
 Creators sCreators;
 
 }
-
 
 EntityIO::SpawnableMobInfo::SpawnableMobInfo(int infoId, const ResourceLocation& infoLocation,
                                              eMinecraftColour infoColour, eMinecraftColour infoSecondaryColour,
@@ -387,6 +392,18 @@ void EntityIO::bootStrap()
     Register(MushroomCow::create, 96, L"mooshroom", EntityType::MUSHROOM_COW, L"MushroomCow");
     Register(SnowMan::create, 97, L"snowman", EntityType::SNOW_MAN, L"SnowMan");
     Register(Ocelot::create, 98, L"ocelot", EntityType::OCELOT, L"Ozelot");
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        Register(Cat::create, 113, L"cat", EntityType::CAT, L"Cat");
+    if (PcUpdate114Enabled())
+        Register(Panda::create, 114, L"panda", EntityType::PANDA, L"Panda");
+    if (PcUpdate114Enabled())
+        Register(Pillager::create, 115, L"pillager", EntityType::PILLAGER, L"Pillager");
+    if (PcUpdate114Enabled())
+        Register(Ravager::create, 116, L"ravager", EntityType::RAVAGER, L"Ravager");
+    if (PcUpdate114Enabled())
+        Register(WanderingTrader::create, 121, L"wandering_trader", EntityType::WANDERING_TRADER, L"WanderingTrader");
+#endif
     Register(VillagerGolem::create, 99, L"villager_golem", EntityType::VILLAGER_GOLEM, L"VillagerGolem");
     Register(Horse::create, 100, L"horse", EntityType::HORSE, L"Horse");
     Register(Rabbit::create, 101, L"rabbit", EntityType::RABBIT, L"Rabbit");
@@ -447,12 +464,32 @@ void EntityIO::bootStrap()
                  eMinecraftColour_Mob_Mule_Colour2, eMinecraftIconOverride_NONE);
     addSpawnInfo(static_cast<int>(0xAA44AD8BU), L"ocelot", eMinecraftColour_Mob_Ocelot_Colour1,
                  eMinecraftColour_Mob_Ocelot_Colour2, eMinecraftIconOverride_NONE);
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        addSpawnInfo(static_cast<int>(IDS_CAT), L"cat", eMinecraftColour_Mob_Cat_Colour1, eMinecraftColour_Mob_Cat_Colour2,
+                     eMinecraftIconOverride_NONE);
+#endif
     addSpawnInfo(static_cast<int>(IDS_PARROT), L"parrot", eMinecraftColour_Mob_Parrot_Colour1,
                  eMinecraftColour_Mob_Parrot_Colour2, eMinecraftIconOverride_NONE);
     addSpawnInfo(static_cast<int>(IDS_PIG), L"pig", eMinecraftColour_Mob_Pig_Colour1, eMinecraftColour_Mob_Pig_Colour2,
                  eMinecraftIconOverride_NONE);
     addSpawnInfo(static_cast<int>(IDS_POLARBEAR), L"polar_bear", eMinecraftColour_Mob_PolarBear_Colour1,
                  eMinecraftColour_Mob_PolarBear_Colour2, eMinecraftIconOverride_NONE);
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        addSpawnInfo(static_cast<int>(IDS_PANDA), L"panda", eMinecraftColour_Mob_Panda_Colour1,
+                     eMinecraftColour_Mob_Panda_Colour2, eMinecraftIconOverride_NONE);
+    if (PcUpdate114Enabled())
+        addSpawnInfo(static_cast<int>(IDS_PILLAGER), L"pillager", eMinecraftColour_Mob_Pillager_Colour1,
+                     eMinecraftColour_Mob_Pillager_Colour2, eMinecraftIconOverride_NONE);
+    if (PcUpdate114Enabled())
+        addSpawnInfo(static_cast<int>(IDS_RAVAGER), L"ravager", eMinecraftColour_Mob_Ravager_Colour1,
+                     eMinecraftColour_Mob_Ravager_Colour2, eMinecraftIconOverride_NONE);
+    if (PcUpdate114Enabled())
+        addSpawnInfo(static_cast<int>(IDS_WANDERING_TRADER), L"wandering_trader",
+                     eMinecraftColour_Mob_Wandering_Trader_Colour1, eMinecraftColour_Mob_Wandering_Trader_Colour2,
+                     eMinecraftIconOverride_NONE);
+#endif
     addSpawnInfo(static_cast<int>(IDS_RABBIT), L"rabbit", eMinecraftColour_Mob_Rabbit_Colour1,
                  eMinecraftColour_Mob_Rabbit_Colour2, eMinecraftIconOverride_NONE);
     addSpawnInfo(static_cast<int>(IDS_SHEEP), L"sheep", eMinecraftColour_Mob_Sheep_Colour1,

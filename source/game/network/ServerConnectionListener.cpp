@@ -1,5 +1,9 @@
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcWire.hpp"
+#endif
 #include "game/network/ServerConnectionListener.hpp"
 #include <stdio.h>
+#include "game/core/GameSessionData.hpp"
 #include "game/core/SharedConstants.hpp"
 #include "game/network/ServerGamePacketListenerImpl.hpp"
 #include "game/network/Connection.hpp"
@@ -22,7 +26,9 @@
 #include "game/network/INetworkPlayer.hpp"
 #ifdef MINECRAFT_PC
 #include "game/core/Socket.hpp"
+#include "platform/pc/PcBanList.hpp"
 #include "platform/pc/PcNetworkSession.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 #endif
 #include "game/world/LevelData.hpp"
 #include "platform/wiiu/CProfile.hpp"
@@ -79,7 +85,11 @@ void ServerConnectionListener::tick()
 
 void ServerConnectionListener::sendPreLoginResponse()
 {
+#ifdef MINECRAFT_PC
+    PlayerUID* playerUids = new PlayerUID[GameSessionData::MAX_SESSION_PLAYERS];
+#else
     PlayerUID* playerUids = new PlayerUID[8];
+#endif
     unsigned int playerCount = 0;
     unsigned int hostPlayerIndex = 0;
     unsigned int guestFlags = 0;
@@ -94,7 +104,15 @@ void ServerConnectionListener::sendPreLoginResponse()
         if (serverPlayer != NULL && serverPlayer->mConnection->mPlayerUID != PlayerUID(0)
             && serverPlayer->mConnection->mOldPlayerUID != PlayerUID(0))
         {
+#ifdef MINECRAFT_PC
+            if (playerCount >= static_cast<unsigned int>(GameSessionData::MAX_SESSION_PLAYERS))
+                break;
+#endif
+#ifdef MINECRAFT_PC
+            if (serverPlayer->mConnection->mFriendsOnly && playerCount < 8)
+#else
             if (serverPlayer->mConnection->mFriendsOnly)
+#endif
                 guestFlags = guestFlags | ((1 << playerCount) & 0xFF);
             playerUids[playerCount] = serverPlayer->mConnection->mOldPlayerUID;
             if (serverPlayer->mConnection->getNetworkPlayer() != NULL)
@@ -124,14 +142,17 @@ void ServerConnectionListener::sendPreLoginResponse()
 void ServerConnectionListener::handlePreLogin(boost::shared_ptr<ServerboundPreLoginPacket> packet)
 {
 #ifdef MINECRAFT_PC
+    const short ownVersion = m_connection->m_pcConsoleWire ? kPcWireConsoleProtocolVersion : PcUpdate114ProtocolVersion();
     printf("[pc] join: %ls says hello, protocol 0x%x (ours 0x%x)\n", packet->name.c_str(),
            static_cast<unsigned int>(static_cast<unsigned short>(packet->protocolVersion)),
-           static_cast<unsigned int>(SharedConstants::NETWORK_PROTOCOL_VERSION));
+           static_cast<unsigned int>(static_cast<unsigned short>(ownVersion)));
     fflush(stdout);
+#else
+    const short ownVersion = SharedConstants::NETWORK_PROTOCOL_VERSION;
 #endif
-    if (packet->protocolVersion != SharedConstants::NETWORK_PROTOCOL_VERSION)
+    if (packet->protocolVersion != ownVersion)
     {
-        if (packet->protocolVersion > SharedConstants::NETWORK_PROTOCOL_VERSION)
+        if (packet->protocolVersion > ownVersion)
         {
             disconnect(DisconnectPacket::eDisconnectReason_HostOutOfDate);
             return;
@@ -166,6 +187,13 @@ void ServerConnectionListener::handleLogin(boost::shared_ptr<ClientboundLoginPac
         disconnect(DisconnectPacket::eDisconnectReason_BannedByHost);
         return;
     }
+#ifdef MINECRAFT_PC
+    if (PcBanListIsBanned(m_connection->getSocket() != 0 ? m_connection->getSocket()->getPlayer() : 0))
+    {
+        disconnect(DisconnectPacket::eDisconnectReason_BannedByHost);
+        return;
+    }
+#endif
 
     handleAcceptedLogin(packet);
 }

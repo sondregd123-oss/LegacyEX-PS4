@@ -53,6 +53,11 @@ public:
     virtual BossEvent* setCreateWorldFog(bool createWorldFog);
     bool shouldCreateWorldFog();
 
+#ifdef MINECRAFT_PC
+    int getNameValue();
+    void setNameValue(int nameValue);
+#endif
+
 protected:
     std::wstring id;
     std::wstring name;
@@ -63,6 +68,9 @@ protected:
     bool darkenScreen;
     bool playBossMusic;
     bool createWorldFog;
+#ifdef MINECRAFT_PC
+    int nameValue;
+#endif
 };
 
 #endif

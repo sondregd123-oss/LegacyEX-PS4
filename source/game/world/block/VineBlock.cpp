@@ -17,6 +17,7 @@
 #include "game/world/block/BlockState.hpp"
 #include "game/world/block/BlockStateDefinition.hpp"
 #include "game/world/block/Blocks.hpp"
+#include "game/world/block/CauldronBlock.hpp"
 #include "game/world/block/BooleanProperty.hpp"
 #include "game/world/block/Material.hpp"
 #include "game/world/block/ShulkerBoxBlock.hpp"
@@ -112,7 +113,7 @@ bool VineBlock::mayReplaceWithPlace(LevelSource* levelSource, const BlockPos& po
 bool VineBlock::isExceptionBlockForAttaching(Block* block)
 {
     return (block != NULL && dynamic_cast<ShulkerBoxBlock*>(block) != NULL) || block == Blocks::beacon
-           || block == Blocks::cauldron || block == Blocks::glass || block == Blocks::stained_glass
+           || CauldronBlock::isCauldron(block) || block == Blocks::glass || block == Blocks::stained_glass
            || block == Blocks::piston || block == Blocks::sticky_piston || block == Blocks::piston_head
            || block == Blocks::trapdoor || block == Blocks::spruce_trapdoor || block == Blocks::birch_trapdoor
            || block == Blocks::jungle_trapdoor || block == Blocks::acacia_trapdoor

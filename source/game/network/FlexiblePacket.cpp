@@ -3,6 +3,10 @@
 #include "game/core/DataInputStream.hpp"
 #include "game/core/DataOutputStream.hpp"
 #include "game/network/Packet.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#include "platform/pc/PcWire.hpp"
+#endif
 
 FlexiblePacket::FlexiblePacket()
 {
@@ -19,6 +23,9 @@ void FlexiblePacket::read(DataInputStream* input)
     int intCount = (header >> 8) & 0xFFF;
     int boolCount = (header >> 20) & 0xFF;
     int floatCount = header >> 28;
+#ifdef MINECRAFT_PC
+    int longCount = PcWire114() ? input->readInt() : 0;
+#endif
 
     for (int i = 0; i < stringCount; ++i)
     {
@@ -44,6 +51,13 @@ void FlexiblePacket::read(DataInputStream* input)
     {
         floats.push_back(input->readFloat());
     }
+#ifdef MINECRAFT_PC
+
+    for (int i = 0; i < longCount; ++i)
+    {
+        longs.push_back(input->readLong());
+    }
+#endif
 }
 
 void FlexiblePacket::write(DataOutputStream* output)
@@ -53,6 +67,10 @@ void FlexiblePacket::write(DataOutputStream* output)
     header |= (bools.size() & 0xFF) << 20;
     header |= (floats.size() & 0xF) << 28;
     output->writeInt(header);
+#ifdef MINECRAFT_PC
+    if (PcWire114())
+        output->writeInt((int)longs.size());
+#endif
 
     for (int i = 0; i < strings.size(); ++i)
     {
@@ -83,6 +101,16 @@ void FlexiblePacket::write(DataOutputStream* output)
     {
         output->writeFloat(floats[i]);
     }
+#ifdef MINECRAFT_PC
+
+    if (PcWire114())
+    {
+        for (int i = 0; i < longs.size(); ++i)
+        {
+            output->writeLong(longs[i]);
+        }
+    }
+#endif
 }
 
 int FlexiblePacket::getEstimatedSize()
@@ -97,5 +125,9 @@ int FlexiblePacket::getEstimatedSize()
     int intSize = ints.size() * 4;
     int boolSize = bools.empty() ? 0 : 1;
     int floatSize = floats.size() * 4;
+#ifdef MINECRAFT_PC
+    if (PcWire114())
+        return size + intSize + boolSize + floatSize + 4 + 4 + (int)longs.size() * 8;
+#endif
     return size + intSize + boolSize + floatSize + 4;
 }

@@ -286,7 +286,30 @@ enum eTutorial_Hint
     eTutorial_Hint_DriedKelpBlock,
     eTutorial_Hint_StrippedLogOak,
     eTutorial_Hint_Conduit,
-    eTutorial_Hint_CarvedPumpkin
+    eTutorial_Hint_CarvedPumpkin,
+    eTutorial_Hint_Cat,
+    eTutorial_Hint_Panda,
+    eTutorial_Hint_BambooSapling,
+    eTutorial_Hint_Bamboo,
+    eTutorial_Hint_Scaffolding,
+    eTutorial_Hint_Lantern,
+    eTutorial_Hint_Lectern,
+    eTutorial_Hint_Loom,
+    eTutorial_Hint_Pillager,
+    eTutorial_Hint_Composter,
+    eTutorial_Hint_FletchingTable,
+    eTutorial_Hint_SmithingTable,
+    eTutorial_Hint_Bell,
+    eTutorial_Hint_Stonecutter,
+    eTutorial_Hint_Ravager,
+    eTutorial_Hint_Barrel,
+    eTutorial_Hint_BlastFurnace,
+    eTutorial_Hint_Campfire,
+    eTutorial_Hint_CartographyTable,
+    eTutorial_Hint_Grindstone,
+    eTutorial_Hint_Smoker,
+    eTutorial_Hint_SweetBerryBush,
+    eTutorial_Hint_Unused407
 };
 
 enum eTutorial_State

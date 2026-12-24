@@ -45,6 +45,9 @@ public:
     static Material* PISTON;
     static Material* BARRIER;
     static Material* STRUCTURAL_AIR;
+#ifdef MINECRAFT_PC
+    static Material* SCAFFOLDING;
+#endif
 
     Material(const MaterialColor* color);
     virtual ~Material() {}

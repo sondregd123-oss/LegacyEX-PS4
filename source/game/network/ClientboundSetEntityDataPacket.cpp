@@ -10,6 +10,9 @@ ClientboundSetEntityDataPacket::ClientboundSetEntityDataPacket()
 {
     unpackedData = NULL;
     id = -1;
+#ifdef MINECRAFT_PC
+    mPcLiving = false;
+#endif
 }
 
 ClientboundSetEntityDataPacket::ClientboundSetEntityDataPacket(int id, int entityType,
@@ -19,6 +22,9 @@ ClientboundSetEntityDataPacket::ClientboundSetEntityDataPacket(int id, int entit
     this->id = id;
     this->entityType = entityType;
     this->entityData = entityData;
+#ifdef MINECRAFT_PC
+    mPcLiving = entityData->PcOwnerIsLiving();
+#endif
 
     if (sendAll)
     {
@@ -60,7 +66,13 @@ void ClientboundSetEntityDataPacket::write(DataOutputStream* output)
 {
     output->writeVarInt(id);
     output->writeInt(entityType);
+#ifdef MINECRAFT_PC
+    SynchedEntityData::PcSetLivingOwner(mPcLiving);
+#endif
     SynchedEntityData::pack(unpackedData, output);
+#ifdef MINECRAFT_PC
+    SynchedEntityData::PcSetLivingOwner(false);
+#endif
 }
 
 void ClientboundSetEntityDataPacket::handle(PacketListener* listener)

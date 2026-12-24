@@ -22,6 +22,11 @@
 #include "game/world/block/DropperBlockEntity.hpp"
 #include "game/world/block/HopperBlockEntity.hpp"
 #include "game/world/block/TypedBoxed.hpp"
+#ifdef MINECRAFT_PC
+#include "game/world/block/BlockState.hpp"
+#include "game/world/block/ComposterBlock.hpp"
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 DropperBlock::DropperBlock() : DispenserBlock()
 {
@@ -71,6 +76,18 @@ void DropperBlock::dispenseFrom(Level* level, const BlockPos& pos)
         static_cast<double>(destinationPos.z));
 
     not_null_ptr<ItemInstance> result = ItemInstance::EMPTY;
+#ifdef MINECRAFT_PC
+    if (!container && PcUpdate114Enabled() && ComposterBlock::getComposter(level, destinationPos) != NULL)
+    {
+        if (direction == Direction::DOWN)
+        {
+            const BlockState* composterState = level->getBlockState(destinationPos);
+            ComposterBlock::insertFromContainer(dispenser.get(), slot, item, level, composterState->getBlock(),
+                                                destinationPos, composterState);
+        }
+        return;
+    }
+#endif
     if (!container)
     {
         result = mDropperBehavior->dispense(&source, item);

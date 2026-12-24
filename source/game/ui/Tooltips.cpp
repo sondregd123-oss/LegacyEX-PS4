@@ -127,6 +127,12 @@ void Tooltips::SetInteractTooltips(boost::shared_ptr<MultiplayerLocalPlayer> pla
                 OverwriteTooltip(playerId, EControllerActions_Sneak, static_cast<int>(IDS_TOOLTIPS_DISMOUNT));
         }
     }
+#ifdef MINECRAFT_PC
+    else if (player->isInScaffolding() || player->isAboveScaffolding() || player->isDescendingScaffolding())
+    {
+        OverwriteTooltip(playerId, EControllerActions_Sneak, static_cast<int>(IDS_TOOLTIPS_DESCEND));
+    }
+#endif
     else
     {
         ResetTooltip(playerId, EControllerActions_Sneak);

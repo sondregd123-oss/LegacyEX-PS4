@@ -46,6 +46,9 @@ SignBlockEntity::SignBlockEntity()
     mCreatedPlayer = L"";
     mTextCacheIndex = 0;
     mTextCacheEnabled = true;
+#ifdef MINECRAFT_PC
+    mWoodType = 0;
+#endif
     setUniqueId();
 }
 

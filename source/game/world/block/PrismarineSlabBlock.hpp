@@ -32,6 +32,11 @@ public:
         static Variant* ROUGH;
         static Variant* BRICKS;
         static Variant* DARK;
+#ifdef MINECRAFT_PC
+        static Variant* MOSSY_COBBLESTONE;
+        static Variant* SMOOTH_SANDSTONE;
+        static Variant* RED_NETHER_BRICK;
+#endif
 
         Variant(int data, const std::wstring& name, int nameId, int descriptionId, const std::wstring& serializedName);
         int getData();

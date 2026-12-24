@@ -4,6 +4,7 @@
 #include "game/entity/mob/Entity.hpp"
 #include "game/world/block/BlockPos.hpp"
 
+class Block;
 class BlockState;
 class CompoundTag;
 class DataFixerUpper;
@@ -27,6 +28,9 @@ public:
     virtual bool onlyOpCanSetNbt();
     virtual void addAdditonalSaveData(CompoundTag* tag);
     virtual void readAdditionalSaveData(CompoundTag* tag);
+#ifdef MINECRAFT_PC
+    virtual void placeBlock(Block* block, const BlockState* landedOn, const BlockPos& pos, bool inWater);
+#endif
 
     static void staticCtor();
     static void addDataWalkers(DataFixerUpper* dataFixerUpper);
@@ -40,11 +44,17 @@ public:
 
     static const EntityDataAccessor<BlockPos>* DATA_START_POS;
 
+#ifdef MINECRAFT_PC
+protected:
+#else
+private:
+#endif
+    const BlockState* mBlockState;
+
 private:
     void _init();
     void setStartPos(const BlockPos& pos);
 
-    const BlockState* mBlockState;
     int mTime;
     bool mDropItem;
     bool mCancelDrop;

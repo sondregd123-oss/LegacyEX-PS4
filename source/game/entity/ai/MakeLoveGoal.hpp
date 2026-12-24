@@ -27,6 +27,16 @@ public:
     virtual std::wstring getName() { return L"MakeLove"; }
 
 private:
+#ifdef MINECRAFT_PC
+    bool canUse114();
+    bool canContinueToUse114();
+    void stop114();
+    void tick114();
+    void breed114(const boost::shared_ptr<Villager>& partner);
+    bool isPartnerWaiting(const boost::shared_ptr<Villager>& partner);
+    boost::shared_ptr<Villager> getPartner114();
+#endif
+
     Villager* mVillager;
     boost::weak_ptr<Villager> mPartner;
     Level* mLevel;

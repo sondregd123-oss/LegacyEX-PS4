@@ -17,6 +17,8 @@
 #include "platform/pc/PcRendererShaders.hpp"
 #include "platform/pc/shaderpack/ShaderPackManager.hpp"
 
+extern unsigned char s_altMainStopRequested;
+
 static const Logger sLog("Shaders");
 
 namespace
@@ -123,9 +125,17 @@ void Transform(const float* matrix, const float* vector, float* out)
     std::memcpy(out, result, sizeof(result));
 }
 
-bool Invert(const float* m, float* out)
+// LegacyEX: worked out in doubles and rounded once at the end. In floats, these sums of products lost several digits,
+// so gbufferModelViewInverse * gbufferModelView was off by about 1e-6 of a position. Visual Vibrance snaps lighting
+// to 1/16 block cells with floor() of the world position, which sits exactly on a cell edge for every block face:
+// that error decided the cell and changed with every turn of the camera, so its shadows jittered while looking
+// around. Iris has the exact inverse (JOML transposes its rotation-only view matrix).
+bool Invert(const float* source, float* out)
 {
-    float inverse[16];
+    double m[16];
+    for (int index = 0; index < 16; ++index)
+        m[index] = source[index];
+    double inverse[16];
     inverse[0] = m[5] * m[10] * m[15] - m[5] * m[11] * m[14] - m[9] * m[6] * m[15] + m[9] * m[7] * m[14]
                  + m[13] * m[6] * m[11] - m[13] * m[7] * m[10];
     inverse[4] = -m[4] * m[10] * m[15] + m[4] * m[11] * m[14] + m[8] * m[6] * m[15] - m[8] * m[7] * m[14]
@@ -158,15 +168,15 @@ bool Invert(const float* m, float* out)
                   - m[8] * m[1] * m[7] + m[8] * m[3] * m[5];
     inverse[15] = m[0] * m[5] * m[10] - m[0] * m[6] * m[9] - m[4] * m[1] * m[10] + m[4] * m[2] * m[9]
                   + m[8] * m[1] * m[6] - m[8] * m[2] * m[5];
-    float determinant = m[0] * inverse[0] + m[1] * inverse[4] + m[2] * inverse[8] + m[3] * inverse[12];
-    if (determinant == 0.0f)
+    double determinant = m[0] * inverse[0] + m[1] * inverse[4] + m[2] * inverse[8] + m[3] * inverse[12];
+    if (determinant == 0.0)
     {
         Identity(out);
         return false;
     }
-    float scale = 1.0f / determinant;
+    double scale = 1.0 / determinant;
     for (int index = 0; index < 16; ++index)
-        out[index] = inverse[index] * scale;
+        out[index] = static_cast<float>(inverse[index] * scale);
     return true;
 }
 
@@ -746,8 +756,170 @@ int ShaderPipeline::UniformLookup(const std::string& name, void* user)
     return -1;
 }
 
+GLuint ShaderPipeline::CreateDepthReadBuffer()
+{
+    GLuint buffer = 0;
+    Gl::GenBuffers(1, &buffer);
+    Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, buffer);
+    Gl::BufferData(Gl::PIXEL_PACK_BUFFER, 4, nullptr, Gl::STREAM_READ);
+    Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, 0);
+    return buffer;
+}
+
+// The pipeline's members and a parked view change places.
+void ShaderPipeline::ExchangeView(ViewState& state)
+{
+    std::swap(mColor, state.color);
+    std::swap(mDepthTextures, state.depthTextures);
+    std::swap(mGbufferFramebuffer, state.gbufferFramebuffer);
+    std::swap(mCompositeFramebuffer, state.compositeFramebuffer);
+    std::swap(mCopyFramebuffer, state.copyFramebuffer);
+    std::swap(mAttached, state.attached);
+    std::swap(mWidth, state.width);
+    std::swap(mHeight, state.height);
+    std::swap(mImages, state.images);
+    std::swap(mBufferObjects, state.bufferObjects);
+    std::swap(mSetupPending, state.setupPending);
+    std::swap(mCustomUniforms, state.customUniforms);
+    std::swap(mViewFrame, state.viewFrame);
+    std::swap(mFrameTimeCounter, state.frameTimeCounter);
+    std::swap(mLastFrameSeconds, state.lastFrameSeconds);
+    std::swap(mWetness, state.wetness);
+    std::swap(mEyeBrightnessSmooth, state.eyeBrightnessSmooth);
+    std::swap(mCenterDepthSmooth, state.centerDepthSmooth);
+    std::swap(mCenterDepth, state.centerDepth);
+    std::swap(mDepthReadBuffer, state.depthReadBuffer);
+    std::swap(mDepthReadPending, state.depthReadPending);
+    std::swap(mPreviousView, state.previousView);
+    std::swap(mPreviousProjection, state.previousProjection);
+    std::swap(mPreviousCamera, state.previousCamera);
+    std::swap(mHasPrevious, state.hasPrevious);
+}
+
+// A view drawn for the first time: the loaded pack's buffer layout, taken from the view being drawn, with no
+// GL objects yet and nothing remembered. Its buffers are made as the first view's are, by ResizeTargets and,
+// once it is the one being drawn, CreateImages and AllocateBufferObjects (SelectView).
+void ShaderPipeline::PrepareNewView(ViewState& state)
+{
+    state = ViewState();
+    for (int buffer = 0; buffer < 16; ++buffer)
+    {
+        ColorTarget& target = state.color[buffer];
+        target = mColor[buffer];
+        target.textures[0] = target.textures[1] = 0;
+        target.current = 0;
+        target.width = target.height = 0;
+    }
+    Gl::GenFramebuffers(1, &state.gbufferFramebuffer);
+    Gl::GenFramebuffers(1, &state.compositeFramebuffer);
+    Gl::GenFramebuffers(1, &state.copyFramebuffer);
+    state.images = mImages;
+    for (CustomImage& image : state.images)
+    {
+        image.texture = 0;
+        std::fill(image.extent, image.extent + 3, 0);
+    }
+    for (int index = 0; index < 9; ++index)
+    {
+        BufferObject& object = state.bufferObjects[index];
+        object = mBufferObjects[index];
+        object.buffer = 0;
+        object.allocated = 0;
+    }
+    state.setupPending = true;
+    state.customUniforms = mCustomUniforms;
+    // the pack's clocks carry on from the view being drawn, so both players see the same waves and clouds
+    state.viewFrame = mViewFrame;
+    state.frameTimeCounter = mFrameTimeCounter;
+    state.depthReadBuffer = CreateDepthReadBuffer();
+}
+
+void ShaderPipeline::DestroyView(ViewState& state)
+{
+    for (ColorTarget& target : state.color)
+    {
+        for (GLuint& texture : target.textures)
+        {
+            if (texture != 0)
+                Gl::DeleteTextures(1, &texture);
+        }
+    }
+    for (GLuint& texture : state.depthTextures)
+    {
+        if (texture != 0)
+            Gl::DeleteTextures(1, &texture);
+    }
+    GLuint* framebuffers[3] = {&state.gbufferFramebuffer, &state.compositeFramebuffer, &state.copyFramebuffer};
+    for (GLuint* framebuffer : framebuffers)
+    {
+        if (*framebuffer != 0)
+            Gl::DeleteFramebuffers(1, framebuffer);
+    }
+    for (CustomImage& image : state.images)
+    {
+        if (image.texture != 0)
+            Gl::DeleteTextures(1, &image.texture);
+    }
+    for (BufferObject& object : state.bufferObjects)
+    {
+        if (object.buffer != 0)
+            Gl::DeleteBuffers(1, &object.buffer);
+    }
+    if (state.depthReadBuffer != 0)
+        Gl::DeleteBuffers(1, &state.depthReadBuffer);
+    state = ViewState();
+}
+
+// Makes one player's view the one the pipeline draws: the view drawn until now is parked, and this one's
+// buffers and remembered values take its place. Views nobody has drawn for a while are freed.
+void ShaderPipeline::SelectView(int view)
+{
+    view = std::max(0, std::min(view, kMaxViews - 1));
+    if (view != mActiveView)
+    {
+        ViewState& wanted = mViews[view];
+        bool isNew = !wanted.parked;
+        if (isNew)
+            PrepareNewView(wanted);
+        ViewState& previous = mViews[mActiveView];
+        ExchangeView(previous);
+        previous.parked = true;
+        previous.lastPass = mFrame;
+        ExchangeView(wanted);
+        wanted = ViewState();
+        mActiveView = view;
+        if (isNew)
+        {
+            CreateImages(false);
+            AllocateBufferObjects(false);
+            LOG_INFO(sLog, "Shader buffers made for player %d's view", view + 1);
+        }
+        // every program's samplers and images now point at another view's textures
+        ++mBindingsStamp;
+        mBoundProgram = nullptr;
+        mDrawProgram = nullptr;
+    }
+    for (int index = 0; index < kMaxViews; ++index)
+    {
+        ViewState& idle = mViews[index];
+        if (index != mActiveView && idle.parked && mFrame - idle.lastPass > kViewIdlePasses)
+        {
+            DestroyView(idle);
+            LOG_INFO(sLog, "Shader buffers of player %d's view freed", index + 1);
+        }
+    }
+}
+
 void ShaderPipeline::Unload()
 {
+    // the parked views first; what follows frees the view being drawn, which becomes the first view again
+    for (ViewState& state : mViews)
+    {
+        if (state.parked)
+            DestroyView(state);
+        state = ViewState();
+    }
+    mActiveView = 0;
     mAlbedo.Release();
     mFxaa.Release();
     DestroyTargets();
@@ -894,6 +1066,18 @@ bool ShaderPipeline::Reload(int dimension)
     if (!mPrograms.LoadInline(*mFallback, kFallbackVertex, kFallbackFragment, error))
         mErrors.push_back("fallback program: " + error);
 
+    // let the driver compile on as many threads as it likes (it is up to the driver otherwise; NVIDIA uses one)
+    static bool sCompilerThreadsSet = false;
+    if (!sCompilerThreadsSet)
+    {
+        sCompilerThreadsSet = true;
+        if (Gl::MaxShaderCompilerThreadsKHR != nullptr && manager.HasGlExtension("GL_KHR_parallel_shader_compile"))
+            Gl::MaxShaderCompilerThreadsKHR(0xffffffffu);
+        else if (Gl::MaxShaderCompilerThreadsARB != nullptr && manager.HasGlExtension("GL_ARB_parallel_shader_compile"))
+            Gl::MaxShaderCompilerThreadsARB(0xffffffffu);
+        else
+            LOG_INFO(sLog, "The driver compiles shaders on one thread (no GL_KHR_parallel_shader_compile)");
+    }
     int linked = mPrograms.CompileAll(mErrors);
     for (const std::string& message : mErrors)
         LOG_WARN(sLog, "%s", message.c_str());
@@ -938,10 +1122,7 @@ bool ShaderPipeline::Reload(int dimension)
     AllocateBufferObjects(false);
     mSetupPending = true;
 
-    Gl::GenBuffers(1, &mDepthReadBuffer);
-    Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, mDepthReadBuffer);
-    Gl::BufferData(Gl::PIXEL_PACK_BUFFER, 4, nullptr, Gl::STREAM_READ);
-    Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, 0);
+    mDepthReadBuffer = CreateDepthReadBuffer();
 
     mWidth = 0;
     mHeight = 0;
@@ -1940,7 +2121,7 @@ void ShaderPipeline::UpdateFrameUniforms(const ShaderWorldState& state, int scre
     setInt(ShaderUniform_WorldTime, static_cast<int>(state.worldTime % 24000));
     setInt(ShaderUniform_WorldDay, static_cast<int>(state.worldTime / 24000));
     setInt(ShaderUniform_MoonPhase, state.moonPhase);
-    setInt(ShaderUniform_FrameCounter, static_cast<int>(mFrame % 720720));
+    setInt(ShaderUniform_FrameCounter, static_cast<int>(mViewFrame % 720720));
     setFloat(ShaderUniform_FrameTime, seconds);
     setFloat(ShaderUniform_FrameTimeCounter, static_cast<float>(mFrameTimeCounter));
 
@@ -2147,14 +2328,20 @@ void ShaderPipeline::EvaluateCustomUniforms()
     }
 }
 
-bool ShaderPipeline::BeginWorld(const ShaderWorldState& state, int screenWidth, int screenHeight)
+bool ShaderPipeline::BeginWorld(const ShaderWorldState& state, int view, bool leadsDimension, int screenWidth,
+                                int screenHeight)
 {
-    if (mReloadRequested || state.dimension != mDimension)
+    if (leadsDimension && (mReloadRequested || state.dimension != mDimension))
     {
         mReloadRequested = false;
+        // a heavy pack (Ray) can take minutes to compile. Meanwhile this player sends nothing, and the server would
+        // drop it after 60 s without packets (Connection::tick), so the game ended in "An error occurred" later. The
+        // Wii U's flag for a stopped main thread pauses that count, as it does there.
+        s_altMainStopRequested = 1;
         Reload(state.dimension);
+        s_altMainStopRequested = 0;
     }
-    if (!mLoaded || screenWidth <= 0 || screenHeight <= 0)
+    if (!mLoaded || mReloadRequested || state.dimension != mDimension || screenWidth <= 0 || screenHeight <= 0)
         return false;
 
     if (mBlockMapDirty && mBlockMapBuffer != 0 && mPendingBlockMap.size() == 65536 * 2)
@@ -2166,8 +2353,10 @@ bool ShaderPipeline::BeginWorld(const ShaderWorldState& state, int screenWidth, 
         mBlockMapDirty = false;
     }
 
+    SelectView(view);
     ResizeTargets(screenWidth, screenHeight);
     ++mFrame;
+    ++mViewFrame;
     ++mBindingsStamp;
     ReadCenterDepth();
     UpdateFrameUniforms(state, screenWidth, screenHeight);
@@ -2429,8 +2618,9 @@ void ShaderPipeline::EndShadow()
 
 int ShaderPipeline::GbufferForStage(int vanillaPixelShader, ShaderAdapter adapter) const
 {
-    bool emissive = vanillaPixelShader == ePcPixelShader_EntityEmissiveAlpha
-                    || vanillaPixelShader == ePcPixelShader_EntityEmissiveAlphaOnly;
+    // LegacyEX: EntityEmissiveAlpha is the whole model (drowned, phantom), lit as an entity; only the pass that
+    // draws nothing but the glow belongs to the eyes program
+    bool emissive = vanillaPixelShader == ePcPixelShader_EntityEmissiveAlphaOnly;
     bool glint = adapter == ShaderAdapter_TexGen;
     switch (mStage)
     {
@@ -3153,11 +3343,11 @@ void ShaderPipeline::SetFirstVertex(int firstVertex)
 void ShaderPipeline::RunPasses(int family)
 {
     for (ShaderProgramSource* pass : mPrograms.Passes(family))
-        RunPass(*pass, false, 0, 0, 0);
+        RunPass(*pass, false, 0, 0, 0, 0, 0);
 }
 
-void ShaderPipeline::RunPass(ShaderProgramSource& pass, bool final, GLuint mainFramebuffer, int screenWidth,
-                             int screenHeight)
+void ShaderPipeline::RunPass(ShaderProgramSource& pass, bool final, GLuint mainFramebuffer, int outputX, int outputY,
+                             int screenWidth, int screenHeight)
 {
     if (!pass.compute.empty())
     {
@@ -3195,7 +3385,7 @@ void ShaderPipeline::RunPass(ShaderProgramSource& pass, bool final, GLuint mainF
         Gl::BindFramebuffer(Gl::FRAMEBUFFER, mainFramebuffer);
         GLenum buffer = Gl::COLOR_ATTACHMENT0;
         Gl::DrawBuffers(1, &buffer);
-        Gl::Viewport(0, 0, screenWidth, screenHeight);
+        Gl::Viewport(outputX, outputY, screenWidth, screenHeight);
     }
     else
     {
@@ -3312,7 +3502,7 @@ void ShaderPipeline::ReadCenterDepth()
     mDepthReadPending = false;
 }
 
-void ShaderPipeline::EndWorld(GLuint mainFramebuffer, int screenWidth, int screenHeight)
+void ShaderPipeline::EndWorld(GLuint mainFramebuffer, int outputX, int outputY, int screenWidth, int screenHeight)
 {
     if (!mInWorld)
         return;
@@ -3329,10 +3519,13 @@ void ShaderPipeline::EndWorld(GLuint mainFramebuffer, int screenWidth, int scree
     mFlipFinal = false;
     if (!offscreen)
         finalTarget = mainFramebuffer;
+    // the antialiasing target is the view alone; only the main framebuffer holds it at an offset
+    const int finalX = offscreen ? 0 : outputX;
+    const int finalY = offscreen ? 0 : outputY;
     const std::vector<ShaderProgramSource*>& finals = mPrograms.Passes(ShaderPass_Final);
     if (!finals.empty() && mPrograms.Link(*finals[0], ShaderAdapter_Quad, mLastError) != nullptr)
     {
-        RunPass(*finals[0], true, finalTarget, screenWidth, screenHeight);
+        RunPass(*finals[0], true, finalTarget, finalX, finalY, screenWidth, screenHeight);
     }
     else
     {
@@ -3344,10 +3537,10 @@ void ShaderPipeline::EndWorld(GLuint mainFramebuffer, int screenWidth, int scree
             if (!mPrograms.LoadInline(*mFinalCopy, kFinalVertex, kFinalFragment, error))
                 LOG_ERROR(sLog, "final copy program: %s", error.c_str());
         }
-        RunPass(*mFinalCopy, true, finalTarget, screenWidth, screenHeight);
+        RunPass(*mFinalCopy, true, finalTarget, finalX, finalY, screenWidth, screenHeight);
     }
     if (offscreen)
-        mFxaa.Apply(mainFramebuffer, screenWidth, screenHeight, mAntialiasing,
+        mFxaa.Apply(mainFramebuffer, outputX, outputY, screenWidth, screenHeight, mAntialiasing,
                     Gl::TEXTURE0 + static_cast<GLenum>(ShaderTextureUnit_FirstPack));
 
     if (mDepthReadBuffer != 0)

@@ -48,6 +48,10 @@ private:
     bool mHasBlockChanges;
     std::vector<LevelChunk::BlockChange>* mChanges;
     int mSize;
+#ifdef MINECRAFT_PC
+    arrayWithLength<unsigned char> mPcConsoleData;
+    void PcMakeConsoleData(Level* level, const arrayWithLength<unsigned char>& rawData);
+#endif
 };
 
 #endif

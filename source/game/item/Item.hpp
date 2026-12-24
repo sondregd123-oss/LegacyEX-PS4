@@ -46,7 +46,8 @@ enum UseAnim
     UseAnim_drink,
     UseAnim_block,
     UseAnim_bow,
-    UseAnim_spear
+    UseAnim_spear,
+    UseAnim_crossbow
 };
 
 class Item
@@ -146,6 +147,14 @@ public:
     virtual TextureAtlasSprite* getIcon(int auxValue);
     virtual TextureAtlasSprite* getIcon(not_null_ptr<ItemInstance> itemInstance);
     virtual int GetArmorType();
+#ifdef MINECRAFT_PC
+    virtual bool isBannerPatternItem();
+    virtual void useTimeDepleted(not_null_ptr<ItemInstance> itemInstance, Level* level,
+                                 boost::shared_ptr<LivingEntity> entity);
+    virtual void onUseTick(boost::shared_ptr<LivingEntity> entity, Level* level, not_null_ptr<ItemInstance> itemInstance,
+                           int remainingTicks);
+    virtual bool allowsRepeatUse();
+#endif
     virtual int GetOverrideCount();
     virtual int GetOverrideCountColour();
     virtual TextureAtlasSprite* GetOverrideCountIcon(not_null_ptr<ItemInstance> itemInstance);
@@ -179,6 +188,10 @@ public:
     static int SandBlockDescResolver(not_null_ptr<ItemInstance> itemInstance);
     static int Log1BlockNameResolver(not_null_ptr<ItemInstance> itemInstance);
     static int Log2BlockNameResolver(not_null_ptr<ItemInstance> itemInstance);
+#ifdef MINECRAFT_PC
+    static int WoodBlockNameResolver(not_null_ptr<ItemInstance> itemInstance);
+    static int WoodBlockDescResolver(not_null_ptr<ItemInstance> itemInstance);
+#endif
     static int SpongeBlockNameResolver(not_null_ptr<ItemInstance> itemInstance);
     static int SpongeBlockDescResolver(not_null_ptr<ItemInstance> itemInstance);
     static int SandstoneBlockNameResolver(not_null_ptr<ItemInstance> itemInstance);

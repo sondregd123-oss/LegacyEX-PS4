@@ -1,13 +1,17 @@
 #ifndef GAME_CORE_WITCH_HPP
 #define GAME_CORE_WITCH_HPP
+#include <string>
 #include <boost/shared_ptr.hpp>
 #include "game/core/EntityType.hpp"
 #include "game/entity/mob/Monster.hpp"
 #include "game/entity/mob/RangedAttackMob.hpp"
 class DamageSource;
+class CompoundTag;
 class DataFixerUpper;
+class DwellerComponent;
 class Level;
 class LivingEntity;
+class RaidConfiguration;
 class SoundEvent;
 class Witch : public Monster, public RangedAttackMob
 {
@@ -33,11 +37,23 @@ public:
     virtual ResourceLocation* getDefaultLootTable();
     virtual float getEyeHeight();
     virtual uint64_t GetType();
+#ifdef MINECRAFT_PC
+    virtual void addAdditonalSaveData(CompoundTag* tag);
+    virtual void readAdditionalSaveData(CompoundTag* tag);
+    virtual ~Witch();
+    virtual void onLoadedFromSave();
+    virtual bool shouldTick();
+    virtual void fireEvent(const std::wstring& event);
+    virtual DwellerComponent* getDweller();
+#endif
     static void DEATH_LOOT();
 
 private:
     static const EntityDataAccessor<bool>* DATA_USING_ITEM;
 
     int mUsingTime;
+#ifdef MINECRAFT_PC
+    RaidConfiguration* mRaidConfiguration;
+#endif
 };
 #endif

@@ -1,4 +1,7 @@
 #include "game/ui/FurnaceMenu.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 #include "game/core/FurnaceFuelSlot.hpp"
 #include "game/core/FurnaceResultSlot.hpp"
@@ -131,7 +134,13 @@ not_null_ptr<ItemInstance> FurnaceMenu::quickMoveStack(boost::shared_ptr<Player>
                 return ItemInstance::EMPTY;
             }
         }
+#ifdef MINECRAFT_PC
+        else if (PcUpdate114Enabled()
+                     ? !FurnaceRecipes::getInstance()->getResult(item, mContainer->getContainerData(5))->isEmpty()
+                     : !FurnaceRecipes::getInstance()->getResult(item)->isEmpty())
+#else
         else if (!FurnaceRecipes::getInstance()->getResult(item)->isEmpty())
+#endif
         {
             if (!moveItemStackTo(item, 0, 1, false, true, true))
             {

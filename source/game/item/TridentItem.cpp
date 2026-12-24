@@ -31,6 +31,9 @@
 #include "game/world/block/TridentItem_Throwing_ItemPropertyFunction.hpp"
 #include "game/world/generation/MultiplayerLocalPlayer.hpp"
 #include "game/world/generation/Player.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 TridentItem::TridentItem()
 {
@@ -71,6 +74,11 @@ void TridentItem::releaseUsing(not_null_ptr<ItemInstance> itemInstance, Level* l
         {
             return;
         }
+
+#ifdef MINECRAFT_PC
+        if (PcUpdate114Enabled())
+            player->awardStat(GenericStats::doABarrelRoll(), GenericStats::param_noArgs());
+#endif
 
         float yRot = player->mYRot;
         float xRot = player->mXRot;

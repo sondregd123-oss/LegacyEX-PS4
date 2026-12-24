@@ -41,7 +41,9 @@ public:
 
 private:
 #ifdef MINECRAFT_PC
-    bool GenerateRingPositions();
+    bool GenerateRingPositions(int worldSize);
+    bool generateDistantPositions(int worldSize);
+    void generatePositionsForSize(int worldSize);
 #endif
     std::vector<Biome*> mAllowedBiomes;
     bool mPositionsGenerated;

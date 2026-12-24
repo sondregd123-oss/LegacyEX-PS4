@@ -5,6 +5,10 @@
 #include "game/core/DataOutputStream.hpp"
 #include "game/network/Packet.hpp"
 #include "game/network/PacketListener.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#include "platform/pc/PcWire.hpp"
+#endif
 
 ClientboundBossEventPacket::ClientboundBossEventPacket()
 {
@@ -18,6 +22,9 @@ ClientboundBossEventPacket::ClientboundBossEventPacket()
     darkenScreen = false;
     playMusic = false;
     createWorldFog = false;
+#ifdef MINECRAFT_PC
+    nameValue = -1;
+#endif
 }
 
 ClientboundBossEventPacket::ClientboundBossEventPacket(Operation operation, BossEvent* bossEvent)
@@ -32,6 +39,9 @@ ClientboundBossEventPacket::ClientboundBossEventPacket(Operation operation, Boss
     darkenScreen = bossEvent->shouldDarkenScreen();
     playMusic = bossEvent->shouldPlayBossMusic();
     createWorldFog = bossEvent->shouldCreateWorldFog();
+#ifdef MINECRAFT_PC
+    nameValue = bossEvent->getNameValue();
+#endif
 }
 
 int ClientboundBossEventPacket::getPacketId()
@@ -79,6 +89,10 @@ void ClientboundBossEventPacket::read(DataInputStream* input)
         name = input->readUTF();
         nameId = input->readInt();
         percent = input->readFloat();
+#ifdef MINECRAFT_PC
+        if (PcWire114())
+            nameValue = input->readInt();
+#endif
         color = static_cast<BossEvent::BossBarColor>(input->readUnsignedByte());
         overlay = static_cast<BossEvent::BossBarOverlay>(input->readUnsignedByte());
         decodeProperties(input->readUnsignedByte());
@@ -86,6 +100,10 @@ void ClientboundBossEventPacket::read(DataInputStream* input)
 
     case UPDATE_PROGRESS:
         percent = input->readFloat();
+#ifdef MINECRAFT_PC
+        if (PcWire114())
+            nameValue = input->readInt();
+#endif
         break;
 
     case UPDATE_NAME:
@@ -117,6 +135,10 @@ void ClientboundBossEventPacket::write(DataOutputStream* output)
         output->writeUTF(name);
         output->writeInt(nameId);
         output->writeFloat(percent);
+#ifdef MINECRAFT_PC
+        if (PcWire114())
+            output->writeInt(nameValue);
+#endif
         output->writeByte((unsigned char)color);
         output->writeByte((unsigned char)overlay);
         output->writeByte(encodeProperties());
@@ -124,6 +146,10 @@ void ClientboundBossEventPacket::write(DataOutputStream* output)
 
     case UPDATE_PROGRESS:
         output->writeFloat(percent);
+#ifdef MINECRAFT_PC
+        if (PcWire114())
+            output->writeInt(nameValue);
+#endif
         break;
 
     case UPDATE_NAME:
@@ -173,6 +199,13 @@ float ClientboundBossEventPacket::getPercent()
 {
     return percent;
 }
+
+#ifdef MINECRAFT_PC
+int ClientboundBossEventPacket::getNameValue()
+{
+    return nameValue;
+}
+#endif
 
 BossEvent::BossBarColor ClientboundBossEventPacket::getColor()
 {

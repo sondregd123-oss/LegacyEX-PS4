@@ -1,6 +1,8 @@
 #include "platform/pc/PcLanTransport.hpp"
+#include "platform/pc/PcRebornLink.hpp"
 
 #include "platform/pc/PcAccount.hpp"
+#include "game/core/GameSessionData.hpp"
 #include "platform/pc/PcContent.hpp"
 #include "platform/pc/PcEd25519.hpp"
 #include "platform/pc/PcKnownIdentities.hpp"
@@ -26,7 +28,10 @@ const unsigned int RELAY_WAIT_MS = 15000;
 const unsigned int kHelloSize = 16;
 const unsigned int ADVERT_HEADER_SIZE = 16;
 const unsigned int kMaxFrameSize = 4 * 1024 * 1024;
-const unsigned int MAX_ADVERT_DATA = 1024;
+const unsigned int MAX_ADVERT_DATA = 4096;
+const size_t NAMES_OFFSET = 2 + GameSessionData::MAX_GAMERTAG_LENGTH;
+const size_t NAME_SIZE = GameSessionData::MAX_GAMERTAG_LENGTH;
+const size_t NAME_SLOTS = GameSessionData::MAX_SESSION_PLAYERS;
 const unsigned int ADVERT_INTERVAL_MS = 1000;
 const unsigned int BROWSE_POLL_MS = 250;
 const unsigned long long SESSION_EXPIRY_NS = 4000ULL * 1000000ULL;
@@ -174,7 +179,8 @@ bool ReceiveExactly(PcOsSocket sock, unsigned char* buf, unsigned int len)
 }
 
 PcLanTransport::PcLanTransport()
-    : m_localStationId(0), m_listener(kPcOsInvalidSocket), m_hosting(false), m_acceptThread(0), m_closing(false),
+    : m_localStationId(0), m_listener(kPcOsInvalidSocket), m_hosting(false), m_acceptThread(0),
+      m_rebornListener(kPcOsInvalidSocket), m_rebornAcceptThread(0), m_closing(false),
       m_wakeEvent(0)
 {
     InitializeCriticalSection(&m_connectionLock);
@@ -305,6 +311,21 @@ bool PcLanTransport::Host(unsigned long long localId, unsigned short port)
     m_helloData.clear();
     LeaveCriticalSection(&m_queueLock);
     m_hosting = true;
+    if (PcRebornPort() != 0)
+    {
+        m_rebornListener = PcOsTcpListen(static_cast<unsigned short>(PcRebornPort()));
+        if (m_rebornListener == kPcOsInvalidSocket)
+        {
+            printf("[pc] reborn: cannot listen on TCP port %d\n", PcRebornPort());
+        }
+        else
+        {
+            printf("[pc] reborn: LCEReborn games can join on TCP port %d\n", PcRebornPort());
+            m_rebornAcceptThread = new C4JThreadImpl(RebornAcceptThreadProc, this, "RebornAccept", 0);
+            m_rebornAcceptThread->Run();
+        }
+        fflush(stdout);
+    }
     if (port == 0)
         return true;
     m_listener = PcOsTcpListen(port);
@@ -344,6 +365,18 @@ void PcLanTransport::Close()
         delete m_acceptThread;
         m_acceptThread = 0;
     }
+    if (m_rebornListener != kPcOsInvalidSocket)
+    {
+        PcOsSocketShutdown(m_rebornListener);
+        PcOsSocketClose(m_rebornListener);
+        m_rebornListener = kPcOsInvalidSocket;
+    }
+    if (m_rebornAcceptThread != 0)
+    {
+        m_rebornAcceptThread->WaitForCompletion(-1);
+        delete m_rebornAcceptThread;
+        m_rebornAcceptThread = 0;
+    }
 
     EnterCriticalSection(&m_connectionLock);
     std::vector<Connection*> connections;
@@ -377,9 +410,10 @@ PcLanTransport::Connection* PcLanTransport::StartConnection(PcOsSocket socket, u
                                                             unsigned short port, bool outgoing,
                                                             unsigned long long stationId, unsigned int relayWorld,
                                                             unsigned long long relaySecret,
-                                                            const PcVerifiedIdentities* verified)
+                                                            const PcVerifiedIdentities* verified, bool reborn)
 {
     Connection* connection = new Connection;
+    connection->reborn = reborn;
     connection->relayWorld = relayWorld;
     connection->relaySecret = relaySecret;
     connection->verified = verified != 0 && verified->count > 0;
@@ -452,6 +486,100 @@ int PcLanTransport::AcceptThreadProc(void* arg)
     return 0;
 }
 
+int PcLanTransport::RebornAcceptThreadProc(void* arg)
+{
+    PcLanTransport* self = static_cast<PcLanTransport*>(arg);
+    while (!self->m_closing)
+    {
+        unsigned int address = 0;
+        PcOsSocket socket = PcOsTcpAccept(self->m_rebornListener, &address);
+        if (socket == kPcOsInvalidSocket)
+            break;
+        if (self->m_closing)
+        {
+            PcOsSocketClose(socket);
+            break;
+        }
+        self->StartConnection(socket, address, 0, false, 0, 0, 0, 0, true);
+    }
+    return 0;
+}
+
+bool PcLanTransport::SendRebornFrames(Connection* conn, const std::vector<unsigned char>& frames)
+{
+    if (frames.empty())
+        return true;
+    EnterCriticalSection(&conn->sendLock);
+    const bool sent = PcOsSocketSendAll(conn->socket, &frames[0], frames.size());
+    LeaveCriticalSection(&conn->sendLock);
+    return sent;
+}
+
+void PcLanTransport::RunRebornConnection(Connection* conn)
+{
+    unsigned char header[kPcRebornHeaderSize];
+    std::vector<unsigned char> payload;
+    std::vector<unsigned char> message;
+    while (!m_closing && ReceiveFromConnection(conn, header, sizeof(header)))
+    {
+        const unsigned char channel = header[0];
+        const unsigned int size = (static_cast<unsigned int>(header[2]) << 24) | (static_cast<unsigned int>(header[3]) << 16)
+                                  | (static_cast<unsigned int>(header[4]) << 8) | header[5];
+        if (size > kPcRebornMaxPayload)
+            break;
+        payload.resize(size);
+        if (size != 0 && !ReceiveFromConnection(conn, &payload[0], size))
+            break;
+
+        if (channel == kPcRebornChannelQuery)
+        {
+            std::vector<unsigned char> sessionData;
+            GetHelloData(&sessionData);
+            std::vector<unsigned char> frames;
+            if (PcRebornSessionInfo(sessionData, static_cast<unsigned short>(PcRebornPort()), &frames))
+                SendRebornFrames(conn, frames);
+            continue;
+        }
+        if (!conn->connected)
+        {
+            if (channel != kPcRebornChannelJoin)
+                continue;
+            unsigned long long station = 0;
+            PcOsRandomBytes(&station, sizeof(station));
+            if (station == 0 || station == m_localStationId)
+                station = 1;
+            EnterCriticalSection(&m_connectionLock);
+            conn->stationId = station;
+            LeaveCriticalSection(&m_connectionLock);
+            PcRebornAddStation(station);
+            conn->connected = true;
+            printf("[pc] reborn: an LCEReborn game connected as station %016llx\n", station);
+            fflush(stdout);
+            PushEvent(eEvent_Connected, station);
+        }
+        if (!PcRebornIncoming(channel, header[1], size != 0 ? &payload[0] : 0, size, &message))
+            break;
+        if (message.empty())
+            continue;
+        EnterCriticalSection(&m_queueLock);
+        m_messages.push_back(Message());
+        m_messages.back().stationId = conn->stationId;
+        m_messages.back().data.swap(message);
+        LeaveCriticalSection(&m_queueLock);
+        if (m_wakeEvent != 0)
+            m_wakeEvent->Set();
+    }
+
+    if (conn->connected)
+    {
+        conn->connected = false;
+        PcRebornRemoveStation(conn->stationId);
+        if (!m_closing)
+            PushEvent(eEvent_Disconnected, conn->stationId);
+    }
+    conn->finished = true;
+}
+
 int PcLanTransport::ConnectionThreadProc(void* arg)
 {
     Connection* conn = static_cast<Connection*>(arg);
@@ -514,15 +642,25 @@ bool PcLanTransport::SendJoinIdentity(Connection* conn, const unsigned char* cha
     return SendFrame(conn, &frame[0], (unsigned int)frame.size());
 }
 
+// The steps of a player's connection, so a log shows how far a failed join came.
+static void JoinStep(unsigned int address, const char* step)
+{
+    printf("[pc] join: connection from %u.%u.%u.%u: %s\n", address >> 24, (address >> 16) & 0xFF,
+           (address >> 8) & 0xFF, address & 0xFF, step);
+    fflush(stdout);
+}
+
 bool PcLanTransport::CheckJoinIdentity(Connection* conn)
 {
     unsigned char challenge[1 + CHALLENGE_SIZE];
     challenge[0] = JOIN_CHALLENGE;
     if (!PcOsRandomBytes(challenge + 1, CHALLENGE_SIZE))
         return false;
+    JoinStep(conn->address, "sending challenge");
     std::vector<unsigned char> frame;
     if (!SendFrame(conn, challenge, sizeof(challenge)) || !ReceiveFrame(conn, &frame))
         return false;
+    JoinStep(conn->address, "got the answer, checking signatures");
     if (frame.size() < 2 || frame[0] != JOIN_IDENTITY || frame[1] < 1 || frame[1] > MAX_JOIN_IDENTITIES
         || frame.size() != 2 + frame[1] * IDENTITY_ENTRY)
     {
@@ -550,6 +688,7 @@ bool PcLanTransport::CheckJoinIdentity(Connection* conn)
         if (known && !verified.Contains(uuid))
             memcpy(verified.uuids[verified.count++], uuid, 16);
     }
+    JoinStep(conn->address, "identity ok");
     EnterCriticalSection(&m_connectionLock);
     conn->verified = true;
     conn->verifiedIdentities = verified;
@@ -559,6 +698,11 @@ bool PcLanTransport::CheckJoinIdentity(Connection* conn)
 
 void PcLanTransport::RunConnection(Connection* conn)
 {
+    if (conn->reborn)
+    {
+        RunRebornConnection(conn);
+        return;
+    }
     std::vector<unsigned char> frame;
     if (!conn->handshaken && conn->outgoing)
     {
@@ -618,12 +762,16 @@ void PcLanTransport::RunConnection(Connection* conn)
                 PcOsSleepMilliseconds(HELLO_WAIT_POLL_MS);
             }
         }
+        if (!conn->outgoing)
+            JoinStep(conn->address, "sending hello");
         if (!SendFrame(conn, &hello[0], (unsigned int)hello.size())
             || !ReceiveFrame(conn, &frame) || frame.size() < kHelloSize || ReadU32(&frame[0]) != kHelloMagic
             || ReadU16(&frame[4]) != kProtocolVersion)
         {
             if (conn->outgoing)
                 PushEvent(eEvent_ConnectFailed, 0);
+            else
+                JoinStep(conn->address, "closed or not the same version, dropped");
             conn->finished = true;
             return;
         }
@@ -643,8 +791,9 @@ void PcLanTransport::RunConnection(Connection* conn)
             return;
         }
     }
-    else if (!CheckJoinIdentity(conn))
+    else if (JoinStep(conn->address, "checking identity"), !CheckJoinIdentity(conn))
     {
+        JoinStep(conn->address, "identity not accepted, dropped");
         conn->finished = true;
         return;
     }
@@ -671,6 +820,12 @@ void PcLanTransport::RunConnection(Connection* conn)
 
 bool PcLanTransport::SendFrame(Connection* conn, const void* data, unsigned int len)
 {
+    if (conn->reborn)
+    {
+        std::vector<unsigned char> frames;
+        PcRebornOutgoing(m_localStationId, conn->stationId, static_cast<const unsigned char*>(data), len, &frames);
+        return SendRebornFrames(conn, frames);
+    }
     std::vector<unsigned char> frame(len + 4);
     WriteU32(&frame[0], len);
     if (len != 0)
@@ -1285,8 +1440,23 @@ void PcLanDiscovery::RunAdvertise()
         WriteU16(&packet[4], kProtocolVersion);
         WriteU16(&packet[6], m_gamePort);
         WriteU32(&packet[8], m_sessionId);
-        WriteU32(&packet[12], (unsigned int)m_advertisedData.size());
-        packet.insert(packet.end(), m_advertisedData.begin(), m_advertisedData.end());
+        size_t slots = NAME_SLOTS;
+        if (m_advertisedData.size() >= sizeof(GameSessionData))
+        {
+            while (slots > 0 && m_advertisedData[NAMES_OFFSET + (slots - 1) * NAME_SIZE] == 0)
+                slots--;
+        }
+        size_t cutStart = NAMES_OFFSET + slots * NAME_SIZE;
+        size_t cutEnd = NAMES_OFFSET + NAME_SLOTS * NAME_SIZE;
+        packet.push_back((unsigned char)slots);
+        if (slots < NAME_SLOTS)
+        {
+            packet.insert(packet.end(), m_advertisedData.begin(), m_advertisedData.begin() + cutStart);
+            packet.insert(packet.end(), m_advertisedData.begin() + cutEnd, m_advertisedData.end());
+        }
+        else
+            packet.insert(packet.end(), m_advertisedData.begin(), m_advertisedData.end());
+        WriteU32(&packet[12], (unsigned int)(packet.size() - ADVERT_HEADER_SIZE));
         LeaveCriticalSection(&m_lock);
         unsigned int addrs[MAX_BROADCASTS];
         size_t numAddrs = PcOsListIPv4Broadcasts(addrs, MAX_BROADCASTS);
@@ -1315,14 +1485,20 @@ void PcLanDiscovery::RunBrowse()
             || ReadU16(&packet[4]) != kProtocolVersion)
             continue;
         unsigned int dataLen = ReadU32(&packet[12]);
-        if (dataLen > (unsigned int)len - ADVERT_HEADER_SIZE)
+        if (dataLen > (unsigned int)len - ADVERT_HEADER_SIZE || dataLen < 1)
+            continue;
+        size_t slots = packet[ADVERT_HEADER_SIZE];
+        size_t cutStart = NAMES_OFFSET + slots * NAME_SIZE;
+        if (slots > NAME_SLOTS || (slots < NAME_SLOTS && dataLen - 1 < cutStart))
             continue;
 
         Session s;
         s.sessionId = ReadU32(&packet[8]);
         s.address = addr;
         s.port = (unsigned short)ReadU16(&packet[6]);
-        s.data.assign(packet.begin() + ADVERT_HEADER_SIZE, packet.begin() + ADVERT_HEADER_SIZE + dataLen);
+        s.data.assign(packet.begin() + ADVERT_HEADER_SIZE + 1, packet.begin() + ADVERT_HEADER_SIZE + dataLen);
+        if (slots < NAME_SLOTS)
+            s.data.insert(s.data.begin() + cutStart, (NAME_SLOTS - slots) * NAME_SIZE, 0);
         s.lastSeen = PcOsMonotonicNanoseconds();
         s.manual = false;
 

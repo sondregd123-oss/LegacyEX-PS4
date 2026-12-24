@@ -20,6 +20,7 @@
 #include "platform/pc/PcGoldenAge.hpp"
 #include "platform/pc/PcModContent.hpp"
 #include "platform/pc/PcSettings.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 #endif
 
 static std::wstring MISSING_ICON_NAME(L"missingno");
@@ -38,11 +39,195 @@ TextureAtlas::TextureAtlas(int iconType, const std::wstring& name, const std::ws
     mMissingIcon = TextureAtlasSprite::create(MISSING_ICON_NAME);
 }
 
+#ifdef MINECRAFT_PC
+static int AtlasRows(bool singleImage)
+{
+    if (PcUpdate114Enabled())
+        return singleImage ? 39 : 18;
+    return singleImage ? 34 : 17;
+}
+
+static std::vector<int> update114Cells[2];
+static std::vector<int>* recordingCells = NULL;
+
+static void PatchOldLayoutAtlas(bool blocks, BufferedImage* image, BufferedImage* defaults)
+{
+    const int oldRows = blocks ? 34 : 17;
+    const int newRows = blocks ? 39 : 18;
+    const int width = static_cast<int>(image->getWidth());
+    const int tile = width / 16;
+    const int defaultTile = static_cast<int>(defaults->getWidth()) / 16;
+    if (tile <= 0 || defaultTile <= 0 || static_cast<int>(image->getHeight()) != oldRows * tile
+        || static_cast<int>(defaults->getHeight()) != newRows * defaultTile)
+    {
+        return;
+    }
+    image->PcAddRows(static_cast<unsigned int>(newRows * tile));
+    const std::vector<int>& cells = update114Cells[blocks ? 0 : 1];
+    const int* source = defaults->getData(0);
+    const int sourceWidth = static_cast<int>(defaults->getWidth());
+    for (unsigned int i = 0; i < cells.size(); ++i)
+    {
+        const int row = cells[i] / 16;
+        const int column = cells[i] % 16;
+        if (blocks && ((row == 14 && column == 6) || (row == 22 && column == 15)))
+        {
+            continue;
+        }
+        for (int level = 0; level < 10; ++level)
+        {
+            int* target = image->getData(level);
+            const int levelTile = tile >> level;
+            if (target == NULL || levelTile <= 0)
+            {
+                break;
+            }
+            const int levelWidth = width >> level;
+            for (int y = 0; y < levelTile; ++y)
+            {
+                for (int x = 0; x < levelTile; ++x)
+                {
+                    const int sourceX = column * defaultTile + x * defaultTile / levelTile;
+                    const int sourceY = row * defaultTile + y * defaultTile / levelTile;
+                    target[(row * levelTile + y) * levelWidth + column * levelTile + x] =
+                        source[sourceY * sourceWidth + sourceX];
+                }
+            }
+        }
+    }
+}
+
+void TextureAtlas::AddUpdate114Icons()
+{
+    recordingCells = &update114Cells[mIconType == 0 ? 0 : 1];
+    recordingCells->clear();
+    if (mIconType != 0)
+    {
+        addIcon(false, 16, 1, L"dyePowder_black1");
+        addIcon(false, 16, 2, L"dyePowder_blue1");
+        addIcon(false, 16, 3, L"dyePowder_brown1");
+        addIcon(false, 16, 4, L"dyePowder_white1");
+        addIcon(false, 16, 5, L"bamboo");
+        addIcon(false, 16, 6, L"lantern_carried");
+        addIcon(false, 17, 0, L"acacia_sign");
+        addIcon(false, 17, 1, L"birch_sign");
+        addIcon(false, 17, 2, L"dark_oak_sign");
+        addIcon(false, 17, 3, L"jungle_sign");
+        addIcon(false, 17, 4, L"spruce_sign");
+        addIcon(false, 17, 5, L"crossbow");
+        addIcon(false, 17, 6, L"crossbow_pull_0");
+        addIcon(false, 17, 7, L"crossbow_pull_1");
+        addIcon(false, 17, 8, L"crossbow_pull_2");
+        addIcon(false, 17, 9, L"crossbow_arrow");
+        addIcon(false, 17, 10, L"crossbow_firework");
+        addIcon(false, 17, 11, L"sweet_berries");
+        addIcon(false, 17, 12, L"banner_pattern");
+        addIcon(false, 17, 13, L"bell");
+        addIcon(false, 17, 14, L"campfire_carried");
+    }
+    else
+    {
+        static const wchar_t* const reused[] = {L"sandstone_smooth", L"red_sandstone_smooth",
+                                                L"coral_layered_top_red", L"coral_layered_top_yellow"};
+        for (int i = 0; i < 4; i++)
+        {
+            boost::unordered_map<std::wstring, TextureAtlasSprite*>::iterator it = mSprites.find(reused[i]);
+            if (it != mSprites.end())
+            {
+                delete it->second;
+                mSprites.erase(it);
+            }
+        }
+        addIcon(true, 14, 6, L"sandstone_cut");
+        addIcon(true, 22, 15, L"red_sandstone_cut");
+        addIcon(true, 31, 14, L"bamboo_stem");
+        addIcon(true, 31, 15, L"bamboo_leaf_small");
+        addIcon(true, 32, 14, L"bamboo_leaf");
+        addIcon(true, 34, 0, L"bamboo_sapling");
+        addIcon(true, 34, 1, L"bamboo_singleleaf");
+        addIcon(true, 34, 2, L"flower_lily_of_the_valley");
+        addIcon(true, 34, 3, L"flower_cornflower");
+        addIcon(true, 34, 5, L"berry_bush_sapling");
+        addIcon(true, 34, 6, L"berry_bush_no_berries");
+        addIcon(true, 34, 7, L"berry_bush_some_berries");
+        addIcon(true, 34, 8, L"berry_bush_full_berries");
+        addIcon(true, 34, 9, L"campfire_log");
+        addIcon(true, 34, 10, L"campfire_log_lit");
+        addIcon(true, 34, 11, L"campfire_smoke");
+        addIcon(true, 34, 12, L"campfire");
+        addIcon(true, 34, 13, L"scaffolding_side");
+        addIcon(true, 34, 14, L"scaffolding_bottom");
+        addIcon(true, 34, 15, L"scaffolding_top");
+        addIcon(true, 35, 0, L"barrel_side");
+        addIcon(true, 35, 1, L"barrel_top");
+        addIcon(true, 35, 2, L"barrel_bottom");
+        addIcon(true, 35, 3, L"bell_side");
+        addIcon(true, 35, 4, L"bell_top");
+        addIcon(true, 35, 5, L"bell_bottom");
+        addIcon(true, 35, 6, L"lantern");
+        addIcon(true, 35, 7, L"jigsaw_side");
+        addIcon(true, 35, 8, L"jigsaw_top");
+        addIcon(true, 35, 9, L"blast_furnace_front");
+        addIcon(true, 35, 10, L"blast_furnace_front_on");
+        addIcon(true, 35, 11, L"blast_furnace_side");
+        addIcon(true, 35, 12, L"blast_furnace_top");
+        addIcon(true, 35, 13, L"grindstone_side");
+        addIcon(true, 35, 14, L"grindstone_round");
+        addIcon(true, 35, 15, L"grindstone_pivot");
+        addIcon(true, 36, 0, L"cartography_table_side1");
+        addIcon(true, 36, 1, L"cartography_table_side2");
+        addIcon(true, 36, 2, L"cartography_table_side3");
+        addIcon(true, 36, 3, L"cartography_table_top");
+        addIcon(true, 36, 4, L"lectern_sides");
+        addIcon(true, 36, 5, L"lectern_front");
+        addIcon(true, 36, 6, L"lectern_base");
+        addIcon(true, 36, 7, L"lectern_top");
+        addIcon(true, 36, 8, L"loom_side");
+        addIcon(true, 36, 9, L"loom_front");
+        addIcon(true, 36, 10, L"loom_top");
+        addIcon(true, 36, 11, L"loom_bottom");
+        addIcon(true, 36, 12, L"smithing_table_side");
+        addIcon(true, 36, 13, L"smithing_table_front");
+        addIcon(true, 36, 14, L"smithing_table_top");
+        addIcon(true, 36, 15, L"composter_top");
+        addIcon(true, 37, 0, L"fletcher_table_side2");
+        addIcon(true, 37, 1, L"fletcher_table_side1");
+        addIcon(true, 37, 2, L"fletcher_table_top");
+        addIcon(true, 37, 3, L"stonecutter2_saw");
+        addIcon(true, 37, 4, L"stonecutter2_side");
+        addIcon(true, 37, 5, L"stonecutter2_top");
+        addIcon(true, 37, 6, L"stonecutter2_bottom");
+        addIcon(true, 37, 7, L"smoker_side");
+        addIcon(true, 37, 8, L"smoker_front");
+        addIcon(true, 37, 9, L"smoker_front_on");
+        addIcon(true, 37, 10, L"smoker_top");
+        addIcon(true, 37, 11, L"smoker_bottom");
+        addIcon(true, 37, 12, L"compost");
+        addIcon(true, 37, 13, L"compost_ready");
+        addIcon(true, 37, 14, L"composter_bottom");
+        addIcon(true, 37, 15, L"composter_side");
+        addIcon(true, 38, 0, L"barrel_top_open");
+        addIcon(true, 38, 1, L"smithing_table_bottom");
+    }
+    recordingCells = NULL;
+}
+#endif
+
 void TextureAtlas::addIcon(bool singleImage, int x, int y, const std::wstring& name)
 {
+#ifdef MINECRAFT_PC
+    const float vScale = 1.0f / AtlasRows(singleImage);
+    const float scale = 0.0625f;
+    const float vOffset = AtlasRows(singleImage) * 16.0f;
+    if (recordingCells != NULL)
+    {
+        recordingCells->push_back(x * 16 + y);
+    }
+#else
     const float vScale = singleImage ? 0.029411765f : 0.05882353f;
     const float scale = 0.0625f;
     const float vOffset = singleImage ? 544.0f : 272.0f;
+#endif
     mSprites[name] = new TextureAtlasSprite(name, name, scale * static_cast<float>(y), vScale * static_cast<float>(x),
                                             scale * static_cast<float>(y + 1), vScale * static_cast<float>(x + 1),
                                             256.0f, vOffset);
@@ -51,9 +236,15 @@ void TextureAtlas::addIcon(bool singleImage, int x, int y, const std::wstring& n
 void TextureAtlas::addIconWithName(bool singleImage, int x, int y, const std::wstring& name,
                                    const std::wstring& spriteName)
 {
+#ifdef MINECRAFT_PC
+    const float vScale = 1.0f / AtlasRows(singleImage);
+    const float scale = 0.0625f;
+    const float vOffset = AtlasRows(singleImage) * 16.0f;
+#else
     const float vScale = singleImage ? 0.029411765f : 0.05882353f;
     const float scale = 0.0625f;
     const float vOffset = singleImage ? 544.0f : 272.0f;
+#endif
     mSprites[name] = new TextureAtlasSprite(name, spriteName, scale * static_cast<float>(y),
                                             vScale * static_cast<float>(x), scale * static_cast<float>(y + 1),
                                             vScale * static_cast<float>(x + 1), 256.0f, vOffset);
@@ -61,9 +252,15 @@ void TextureAtlas::addIconWithName(bool singleImage, int x, int y, const std::ws
 
 void TextureAtlas::addIconSize(bool singleImage, int x, int y, const std::wstring& name, int width, int height)
 {
+#ifdef MINECRAFT_PC
+    const float vScale = 1.0f / AtlasRows(singleImage);
+    const float scale = 0.0625f;
+    const float vOffset = AtlasRows(singleImage) * 16.0f;
+#else
     const float vScale = singleImage ? 0.029411765f : 0.05882353f;
     const float scale = 0.0625f;
     const float vOffset = singleImage ? 544.0f : 272.0f;
+#endif
     mSprites[name] = new TextureAtlasSprite(name, name, scale * static_cast<float>(y), vScale * static_cast<float>(x),
                                             scale * static_cast<float>(y + width),
                                             vScale * static_cast<float>(x + height), 256.0f, vOffset);
@@ -949,6 +1146,8 @@ void TextureAtlas::loadUVs()
         addIcon(true, 33, 15, L"jungle_trapdoor");
     }
 #ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        AddUpdate114Icons();
     AddModSprites();
 #endif
 }
@@ -960,7 +1159,7 @@ void TextureAtlas::AddModSprites()
     if (sprites.empty())
         return;
     const int columns = 16;
-    const int baseRows = mIconType == 0 ? 34 : 17;
+    const int baseRows = AtlasRows(mIconType == 0);
     const int rows = baseRows + static_cast<int>((sprites.size() + columns - 1) / columns);
     const float scale = static_cast<float>(baseRows) / static_cast<float>(rows);
     for (boost::unordered_map<std::wstring, TextureAtlasSprite*>::iterator it = mSprites.begin(); it != mSprites.end();
@@ -1064,6 +1263,15 @@ void TextureAtlas::stitch()
         width = image->getWidth();
     }
 #ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled() && pack != Minecraft::GetInstance()->mTexturePackRepository->defaultTexturePack
+        && static_cast<int>(image->getHeight()) == (mIconType == 0 ? 34 : 17) * (width / 16))
+    {
+        TexturePack* defaultPack = Minecraft::GetInstance()->mTexturePackRepository->defaultTexturePack;
+        BufferedImage* defaults = defaultPack->getImageResource(resourceName, false, true, defaultPack->getPath(true, 0));
+        PatchOldLayoutAtlas(mIconType == 0, image, defaults);
+        delete defaults;
+        height = image->getHeight();
+    }
     PcModContentPatchAtlas(mIconType, image);
     height = image->getHeight();
     PcGoldenAgePatchAtlas(mIconType, image);

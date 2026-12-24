@@ -25,6 +25,14 @@ void PcMessageBoxConfirmTwice()
 {
     confirmTwiceNext = true;
 }
+
+void PcMessageBoxClose(int titleId)
+{
+    UIScene_MessageBox* box = (UIScene_MessageBox*)gConsoleUIController.FindScene(EUIScene_MessageBox);
+    if (box == NULL || box->PcTitle() != titleId)
+        return;
+    gConsoleUIController.NavigateBack(box->PcPlayer(), false, EUIScene_None, EUILayer_Count);
+}
 #endif
 
 UIScene_MessageBox::UIScene_MessageBox(int sceneType, void* sceneData, UILayer* layer) : UIScene(sceneType, layer)

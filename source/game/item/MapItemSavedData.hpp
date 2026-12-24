@@ -79,6 +79,9 @@ public:
 private:
     friend class MapItem;
     friend class MapExtendingRecipe;
+#ifdef MINECRAFT_PC
+    friend class ItemInstance;
+#endif
 
     int mXCenter;
     int mZCenter;
@@ -89,6 +92,10 @@ private:
 
 public:
     arrayWithLength<unsigned char> mColors;
+#ifdef MINECRAFT_PC
+    bool mLocked;
+    short mLockIndex;
+#endif
 
 private:
     std::vector<boost::shared_ptr<HoldingPlayer> > mHoldingPlayers;

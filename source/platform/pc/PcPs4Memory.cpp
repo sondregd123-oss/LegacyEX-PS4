@@ -6,6 +6,8 @@
 // Most of the console's memory is "direct memory". This file defines mmap and munmap, which the
 // C library's malloc calls (and which win over libkernel's at link time), so that anonymous
 // private mappings come from direct memory instead; anything else goes to the kernel unchanged.
+#include "platform/pc/PcOs.hpp"
+
 #include <orbis/libkernel.h>
 #include <string.h>
 #include <sys/mman.h>
@@ -178,5 +180,75 @@ extern "C" int munmap(void* address, size_t length)
     }
     Unlock();
     return sceKernelMunmap(address, length) == 0 ? 0 : -1;
+}
+
+// A reserved range is only addresses; PcOsCommitPages puts memory into it from the front as it grows.
+// The save buffers (PcSaveBuffer.cpp) reserve up to 1 GB each, which must not cost real memory.
+namespace
+{
+struct ReservedRange
+{
+    char* address;
+    size_t size;
+    size_t committed;
+};
+
+const int kMaxReserved = 8;
+const size_t kCommitStep = 4u * 1024 * 1024;
+const int kMapFixed = 0x10;
+ReservedRange s_reserved[kMaxReserved];
+int s_reservedCount = 0;
+} // namespace
+
+void* PcOsReservePages(size_t size)
+{
+    void* out = 0;
+    if (size % kCommitStep != 0 || sceKernelReserveVirtualRange(&out, size, 0, 0x200000) != 0)
+        return 0;
+    Lock();
+    const bool room = s_reservedCount < kMaxReserved;
+    if (room)
+        s_reserved[s_reservedCount++] = {static_cast<char*>(out), size, 0};
+    Unlock();
+    if (!room)
+    {
+        sceKernelMunmap(out, size);
+        return 0;
+    }
+    return out;
+}
+
+bool PcOsCommitPages(void* address, size_t size)
+{
+    Lock();
+    ReservedRange* range = 0;
+    for (int i = 0; i < s_reservedCount; ++i)
+    {
+        if (s_reserved[i].address == address)
+            range = &s_reserved[i];
+    }
+    bool done = range != 0 && size <= range->size;
+    while (done && range->committed < size)
+    {
+        off_t physical = 0;
+        void* out = range->address + range->committed;
+        void* const wanted = out;
+        if (sceKernelAllocateDirectMemory(0, sceKernelGetDirectMemorySize(), kCommitStep, kPage, 0, &physical) != 0)
+        {
+            done = false;
+            break;
+        }
+        if (sceKernelMapDirectMemory(&out, kCommitStep, PROT_READ | PROT_WRITE, kMapFixed, physical, kPage) != 0
+            || out != wanted)
+        {
+            sceKernelReleaseDirectMemory(physical, kCommitStep);
+            done = false;
+            break;
+        }
+        memset(out, 0, kCommitStep);
+        range->committed += kCommitStep;
+    }
+    Unlock();
+    return done;
 }
 #endif

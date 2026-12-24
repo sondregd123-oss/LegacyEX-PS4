@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "game/client/render/BlockRenderer.hpp"
 #include "game/world/block/BlockId.hpp"
 #include "game/core/EntityType.hpp"
@@ -70,6 +71,18 @@
 #include "game/world/block/DoublePlantBlock.hpp"
 #include "game/world/block/HorizontalDirectionalBlock.hpp"
 #include "game/world/block/LadderBlock.hpp"
+#include "game/world/block/LanternBlock.hpp"
+#include "game/world/block/CampfireBlock.hpp"
+#include "game/world/block/BambooBlock.hpp"
+#include "game/world/block/BarrelBlock.hpp"
+#include "game/world/block/ComposterBlock.hpp"
+#include "game/client/render/CampfireModel.hpp"
+#include "game/client/render/BellFrameModel.hpp"
+#include "game/client/render/GrindstoneModel.hpp"
+#include "game/client/render/LecternModel.hpp"
+#include "game/world/block/BellBlock.hpp"
+#include "game/world/block/GrindstoneBlock.hpp"
+#include "game/world/block/LecternBlock.hpp"
 #include "game/world/block/ButtonBlock.hpp"
 #include "game/world/block/LeverBlock.hpp"
 #include "game/core/Options.hpp"
@@ -85,6 +98,9 @@
 #include "game/world/block/TorchBlock.hpp"
 #include "game/world/block/StainedGlassPaneBlock.hpp"
 #include "game/world/block/WallBlock.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/util/Random.hpp"
 
 BlockRenderer::BlockRenderer(BlockColors* blockColors) : mBrightnessCache()
@@ -148,7 +164,28 @@ void BlockRenderer::_init()
     mOriginY = 0;
     mOriginZ = 0;
     mCache = NULL;
+#ifdef MINECRAFT_PC
+    memset(mFaceUVs, 0, sizeof(mFaceUVs));
+#endif
 }
+
+#ifdef MINECRAFT_PC
+void BlockRenderer::useFaceUVs(int face, float& u0, float& u1, float& v0, float& v1)
+{
+    const float* uv = mFaceUVs[face];
+    if (uv[0] == 0.0f && uv[1] == 0.0f && uv[2] == 0.0f && uv[3] == 0.0f)
+        return;
+    u0 = uv[0];
+    u1 = uv[1];
+    v0 = uv[2];
+    v1 = uv[3];
+}
+
+void BlockRenderer::clearFaceUVs()
+{
+    memset(mFaceUVs, 0, sizeof(mFaceUVs));
+}
+#endif
 
 bool BlockRenderer::canRender(int renderShape)
 {
@@ -180,6 +217,15 @@ bool BlockRenderer::canRender(int renderShape)
     case BLOCK_RENDER_TURTLE_EGG:
     case BLOCK_RENDER_CONDUIT:
     case BLOCK_RENDER_COMMAND_BLOCK:
+#ifdef MINECRAFT_PC
+    case BLOCK_RENDER_COMPOSTER:
+    case BLOCK_RENDER_BARREL:
+    case BLOCK_RENDER_LOOM:
+    case BLOCK_RENDER_STONECUTTER:
+    case BLOCK_RENDER_SCAFFOLDING:
+    case BLOCK_RENDER_GRINDSTONE:
+    case BLOCK_RENDER_LECTERN:
+#endif
         return true;
     default:
         return false;
@@ -624,6 +670,9 @@ void BlockRenderer::renderFaceDown(const BlockState*, double x, double y, double
         v1 = (float)texture->getV(16.0f - mMaxZ * 16.0f);
         texture->adjustUVs(u0, u1, v0, v1);
     }
+#ifdef MINECRAFT_PC
+    useFaceUVs(0, u0, u1, v0, v1);
+#endif
     if (mFaceTransform5 == 3)
     {
         float swapped = u0;
@@ -758,6 +807,9 @@ void BlockRenderer::renderFaceUp(const BlockState*, double x, double y, double z
         v1 = (float)texture->getV(16.0f - mMaxZ * 16.0f);
         texture->adjustUVs(u0, u1, v0, v1);
     }
+#ifdef MINECRAFT_PC
+    useFaceUVs(1, u0, u1, v0, v1);
+#endif
     if (mFaceTransform4 == 3)
     {
         float swapped = u0;
@@ -898,6 +950,9 @@ void BlockRenderer::renderNorth(const BlockState*, double x, double y, double z,
         v1 = (float)texture->getV(mMinY * 16.0f);
         texture->adjustUVs(u0, u1, v0, v1);
     }
+#ifdef MINECRAFT_PC
+    useFaceUVs(2, u0, u1, v0, v1);
+#endif
     if (mFaceTransform0 == 3)
     {
         float swapped = u0;
@@ -1038,6 +1093,9 @@ void BlockRenderer::renderSouth(const BlockState*, double x, double y, double z,
         v1 = (float)texture->getV(mMinY * 16.0f);
         texture->adjustUVs(u0, u1, v0, v1);
     }
+#ifdef MINECRAFT_PC
+    useFaceUVs(3, u0, u1, v0, v1);
+#endif
     if (mFaceTransform1 == 3)
     {
         float swapped = u0;
@@ -1178,6 +1236,9 @@ void BlockRenderer::renderWest(const BlockState*, double x, double y, double z, 
         v1 = (float)texture->getV(mMinY * 16.0f);
         texture->adjustUVs(u0, u1, v0, v1);
     }
+#ifdef MINECRAFT_PC
+    useFaceUVs(5, u0, u1, v0, v1);
+#endif
     if (mFaceTransform3 == 3)
     {
         float swapped = u0;
@@ -1318,6 +1379,9 @@ void BlockRenderer::renderEast(const BlockState*, double x, double y, double z, 
         v1 = (float)texture->getV(mMinY * 16.0f);
         texture->adjustUVs(u0, u1, v0, v1);
     }
+#ifdef MINECRAFT_PC
+    useFaceUVs(4, u0, u1, v0, v1);
+#endif
     if (mFaceTransform2 == 3)
     {
         float swapped = u0;
@@ -2089,6 +2153,44 @@ bool BlockRenderer::tesselateInWorld(const BlockState* state, const BlockPos& po
     case BLOCK_RENDER_COMMAND_BLOCK:
         rendered = tesselateCommandBlockInWorld(state, pos);
         break;
+#ifdef MINECRAFT_PC
+    case BLOCK_RENDER_LANTERN:
+        rendered = tesselateLanternInWorld(state, pos);
+        break;
+    case BLOCK_RENDER_CAMPFIRE:
+        rendered = tesselateCampfireInWorld(state, pos);
+        break;
+    case BLOCK_RENDER_BARREL:
+        rendered = tesselateBarrelInWorld(state, pos);
+        break;
+    case BLOCK_RENDER_COMPOSTER:
+        rendered = tesselateComposterInWorld(state, pos, false);
+        break;
+    case BLOCK_RENDER_BELL:
+        rendered = tesselateBellInWorld(state, pos);
+        break;
+    case BLOCK_RENDER_GRINDSTONE:
+        rendered = tesselateGrindstoneInWorld(state, pos, false);
+        break;
+    case BLOCK_RENDER_LECTERN:
+        rendered = tesselateLecternInWorld(state, pos, false);
+        break;
+    case BLOCK_RENDER_LOOM:
+        rendered = tesselateLoomInWorld(state, pos);
+        break;
+    case BLOCK_RENDER_STONECUTTER:
+        rendered = tesselateStonecutterInWorld(state, pos, false);
+        break;
+    case BLOCK_RENDER_BAMBOO:
+        rendered = tesselateBambooInWorld(state, pos);
+        break;
+    case BLOCK_RENDER_BAMBOO_SAPLING:
+        rendered = tesselateBambooSaplingInWorld(state, pos);
+        break;
+    case BLOCK_RENDER_SCAFFOLDING:
+        rendered = tesselateScaffoldingInWorld(state, pos, false);
+        break;
+#endif
     }
 
     builder->setMipmapEnable(oldMipmap);
@@ -3056,6 +3158,13 @@ void BlockRenderer::renderBlock(const BlockState* state, float brightness, float
         {0x00, 0.25f, 0.0f, 0.25f, 0.75f, 1.0f, 0.75f},
         {0x00, 0.3125f, 0.0f, 0.0f, 0.6875f, 0.8125f, 1.0f},
     };
+#ifdef MINECRAFT_PC
+    static const BoxDesc WALL_BOXES_114[3] = {
+        {0x00, 0.25f, 0.0f, -0.25f, 0.75f, 1.0f, 0.25f},
+        {0x00, 0.25f, 0.0f, 0.75f, 0.75f, 1.0f, 1.25f},
+        {0x00, 0.3125f, 0.0f, 0.0f, 0.6875f, 0.8125f, 1.0f},
+    };
+#endif
     static const BoxDesc TURTLE_EGG_BOX = {0x00, 0.3125f, 0.0f, 0.25f, 0.625f, 0.4375f, 0.5625f};
 
     BufferBuilder* builder = Tesselator::getInstance()->getBuilder();
@@ -3064,6 +3173,9 @@ void BlockRenderer::renderBlock(const BlockState* state, float brightness, float
 
     if (block == Blocks::carved_pumpkin || block == Blocks::lit_pumpkin || block == Blocks::dispenser
         || block == Blocks::furnace || block == Blocks::dropper || block == Blocks::observer
+#ifdef MINECRAFT_PC
+        || block == Blocks::blast_furnace || block == Blocks::smoker || block == Blocks::barrel
+#endif
         || block == Blocks::white_glazed_terracotta || block == Blocks::orange_glazed_terracotta
         || block == Blocks::magenta_glazed_terracotta || block == Blocks::light_blue_glazed_terracotta
         || block == Blocks::yellow_glazed_terracotta || block == Blocks::lime_glazed_terracotta
@@ -3122,6 +3234,19 @@ void BlockRenderer::renderBlock(const BlockState* state, float brightness, float
         mFaceRotation5 = 3;
         mFaceRotation0 = 0;
     }
+#ifdef MINECRAFT_PC
+    else if (shape == BLOCK_RENDER_LOOM)
+    {
+        mFaceRotation5 = 3;
+        mFaceRotation4 = 3;
+        mFaceRotation0 = 0;
+        mFaceRotation1 = 0;
+        mFaceTransform5 = 1;
+        mFaceTransform0 = 0;
+        mFaceTransform2 = 0;
+        mFaceTransform3 = 0;
+    }
+#endif
     else if (shape == BLOCK_RENDER_COMMAND_BLOCK)
     {
         mFaceRotation4 = 3;
@@ -3149,12 +3274,23 @@ void BlockRenderer::renderBlock(const BlockState* state, float brightness, float
         TypedBoxed<const Direction*> up(Direction::UP);
         state = state->setBoxedValue(PistonBaseBlock::FACING, &up);
     }
+#ifdef MINECRAFT_PC
+    if (block == Blocks::barrel)
+    {
+        mFaceRotation2 = 2;
+        mFaceRotation3 = 2;
+    }
+#endif
 
     if (shape == BLOCK_RENDER_MODEL || shape == BLOCK_RENDER_WATER || shape == BLOCK_RENDER_PISTON_BASE
         || shape == BLOCK_RENDER_AIR_PORTAL_FRAME || shape == BLOCK_RENDER_TREE || shape == BLOCK_RENDER_QUARTZ
         || shape == BLOCK_RENDER_SLIME_BLOCK || shape == BLOCK_RENDER_TRAPDOOR
         || shape == BLOCK_RENDER_HORIZONTAL_DIRECTIONAL || shape == BLOCK_RENDER_OBSERVER
-        || shape == BLOCK_RENDER_COMMAND_BLOCK)
+        || shape == BLOCK_RENDER_COMMAND_BLOCK
+#ifdef MINECRAFT_PC
+        || shape == BLOCK_RENDER_BARREL || shape == BLOCK_RENDER_LOOM
+#endif
+    )
     {
         const AABB* blockShape;
         if (block == Blocks::stone_button || block == Blocks::wooden_button || block == Blocks::acacia_button
@@ -3259,6 +3395,19 @@ void BlockRenderer::renderBlock(const BlockState* state, float brightness, float
             mFaceTransform2 = 0;
             mFaceTransform3 = 0;
         }
+#ifdef MINECRAFT_PC
+        if (shape == BLOCK_RENDER_BARREL)
+        {
+            mFaceRotation2 = 0;
+            mFaceRotation3 = 0;
+        }
+        if (shape == BLOCK_RENDER_LOOM)
+        {
+            mFaceRotation4 = 0;
+            mFaceRotation5 = 0;
+            mFaceTransform5 = 0;
+        }
+#endif
     }
     else if (shape == BLOCK_RENDER_CROSS)
     {
@@ -3360,6 +3509,11 @@ void BlockRenderer::renderBlock(const BlockState* state, float brightness, float
     }
     else if (shape == BLOCK_RENDER_WALL)
     {
+#ifdef MINECRAFT_PC
+        if (PcUpdate114Enabled())
+            fjRenderCubes(state, WALL_BOXES_114, 3, NULL);
+        else
+#endif
         fjRenderCubes(state, WALL_BOXES, 2, NULL);
     }
     else if (shape == BLOCK_RENDER_ANVIL)
@@ -3455,6 +3609,38 @@ void BlockRenderer::renderBlock(const BlockState* state, float brightness, float
         tesselateHopperInWorld(block->defaultBlockState(), BlockPos(0, 0, 0), true);
         GlStateManager::translatef(0.5f, 0.5f, 0.5f);
     }
+#ifdef MINECRAFT_PC
+    else if (shape == BLOCK_RENDER_COMPOSTER)
+    {
+        GlStateManager::translatef(-0.5f, -0.5f, -0.5f);
+        tesselateComposterInWorld(state, BlockPos(0, 0, 0), true);
+        GlStateManager::translatef(0.5f, 0.5f, 0.5f);
+    }
+    else if (shape == BLOCK_RENDER_STONECUTTER)
+    {
+        GlStateManager::translatef(-0.5f, -0.5f, -0.5f);
+        tesselateStonecutterInWorld(state, BlockPos(0, 0, 0), true);
+        GlStateManager::translatef(0.5f, 0.5f, 0.5f);
+    }
+    else if (shape == BLOCK_RENDER_SCAFFOLDING)
+    {
+        GlStateManager::translatef(-0.5f, -0.5f, -0.5f);
+        tesselateScaffoldingInWorld(state, BlockPos(0, 0, 0), true);
+        GlStateManager::translatef(0.5f, 0.5f, 0.5f);
+    }
+    else if (shape == BLOCK_RENDER_GRINDSTONE)
+    {
+        GlStateManager::translatef(-0.5f, -0.5f, -0.5f);
+        tesselateGrindstoneInWorld(state, BlockPos(0, 0, 0), true);
+        GlStateManager::translatef(0.5f, 0.5f, 0.5f);
+    }
+    else if (shape == BLOCK_RENDER_LECTERN)
+    {
+        GlStateManager::translatef(-0.5f, -0.5f, -0.5f);
+        tesselateLecternInWorld(state, BlockPos(0, 0, 0), true);
+        GlStateManager::translatef(0.5f, 0.5f, 0.5f);
+    }
+#endif
     else if (shape == BLOCK_RENDER_GLASS_PANE)
     {
         setShape(0.4375f, 0.0f, 0.0f, 0.5625f, 1.0f, 1.0f);
@@ -7543,6 +7729,9 @@ bool BlockRenderer::tesselateCauldronInWorld(const BlockState* state, const Bloc
     if (level > 0)
     {
         TextureAtlasSprite* water = CauldronBlock::getTexture(CauldronBlock::TEXTURE_WATER);
+        bool lava = CauldronBlock::getLiquidType(state) == 1;
+        if (lava)
+            water = CauldronBlock::getTexture(CauldronBlock::TEXTURE_LAVA);
         if (level > 6)
             level = 6;
 
@@ -7557,6 +7746,8 @@ bool BlockRenderer::tesselateCauldronInWorld(const BlockState* state, const Bloc
             {
                 if (cauldron->mHasCustomColor)
                     liquidColor = cauldron->getCustomColor();
+                else if (lava)
+                    liquidColor = static_cast<Block*>(Blocks::lava)->getColor();
             }
             else
             {
@@ -7629,6 +7820,10 @@ bool BlockRenderer::tesselateFlowerPotInWorld(const BlockState* state, const Blo
     case FlowerPotBlock::Contents::eContentsWhiteTulip:
     case FlowerPotBlock::Contents::eContentsPinkTulip:
     case FlowerPotBlock::Contents::eContentsOxeyeDaisy:
+#ifdef MINECRAFT_PC
+    case FlowerPotBlock::Contents::eContentsCornflower:
+    case FlowerPotBlock::Contents::eContentsLilyOfTheValley:
+#endif
         plant = Blocks::red_flower;
         break;
     case FlowerPotBlock::Contents::eContentsDandelion:
@@ -7721,6 +7916,15 @@ bool BlockRenderer::tesselateFlowerPotInWorld(const BlockState* state, const Blo
     {
         tesselateCrossTexture(Blocks::deadbush->defaultBlockState(), (float)pos.x, (float)pos.y, (float)pos.z, 0.75f);
     }
+#ifdef MINECRAFT_PC
+    else if (contents == FlowerPotBlock::Contents::BAMBOO)
+    {
+        if (!mFixedShape)
+            setShape(0.4375f, 0.0f, 0.4375f, 0.5625f, 0.75f, 0.5625f);
+        tesselateBambooInWorld(Blocks::bamboo->defaultBlockState(), pos, true);
+        setShape(0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
+    }
+#endif
 
     builder->addOffset(-offsetX / 16.0f, -offsetY / 16.0f, -offsetZ / 16.0f);
     mUseInventoryTint = false;
@@ -8668,6 +8872,701 @@ bool BlockRenderer::tessellateSeaPickleInWorld(const BlockState* state, const Bl
     return true;
 }
 
+#ifdef MINECRAFT_PC
+bool BlockRenderer::tesselateBellInWorld(const BlockState* state, const BlockPos& pos)
+{
+    mRenderAllFaces = true;
+    Block* block = state->getBlock();
+    int attachment = state->getValue(BellBlock::ATTACHMENT);
+    int facing = state->getValue(BellBlock::FACING)->get2DDataValue();
+
+    TextureAtlasSprite* textures[2] = {block->getTexture(Direction::EAST, state),
+                                       block->getTexture(Direction::WEST, state)};
+    static const int kPortFace[6] = {0, 1, 2, 3, 5, 4};
+    int* rotations[6] = {&mFaceRotation5, &mFaceRotation4, &mFaceRotation0,
+                         &mFaceRotation1, &mFaceRotation2, &mFaceRotation3};
+    for (int i = 0; i < BELL_FRAME_MODEL_BOX_COUNTS[attachment][facing]; i++)
+    {
+        const BellFrameModelBox& box = BELL_FRAME_MODEL_BOXES[attachment][facing][i];
+        setShape(box.x0, box.y0, box.z0, box.x1, box.y1, box.z1);
+        for (int face = 0; face < 6; face++)
+        {
+            int portFace = kPortFace[face];
+            const BellFrameModelFace& uv = box.faces[face];
+            TextureAtlasSprite* texture = textures[uv.texture];
+            float u0 = texture->getU(uv.u0);
+            float u1 = texture->getU(uv.u1);
+            float v0 = texture->getV(uv.v0);
+            float v1 = texture->getV(uv.v1);
+            texture->adjustUVs(u0, u1, v0, v1);
+            mFaceUVs[portFace][0] = u0;
+            mFaceUVs[portFace][1] = u1;
+            mFaceUVs[portFace][2] = v0;
+            mFaceUVs[portFace][3] = v1;
+            *rotations[portFace] = box.rotations[face];
+        }
+        tesselateBlockInWorld(state, pos);
+    }
+    clearFaceUVs();
+    for (int face = 0; face < 6; face++)
+        *rotations[face] = 0;
+    mRenderAllFaces = false;
+    return true;
+}
+
+bool BlockRenderer::tesselateGrindstoneInWorld(const BlockState* state, const BlockPos& pos, bool inventory)
+{
+    BufferBuilder* builder = Tesselator::getInstance()->getBuilder();
+    Block* block = state->getBlock();
+    int attachment = state->getValue(GrindstoneBlock::ATTACHMENT_TYPE);
+    int facing = state->getValue(GrindstoneBlock::FACING)->get2DDataValue();
+
+    TextureAtlasSprite* textures[4] = {mFixedTexture, mFixedTexture, mFixedTexture, mFixedTexture};
+    if (!hasFixedTexture())
+    {
+        textures[0] = block->getTexture(Direction::UP, state);
+        textures[1] = block->getTexture(Direction::DOWN, state);
+        textures[2] = block->getTexture(Direction::SOUTH, state);
+        textures[3] = block->getTexture(Direction::NORTH, state);
+    }
+    static const int kPortFace[6] = {0, 1, 2, 3, 5, 4};
+    int* rotations[6] = {&mFaceRotation5, &mFaceRotation4, &mFaceRotation0,
+                         &mFaceRotation1, &mFaceRotation2, &mFaceRotation3};
+    for (int i = 0; i < 5; i++)
+    {
+        const GrindstoneModelBox& box = GRINDSTONE_MODEL_BOXES[attachment][facing][i];
+        setShape(box.x0, box.y0, box.z0, box.x1, box.y1, box.z1);
+        for (int face = 0; face < 6; face++)
+        {
+            int portFace = inventory ? face : kPortFace[face];
+            const GrindstoneModelFace& uv = box.faces[face];
+            TextureAtlasSprite* texture = textures[uv.texture];
+            float u0 = texture->getU(uv.u0);
+            float u1 = texture->getU(uv.u1);
+            float v0 = texture->getV(uv.v0);
+            float v1 = texture->getV(uv.v1);
+            texture->adjustUVs(u0, u1, v0, v1);
+            mFaceUVs[portFace][0] = u0;
+            mFaceUVs[portFace][1] = u1;
+            mFaceUVs[portFace][2] = v0;
+            mFaceUVs[portFace][3] = v1;
+            *rotations[portFace] = box.rotations[face];
+        }
+        if (inventory)
+        {
+            builder->begin();
+            builder->normal(0.0f, -1.0f, 0.0f);
+            renderFaceDown(state, 0.0, 0.0, 0.0, getTexture(state, Direction::DOWN));
+            builder->end();
+            builder->begin();
+            builder->normal(0.0f, 1.0f, 0.0f);
+            renderFaceUp(state, 0.0, 0.0, 0.0, getTexture(state, Direction::UP));
+            builder->end();
+            builder->begin();
+            builder->normal(0.0f, 0.0f, -1.0f);
+            renderNorth(state, 0.0, 0.0, 0.0, getTexture(state, Direction::NORTH));
+            builder->end();
+            builder->begin();
+            builder->normal(0.0f, 0.0f, 1.0f);
+            renderSouth(state, 0.0, 0.0, 0.0, getTexture(state, Direction::SOUTH));
+            builder->end();
+            builder->begin();
+            builder->normal(1.0f, 0.0f, 0.0f);
+            renderEast(state, 0.0, 0.0, 0.0, getTexture(state, Direction::WEST));
+            builder->end();
+            builder->begin();
+            builder->normal(-1.0f, 0.0f, 0.0f);
+            renderWest(state, 0.0, 0.0, 0.0, getTexture(state, Direction::EAST));
+            builder->end();
+        }
+        else
+        {
+            tesselateBlockInWorld(state, pos);
+        }
+    }
+    clearFaceUVs();
+    for (int face = 0; face < 6; face++)
+        *rotations[face] = 0;
+    return true;
+}
+#endif
+
+#ifdef MINECRAFT_PC
+bool BlockRenderer::tesselateLecternInWorld(const BlockState* state, const BlockPos& pos, bool inventory)
+{
+    BufferBuilder* builder = Tesselator::getInstance()->getBuilder();
+    Block* block = state->getBlock();
+    int facing = state->getValue(LecternBlock::FACING)->get2DDataValue();
+
+    TextureAtlasSprite* textures[5] = {mFixedTexture, mFixedTexture, mFixedTexture, mFixedTexture, mFixedTexture};
+    if (!hasFixedTexture())
+    {
+        textures[0] = block->getTexture(Direction::UP, state);
+        textures[1] = block->getTexture(Direction::DOWN, state);
+        textures[2] = block->getTexture(Direction::SOUTH, state);
+        textures[3] = block->getTexture(Direction::NORTH, state);
+        textures[4] = block->getTexture(Direction::EAST, state);
+    }
+    static const int kPortFace[6] = {0, 1, 2, 3, 5, 4};
+    int* rotations[6] = {&mFaceRotation5, &mFaceRotation4, &mFaceRotation0,
+                         &mFaceRotation1, &mFaceRotation3, &mFaceRotation2};
+    int* transforms[6] = {&mFaceTransform5, &mFaceTransform4, &mFaceTransform0,
+                          &mFaceTransform1, &mFaceTransform3, &mFaceTransform2};
+    const LecternModelTop& top = LECTERN_MODEL_TOPS[facing];
+    for (int i = 0; i < 3; i++)
+    {
+        const LecternModelBox& box = LECTERN_MODEL_BOXES[facing][i];
+        setShape(box.x0, box.y0, box.z0, box.x1, box.y1, box.z1);
+        if (i == 2)
+        {
+            builder->addOffset(top.moveX, top.moveY, top.moveZ);
+            builder->setFaceRotation((float)pos.x + top.originX, (float)pos.y + top.originY,
+                                     (float)pos.z + top.originZ, top.axisX, top.axisY, top.axisZ, top.angle);
+        }
+        for (int face = 0; face < 6; face++)
+        {
+            const LecternModelFace& uv = box.faces[face];
+            TextureAtlasSprite* texture = textures[uv.texture];
+            float u0 = texture->getU(uv.u0);
+            float u1 = texture->getU(uv.u1);
+            float v0 = texture->getV(uv.v0);
+            float v1 = texture->getV(uv.v1);
+            texture->adjustUVs(u0, u1, v0, v1);
+            mFaceUVs[kPortFace[face]][0] = u0;
+            mFaceUVs[kPortFace[face]][1] = u1;
+            mFaceUVs[kPortFace[face]][2] = v0;
+            mFaceUVs[kPortFace[face]][3] = v1;
+            *rotations[face] = box.rotations[face];
+            *transforms[face] = box.transforms[face];
+        }
+        if (inventory)
+        {
+            TextureAtlasSprite* texture = textures[0];
+            builder->begin();
+            builder->normal(0.0f, -1.0f, 0.0f);
+            renderFaceDown(state, 0.0, 0.0, 0.0, texture);
+            builder->end();
+            builder->begin();
+            builder->normal(0.0f, 1.0f, 0.0f);
+            renderFaceUp(state, 0.0, 0.0, 0.0, texture);
+            builder->end();
+            builder->begin();
+            builder->normal(0.0f, 0.0f, -1.0f);
+            renderNorth(state, 0.0, 0.0, 0.0, texture);
+            builder->end();
+            builder->begin();
+            builder->normal(0.0f, 0.0f, 1.0f);
+            renderSouth(state, 0.0, 0.0, 0.0, texture);
+            builder->end();
+            builder->begin();
+            builder->normal(-1.0f, 0.0f, 0.0f);
+            renderWest(state, 0.0, 0.0, 0.0, texture);
+            builder->end();
+            builder->begin();
+            builder->normal(1.0f, 0.0f, 0.0f);
+            renderEast(state, 0.0, 0.0, 0.0, texture);
+            builder->end();
+        }
+        else
+        {
+            mRenderAllFaces = true;
+            tesselateBlockInWorld(state, pos);
+            mRenderAllFaces = false;
+        }
+        if (i == 2)
+        {
+            builder->clearFaceRotation();
+            builder->addOffset(-top.moveX, -top.moveY, -top.moveZ);
+        }
+    }
+    clearFaceUVs();
+    for (int face = 0; face < 6; face++)
+    {
+        *rotations[face] = 0;
+        *transforms[face] = 0;
+    }
+    return true;
+}
+#endif
+
+#ifdef MINECRAFT_PC
+bool BlockRenderer::tesselateComposterInWorld(const BlockState* state, const BlockPos& pos, bool inventory)
+{
+    BufferBuilder* builder = Tesselator::getInstance()->getBuilder();
+    if (!inventory)
+    {
+        builder->tex2(state->getLightColor(mLevelSource, pos));
+        int color = mBlockColors->getColor(state, mLevelSource, &pos, 0);
+        float red = (float)(color >> 16 & 255) / 255.0f;
+        float green = (float)(color >> 8 & 255) / 255.0f;
+        float blue = (float)(color & 255) / 255.0f;
+        if (GameRenderer::anaglyph3d)
+        {
+            float anaglyphRed = (red * 30.0f + green * 59.0f + blue * 11.0f) / 100.0f;
+            float anaglyphGreen = (red * 30.0f + green * 70.0f) / 100.0f;
+            float anaglyphBlue = (red * 30.0f + blue * 70.0f) / 100.0f;
+            red = anaglyphRed;
+            green = anaglyphGreen;
+            blue = anaglyphBlue;
+        }
+        builder->color(red, green, blue);
+    }
+
+    int level = state->getValue(ComposterBlock::LEVEL);
+    TextureAtlasSprite* compost = ComposterBlock::getTexture(level == 8 ? ComposterBlock::TEXTURE_COMPOST_READY
+                                                                        : ComposterBlock::TEXTURE_COMPOST);
+    TextureAtlasSprite* top = ComposterBlock::getTexture(ComposterBlock::TEXTURE_TOP);
+    TextureAtlasSprite* side = ComposterBlock::getTexture(ComposterBlock::TEXTURE_SIDE);
+    TextureAtlasSprite* bottom = ComposterBlock::getTexture(ComposterBlock::TEXTURE_BOTTOM);
+    if (inventory)
+        builder->begin();
+
+    const float wall = 0.1215f;
+    double x = (double)pos.x;
+    double y = (double)pos.y;
+    double z = (double)pos.z;
+    setShape(0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
+    if (inventory)
+        builder->normal(0.0f, 1.0f, 0.0f);
+    renderFaceUp(state, x, y, z, top);
+    setShape(0.0f, 0.0f, 0.0f, 1.0f, 1.0f, wall);
+    if (inventory)
+        builder->normal(0.0f, 0.0f, 1.0f);
+    renderSouth(state, x, y, z, side);
+    setShape(0.882f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
+    if (inventory)
+        builder->normal(-1.0f, 0.0f, 0.0f);
+    renderWest(state, x, y, z, side);
+    setShape(0.0f, 0.0f, 0.882f, 1.0f, 1.0f, 1.0f);
+    if (inventory)
+        builder->normal(0.0f, 0.0f, -1.0f);
+    renderNorth(state, x, y, z, side);
+    setShape(0.0f, 0.0f, 0.0f, wall, 1.0f, 1.0f);
+    if (inventory)
+        builder->normal(1.0f, 0.0f, 0.0f);
+    renderEast(state, x, y, z, side);
+    setShape(0.0f, 0.0f, 0.0f, 1.0f, wall, 1.0f);
+    if (inventory)
+        builder->normal(0.0f, -1.0f, 0.0f);
+    renderFaceDown(state, x, y, z, bottom);
+    if (inventory)
+        builder->normal(0.0f, 1.0f, 0.0f);
+    if (level == 0)
+    {
+        renderFaceUp(state, x, y, z, bottom);
+    }
+    else
+    {
+        float height = level == 8 ? 0.941f : (float)level * 0.1215f + 0.0625f;
+        setShape(wall, 0.0f, wall, 0.8785f, height, 0.8785f);
+        renderFaceUp(state, x, y, z, compost);
+    }
+    setShape(0.8785f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
+    if (inventory)
+        builder->normal(1.0f, 0.0f, 0.0f);
+    renderEast(state, x, y, z, side);
+    setShape(0.0f, 0.0f, 0.0f, 1.0f, 1.0f, wall);
+    if (inventory)
+        builder->normal(0.0f, 0.0f, -1.0f);
+    renderNorth(state, x, y, z, side);
+    setShape(0.0f, 0.0f, 0.8785f, 1.0f, 1.0f, 1.0f);
+    if (inventory)
+        builder->normal(0.0f, 0.0f, 1.0f);
+    renderSouth(state, x, y, z, side);
+    setShape(0.0f, 0.0f, 0.0f, wall, 1.0f, 1.0f);
+    if (inventory)
+        builder->normal(-1.0f, 0.0f, 0.0f);
+    renderWest(state, x, y, z, side);
+
+    if (inventory)
+        builder->end();
+    return true;
+}
+
+bool BlockRenderer::tesselateBarrelInWorld(const BlockState* state, const BlockPos& pos)
+{
+    Block* block = state->getBlock();
+    int faces = block->getFaceFlags(state, mLevelSource, pos, mRenderAllFaces);
+    if (faces == 0)
+        return false;
+    setShape(block->getShape(state, mLevelSource, pos));
+    BarrelBlock* barrel = static_cast<BarrelBlock*>(block);
+    int* rotations[6] = {&mFaceRotation5, &mFaceRotation4, &mFaceRotation0,
+                         &mFaceRotation1, &mFaceRotation2, &mFaceRotation3};
+    for (int face = 0; face < 6; face++)
+        *rotations[face] = barrel->getFaceRotation(face, state);
+    bool rendered = tesselateBlockInWorld(state, pos, faces);
+    for (int face = 0; face < 6; face++)
+        *rotations[face] = 0;
+    return rendered;
+}
+
+bool BlockRenderer::tesselateCampfireInWorld(const BlockState* state, const BlockPos& pos)
+{
+    mRenderAllFaces = true;
+    Block* block = state->getBlock();
+    bool extinguished = state->getValue(CampfireBlock::EXTINGUISHED);
+    int facing = state->getValue(CampfireBlock::FACING)->get2DDataValue();
+
+    BufferBuilder* builder = Tesselator::getInstance()->getBuilder();
+    builder->tex2(getLightColor(block, mLevelSource, pos));
+    int color = mBlockColors->getColor(state, mLevelSource, &pos, 0);
+    builder->color((float)((color >> 16) & 0xFF) / 255.0f, (float)((color >> 8) & 0xFF) / 255.0f,
+                   (float)(color & 0xFF) / 255.0f);
+
+    TextureAtlasSprite* textures[2] = {block->getTexture(Direction::DOWN, state),
+                                       block->getTexture(Direction::SOUTH, state)};
+    static const int kPortFace[6] = {0, 1, 2, 3, 5, 4};
+    int* rotations[6] = {&mFaceRotation5, &mFaceRotation4, &mFaceRotation0,
+                         &mFaceRotation1, &mFaceRotation2, &mFaceRotation3};
+    for (int i = 0; i < 5; i++)
+    {
+        const CampfireModelBox& box = CAMPFIRE_MODEL_BOXES[facing][extinguished ? 1 : 0][i];
+        setShape(box.x0, box.y0, box.z0, box.x1, box.y1, box.z1);
+        for (int face = 0; face < 6; face++)
+        {
+            int portFace = kPortFace[face];
+            const CampfireModelFace& uv = box.faces[face];
+            TextureAtlasSprite* texture = textures[uv.texture];
+            float u0 = texture->getU(uv.u0);
+            float u1 = texture->getU(uv.u1);
+            float v0 = texture->getV(uv.v0);
+            float v1 = texture->getV(uv.v1);
+            texture->adjustUVs(u0, u1, v0, v1);
+            mFaceUVs[portFace][0] = u0;
+            mFaceUVs[portFace][1] = u1;
+            mFaceUVs[portFace][2] = v0;
+            mFaceUVs[portFace][3] = v1;
+            *rotations[portFace] = box.rotations[face];
+        }
+        tesselateBlockInWorld(state, pos);
+    }
+    clearFaceUVs();
+    for (int face = 0; face < 6; face++)
+        *rotations[face] = 0;
+    mRenderAllFaces = false;
+
+    if (!extinguished && mFixedTexture == NULL)
+    {
+        TextureAtlasSprite* fire = block->getTexture(Direction::UP, state);
+        builder->color(0xFFFFFF);
+        builder->tex2(getLightColor(block, mLevelSource, pos));
+        for (int i = 0; i < 16; i++)
+        {
+            const CampfireModelVertex& v = CAMPFIRE_MODEL_FIRE[facing][i];
+            float fireU = std::min(std::max(fire->getU(v.u), fire->getU0(true)), fire->getU1(true));
+            float fireV = std::min(std::max(fire->getV(v.v), fire->getV0(true)), fire->getV1(true));
+            builder->vertexUV((float)((double)v.x + pos.x), (float)((double)v.y + pos.y),
+                              (float)((double)v.z + pos.z), fireU, fireV);
+        }
+    }
+    return true;
+}
+#endif
+
+#ifdef MINECRAFT_PC
+static void tesselateLanternHandle(BufferBuilder* builder, float x0, float z0, float x1, float z1, float top,
+                                   float bottom, float u0, float u1, float v0, float v1)
+{
+    builder->vertexUV(x0, top, z0, u0, v0);
+    builder->vertexUV(x1, top, z1, u1, v0);
+    builder->vertexUV(x1, bottom, z1, u1, v1);
+    builder->vertexUV(x0, bottom, z0, u0, v1);
+    builder->vertexUV(x0, bottom, z0, u0, v1);
+    builder->vertexUV(x1, bottom, z1, u1, v1);
+    builder->vertexUV(x1, top, z1, u1, v0);
+    builder->vertexUV(x0, top, z0, u0, v0);
+}
+
+bool BlockRenderer::tesselateLanternInWorld(const BlockState* state, const BlockPos& pos)
+{
+    mRenderAllFaces = true;
+    Block* block = state->getBlock();
+    TextureAtlasSprite* texture = mFixedTexture;
+    if (texture == NULL)
+        texture = block->getTexture(Direction::DOWN, state);
+    bool hanging = state->getValue(LanternBlock::HANGING);
+
+    BufferBuilder* builder = Tesselator::getInstance()->getBuilder();
+    builder->tex2(getLightColor(block, mLevelSource, pos));
+    int color = mBlockColors->getColor(state, mLevelSource, &pos, 0);
+    builder->color((float)((color >> 16) & 0xFF) / 255.0f, (float)((color >> 8) & 0xFF) / 255.0f,
+                   (float)(color & 0xFF) / 255.0f);
+
+    float lower = hanging ? 0.0f : -2.0f;
+    float shift = mFixedTexture != NULL ? 0.25f : 0.0f;
+    float bodyTop = (lower + 9.0f) * 0.0625f;
+    float u0;
+    float u1;
+    float v0;
+    float v1;
+
+    setShape(0.3125f, (lower + 2.0f) * 0.0625f, 0.3125f, 0.6875f, bodyTop, 0.6875f);
+    u0 = texture->getU(shift);
+    u1 = texture->getU(shift + 6.0f);
+    v0 = texture->getV(9.0f - shift);
+    v1 = texture->getV(15.0f - shift);
+    texture->adjustUVs(u0, u1, v0, v1);
+    for (int face = 0; face < 2; face++)
+    {
+        mFaceUVs[face][0] = u0;
+        mFaceUVs[face][1] = u1;
+        mFaceUVs[face][2] = v0;
+        mFaceUVs[face][3] = v1;
+    }
+    u0 = texture->getU(shift);
+    u1 = texture->getU(shift + 6.0f);
+    v0 = texture->getV(shift + 2.0f);
+    v1 = texture->getV(shift + 9.0f);
+    texture->adjustUVs(u0, u1, v0, v1);
+    for (int face = 2; face < 6; face++)
+    {
+        mFaceUVs[face][0] = u0;
+        mFaceUVs[face][1] = u1;
+        mFaceUVs[face][2] = v0;
+        mFaceUVs[face][3] = v1;
+    }
+    tesselateBlockInWorld(state, pos);
+    clearFaceUVs();
+
+    setShape(0.375f, bodyTop, 0.375f, 0.625f, (lower + 11.0f) * 0.0625f, 0.625f);
+    u0 = texture->getU(1.0);
+    u1 = texture->getU(5.0);
+    v0 = texture->getV(10.0);
+    v1 = texture->getV(14.0);
+    texture->adjustUVs(u0, u1, v0, v1);
+    for (int face = 0; face < 2; face++)
+    {
+        mFaceUVs[face][0] = u0;
+        mFaceUVs[face][1] = u1;
+        mFaceUVs[face][2] = v0;
+        mFaceUVs[face][3] = v1;
+    }
+    u0 = texture->getU(1.0);
+    u1 = texture->getU(5.0);
+    v0 = texture->getV0(true);
+    v1 = texture->getV(2.0);
+    texture->adjustUVs(u0, u1, v0, v1);
+    for (int face = 2; face < 6; face++)
+    {
+        mFaceUVs[face][0] = u0;
+        mFaceUVs[face][1] = u1;
+        mFaceUVs[face][2] = v0;
+        mFaceUVs[face][3] = v1;
+    }
+    tesselateBlockInWorld(state, pos);
+    clearFaceUVs();
+
+    float x = (float)pos.x;
+    float y = (float)pos.y;
+    float z = (float)pos.z;
+    float handleU0 = texture->getU(11.0);
+    float handleU1 = texture->getU(14.0);
+    if (hanging)
+    {
+        tesselateLanternHandle(builder, x + 0.4375f, z + 0.4375f, x + 0.5625f, z + 0.5625f, (float)(pos.y + 1),
+                               y + 0.6875f, handleU0, handleU1, texture->getV0(true), texture->getV(6.0));
+        tesselateLanternHandle(builder, x + 0.5625f, z + 0.4375f, x + 0.4375f, z + 0.5625f, (float)(pos.y + 1),
+                               y + 0.6875f, handleU1, handleU0, texture->getV(6.0), texture->getV(12.0));
+    }
+    else
+    {
+        tesselateLanternHandle(builder, x + 0.4375f, z + 0.4375f, x + 0.5625f, z + 0.5625f, y + 0.75f,
+                               y + 0.5625f, handleU0, handleU1, texture->getV0(true), texture->getV(3.0));
+        tesselateLanternHandle(builder, x + 0.5625f, z + 0.4375f, x + 0.4375f, z + 0.5625f, y + 0.75f,
+                               y + 0.5625f, handleU1, handleU0, texture->getV(9.0), texture->getV(12.0));
+    }
+
+    clearFaceUVs();
+    mRenderAllFaces = false;
+    return true;
+}
+
+bool BlockRenderer::tesselateLoomInWorld(const BlockState* state, const BlockPos& pos)
+{
+    const Direction* facing = state->getValue(HorizontalDirectionalBlock::FACING);
+    if (facing == Direction::SOUTH)
+    {
+        mFaceRotation5 = 3;
+        mFaceRotation4 = 0;
+        mFaceTransform5 = 1;
+    }
+    else if (facing == Direction::NORTH)
+    {
+        mFaceRotation5 = 0;
+        mFaceRotation4 = 3;
+        mFaceTransform5 = 1;
+    }
+    else if (facing == Direction::WEST)
+    {
+        mFaceRotation5 = 2;
+        mFaceRotation4 = 1;
+        mFaceTransform5 = 2;
+    }
+    else if (facing == Direction::EAST)
+    {
+        mFaceRotation5 = 1;
+        mFaceRotation4 = 2;
+        mFaceTransform5 = 2;
+    }
+    bool rendered = tesselateBlockInWorld(state, pos);
+    for (int i = 0; i < 6; ++i)
+    {
+        (&mFaceRotation0)[i] = 0;
+        (&mFaceTransform0)[i] = 0;
+    }
+    return rendered;
+}
+
+bool BlockRenderer::tesselateStonecutterInWorld(const BlockState* state, const BlockPos& pos, bool inventory)
+{
+    BufferBuilder* builder = Tesselator::getInstance()->getBuilder();
+    Block* block = state->getBlock();
+    if (!inventory)
+    {
+        builder->tex2(state->getLightColor(mLevelSource, pos));
+        int color = mBlockColors->getColor(state, mLevelSource, &pos, 0);
+        float red = (float)(color >> 16 & 255) / 255.0f;
+        float green = (float)(color >> 8 & 255) / 255.0f;
+        float blue = (float)(color & 255) / 255.0f;
+        if (GameRenderer::anaglyph3d)
+        {
+            float anaglyphRed = (red * 30.0f + green * 59.0f + blue * 11.0f) / 100.0f;
+            float anaglyphGreen = (red * 30.0f + green * 70.0f) / 100.0f;
+            float anaglyphBlue = (red * 30.0f + blue * 70.0f) / 100.0f;
+            red = anaglyphRed;
+            green = anaglyphGreen;
+            blue = anaglyphBlue;
+        }
+        builder->color(red, green, blue);
+    }
+
+    TextureAtlasSprite* side = mFixedTexture;
+    TextureAtlasSprite* top = mFixedTexture;
+    TextureAtlasSprite* bottom = mFixedTexture;
+    TextureAtlasSprite* saw = mFixedTexture;
+    if (!hasFixedTexture())
+    {
+        side = getTexture(block, Direction::NORTH);
+        top = getTexture(block, Direction::UP);
+        bottom = getTexture(block, Direction::DOWN);
+        saw = getTexture(block, Direction::WEST);
+    }
+
+    const Direction* facing = state->getValue(HorizontalDirectionalBlock::FACING);
+    bool alongX = facing == Direction::WEST || facing == Direction::EAST;
+    if (alongX)
+        mFaceRotation4 = 1;
+    setShape(0.0f, 0.0f, 0.0f, 1.0f, 0.55f, 1.0f);
+
+    mFaceUVs[0][0] = bottom->getU0(true);
+    mFaceUVs[0][1] = bottom->getU1(true);
+    mFaceUVs[0][2] = bottom->getV0(true);
+    mFaceUVs[0][3] = bottom->getV1(true);
+    mFaceUVs[1][0] = top->getU0(true);
+    mFaceUVs[1][1] = top->getU1(true);
+    mFaceUVs[1][2] = top->getV0(true);
+    mFaceUVs[1][3] = top->getV1(true);
+    for (int face = 2; face < 6; face++)
+    {
+        mFaceUVs[face][0] = side->getU0(true);
+        mFaceUVs[face][1] = side->getU1(true);
+        mFaceUVs[face][2] = (float)side->getV(7.0);
+        mFaceUVs[face][3] = side->getV1(true);
+        side->adjustV(mFaceUVs[face][2], mFaceUVs[face][3]);
+    }
+
+    if (inventory)
+    {
+        builder->begin();
+        builder->normal(0.0f, -1.0f, 0.0f);
+        renderFaceDown(state, 0.0, 0.0, 0.0, getTexture(state, Direction::DOWN));
+        builder->end();
+        builder->begin();
+        builder->normal(0.0f, 1.0f, 0.0f);
+        renderFaceUp(state, 0.0, 0.0, 0.0, getTexture(state, Direction::UP));
+        builder->end();
+        builder->begin();
+        builder->normal(0.0f, 0.0f, -1.0f);
+        renderNorth(state, 0.0, 0.0, 0.0, getTexture(state, Direction::NORTH));
+        builder->end();
+        builder->begin();
+        builder->normal(0.0f, 0.0f, 1.0f);
+        renderSouth(state, 0.0, 0.0, 0.0, getTexture(state, Direction::SOUTH));
+        builder->end();
+        builder->begin();
+        builder->normal(-1.0f, 0.0f, 0.0f);
+        renderWest(state, 0.0, 0.0, 0.0, getTexture(state, Direction::WEST));
+        builder->end();
+        builder->begin();
+        builder->normal(1.0f, 0.0f, 0.0f);
+        renderEast(state, 0.0, 0.0, 0.0, getTexture(state, Direction::EAST));
+        builder->end();
+    }
+    else
+    {
+        tesselateBlockInWorld(state, pos);
+    }
+    mFaceRotation4 = 0;
+
+    float u0 = saw->getU0(true);
+    float u1 = saw->getU1(true);
+    float v0 = (float)saw->getV(9.0);
+    float v1 = saw->getV1(true);
+    float x = (float)pos.x;
+    float y = (float)pos.y;
+    float z = (float)pos.z;
+    if (inventory)
+    {
+        builder->begin();
+        builder->normal(alongX ? -1.0f : 0.0f, 0.0f, alongX ? 0.0f : -1.0f);
+    }
+    if (alongX)
+    {
+        float front = x + 0.5f + 0.0001f;
+        builder->vertexUV(front, y + 0.5f, z + 1.0f, u1, v1);
+        builder->vertexUV(front, y + 0.5f, z, u0, v1);
+        builder->vertexUV(front, y + 1.0f, z, u0, v0);
+        builder->vertexUV(front, y + 1.0f, z + 1.0f, u1, v0);
+    }
+    else
+    {
+        float front = z + 0.5f + 0.0001f;
+        builder->vertexUV(x + 1.0f, y + 0.5f, front, u1, v1);
+        builder->vertexUV(x, y + 0.5f, front, u0, v1);
+        builder->vertexUV(x, y + 1.0f, front, u0, v0);
+        builder->vertexUV(x + 1.0f, y + 1.0f, front, u1, v0);
+    }
+    if (inventory)
+    {
+        builder->end();
+        builder->begin();
+        builder->normal(alongX ? 1.0f : 0.0f, 0.0f, alongX ? 0.0f : 1.0f);
+    }
+    if (alongX)
+    {
+        float back = x + 0.5f - 0.0001f;
+        builder->vertexUV(back, y + 0.5f, z, u0, v1);
+        builder->vertexUV(back, y + 0.5f, z + 1.0f, u1, v1);
+        builder->vertexUV(back, y + 1.0f, z + 1.0f, u1, v0);
+        builder->vertexUV(back, y + 1.0f, z, u0, v0);
+    }
+    else
+    {
+        float back = z + 0.5f - 0.0001f;
+        builder->vertexUV(x, y + 0.5f, back, u0, v1);
+        builder->vertexUV(x + 1.0f, y + 0.5f, back, u1, v1);
+        builder->vertexUV(x + 1.0f, y + 1.0f, back, u1, v0);
+        builder->vertexUV(x, y + 1.0f, back, u0, v0);
+    }
+    if (inventory)
+        builder->end();
+
+    clearFaceUVs();
+    return true;
+}
+#endif
+
 bool BlockRenderer::tesselateCommandBlockInWorld(const BlockState* state, const BlockPos& pos)
 {
     unsigned int direction = state->getValue(CommandBlock::FACING)->get3DDataValue();
@@ -8728,3 +9627,345 @@ bool BlockRenderer::tesselateCommandBlockInWorld(const BlockState* state, const 
     }
     return rendered;
 }
+
+#ifdef MINECRAFT_PC
+bool BlockRenderer::tesselateBambooInWorld(const BlockState* state, const BlockPos& pos, bool potted)
+{
+    Block* block = state->getBlock();
+    TextureAtlasSprite* stem = mFixedTexture;
+    if (stem == NULL)
+        stem = getTextureOrMissing(block->getTexture(Direction::DOWN, state));
+
+    if (potted)
+    {
+        tesselateBambooStem(state, pos, stem, 2.0f, 6.0f, 12.0f);
+        TextureAtlasSprite* leaf = mFixedTexture;
+        if (leaf == NULL)
+            leaf = getTextureOrMissing(block->getTexture(Direction::SOUTH, state));
+        tesselateBambooLeafQuad((double)pos.x + 0.5, (double)pos.y + 0.875, (double)pos.z + 0.5, true, 0.375f,
+                                leaf->getU(1.0), leaf->getU(7.0), leaf->getV0(true), leaf->getV1(true));
+        clearFaceUVs();
+        return true;
+    }
+
+    unsigned int seed = BambooBlock::getColumnSeed(pos);
+    float offsetX = BambooBlock::getOffsetX(seed);
+    float offsetZ = BambooBlock::getOffsetZ(seed);
+    bool thick = state->getValue(BambooBlock::THICKNESS) == 1;
+    int leafSize = state->getValue(BambooBlock::LEAF_SIZE);
+    float width = thick ? 3.0f : 2.0f;
+    float columnU = (float)((seed >> 4) & 3) * 3.0f;
+    if (!mFixedShape)
+        setShape(offsetX, 0.0f, offsetZ, offsetX + width * 0.0625f, 1.0f, offsetZ + width * 0.0625f);
+    tesselateBambooStem(state, pos, stem, width, columnU, 16.0f);
+
+    TextureAtlasSprite* largeLeaves = mFixedTexture;
+    TextureAtlasSprite* smallLeaves = mFixedTexture;
+    if (mFixedTexture == NULL)
+    {
+        largeLeaves = getTextureOrMissing(block->getTexture(Direction::NORTH, state));
+        smallLeaves = getTextureOrMissing(block->getTexture(Direction::UP, state));
+    }
+    float half = width * 0.03125f;
+    double topX = (double)(half + offsetX) + (double)pos.x;
+    double topY = 1.0 + (double)pos.y;
+    double topZ = (double)(half + offsetZ) + (double)pos.z;
+    if (leafSize == 1)
+    {
+        float u2 = smallLeaves->getU(2.0);
+        float u7 = smallLeaves->getU(7.0);
+        float u9 = smallLeaves->getU(9.0);
+        float u14 = smallLeaves->getU(14.0);
+        float v0 = smallLeaves->getV0(true);
+        float v1 = smallLeaves->getV1(true);
+        tesselateBambooLeafQuad(topX + half, topY, topZ + 0.01, false, 0.3125f, u2, u7, v0, v1);
+        tesselateBambooLeafQuad(topX - half, topY, topZ, false, -0.3125f, u14, u9, v0, v1);
+        tesselateBambooLeafQuad(topX + 0.01, topY, topZ + half, true, 0.3125f, u2, u7, v0, v1);
+        tesselateBambooLeafQuad(topX, topY, topZ - half, true, -0.3125f, u14, u9, v0, v1);
+    }
+    else if (leafSize == 2)
+    {
+        float u7 = largeLeaves->getU(7.0);
+        float u9 = largeLeaves->getU(9.0);
+        float edge0 = largeLeaves->getU0(true);
+        float edge1 = largeLeaves->getU1(true);
+        float v0 = largeLeaves->getV0(true);
+        float v1 = largeLeaves->getV1(true);
+        tesselateBambooLeafQuad(topX + half, topY, topZ + 0.01, false, 0.4375f, edge0, u7, v0, v1);
+        tesselateBambooLeafQuad(topX - half, topY, topZ, false, -0.4375f, edge1, u9, v0, v1);
+        tesselateBambooLeafQuad(topX + 0.01, topY, topZ + half, true, 0.4375f, edge0, u7, v0, v1);
+        tesselateBambooLeafQuad(topX, topY, topZ - half, true, -0.4375f, edge1, u9, v0, v1);
+    }
+
+    clearFaceUVs();
+    return true;
+}
+
+void BlockRenderer::tesselateBambooStem(const BlockState* state, const BlockPos& pos, TextureAtlasSprite* stem,
+                                        float width, float columnU, float height)
+{
+    mFaceUVs[0][0] = stem->getU(13.0);
+    mFaceUVs[0][1] = stem->getU(width + 13.0f);
+    mFaceUVs[0][2] = stem->getV(4.0);
+    mFaceUVs[0][3] = stem->getV(width + 4.0f);
+    mFaceUVs[1][0] = stem->getU(13.0);
+    mFaceUVs[1][1] = stem->getU(width + 13.0f);
+    mFaceUVs[1][2] = stem->getV0(true);
+    mFaceUVs[1][3] = stem->getV(width);
+    for (int face = 2; face < 6; face++)
+    {
+        mFaceUVs[face][0] = stem->getU(columnU);
+        mFaceUVs[face][1] = stem->getU(columnU + width);
+        mFaceUVs[face][2] = stem->getV0(true);
+        mFaceUVs[face][3] = stem->getV(height);
+    }
+    tesselateBlockInWorld(state, pos);
+}
+
+void BlockRenderer::tesselateBambooLeafQuad(double x, double y, double z, bool alongZ, float length, float u0, float u1,
+                                            float v0, float v1)
+{
+    BufferBuilder* builder = Tesselator::getInstance()->getBuilder();
+    double farX = alongZ ? x : x + (double)length;
+    double farZ = alongZ ? z + (double)length : z;
+    float nearXf = (float)x;
+    float nearZf = (float)z;
+    float farXf = (float)farX;
+    float farZf = (float)farZ;
+    float topY = (float)y;
+    float bottomY = (float)(y + -1.0);
+    builder->vertexUV(nearXf, topY, nearZf, u1, v0);
+    builder->vertexUV(farXf, topY, farZf, u0, v0);
+    builder->vertexUV(farXf, bottomY, farZf, u0, v1);
+    builder->vertexUV(nearXf, bottomY, nearZf, u1, v1);
+    builder->vertexUV(nearXf, bottomY, nearZf, u1, v1);
+    builder->vertexUV(farXf, bottomY, farZf, u0, v1);
+    builder->vertexUV(farXf, topY, farZf, u0, v0);
+    builder->vertexUV(nearXf, topY, nearZf, u1, v0);
+}
+
+bool BlockRenderer::tesselateBambooSaplingInWorld(const BlockState* state, const BlockPos& pos)
+{
+    Block* block = state->getBlock();
+    BufferBuilder* builder = Tesselator::getInstance()->getBuilder();
+    builder->tex2(getLightColor(block, mLevelSource, pos));
+    int color = mBlockColors->getColor(state, mLevelSource, &pos, 0);
+    builder->color((float)(color >> 16 & 255) / 255.0f, (float)(color >> 8 & 255) / 255.0f,
+                   (float)(color & 255) / 255.0f);
+
+    unsigned int seed = BambooBlock::getColumnSeed(pos);
+    float offsetX = BambooBlock::getOffsetX(seed) + -0.40625f;
+    float offsetZ = BambooBlock::getOffsetZ(seed) + -0.40625f;
+    float x = (float)((double)(float)pos.x + (double)offsetX);
+    float y = (float)pos.y;
+    float z = (float)((double)(float)pos.z + (double)offsetZ);
+    TextureAtlasSprite* texture = mFixedTexture;
+    if (texture == NULL)
+        texture = getTextureOrMissing(block->getTexture(Direction::UP, state));
+    tesselateCrossTexture(texture, texture, x, y, z, 1.0f);
+    return true;
+}
+
+namespace
+{
+enum EScaffoldingSprite
+{
+    eScaffolding_None,
+    eScaffolding_Top,
+    eScaffolding_Side,
+    eScaffolding_Bottom
+};
+
+const float EDGE0 = -1.0f;
+const float EDGE1 = -2.0f;
+
+struct ScaffoldingFace
+{
+    EScaffoldingSprite sprite;
+    float u0;
+    float u1;
+    float v0;
+    float v1;
+};
+
+struct ScaffoldingBox
+{
+    float minX, minY, minZ, maxX, maxY, maxZ;
+    bool bottomRing;
+    int faces;
+    int rotationDown;
+    int rotationUp;
+    int transforms[4];
+    ScaffoldingFace uvs[6];
+    EScaffoldingSprite inventorySprites[6];
+};
+
+const ScaffoldingFace NO_UV = {eScaffolding_None, 0.0f, 0.0f, 0.0f, 0.0f};
+const ScaffoldingFace BAR_DOWN = {eScaffolding_Bottom, 2.0f, 14.0f, 14.0f, 16.0f};
+const ScaffoldingFace TOP_BAR_SIDE = {eScaffolding_Side, 2.0f, 14.0f, 0.0f, 2.0f};
+const ScaffoldingFace BOTTOM_BAR_UP = {eScaffolding_Bottom, 2.0f, 14.0f, 1.0f, 2.0f};
+const ScaffoldingFace BOTTOM_BAR_SIDE = {eScaffolding_Side, 2.0f, 14.0f, 14.0f, 16.0f};
+const ScaffoldingFace LEG_FIRST = {eScaffolding_Side, EDGE0, 2.0f, EDGE0, 16.0f};
+const ScaffoldingFace LEG_LAST = {eScaffolding_Side, 14.0f, 16.0f, EDGE0, 16.0f};
+const ScaffoldingFace PLATE = {eScaffolding_Top, EDGE0, EDGE1, EDGE0, EDGE1};
+
+const int ALL_BUT_UP = 0x3f & ~2;
+const int ALL_FACES = 0x3f;
+const EScaffoldingSprite BAR_SPRITES[6] = {eScaffolding_Bottom, eScaffolding_Bottom, eScaffolding_Side,
+                                           eScaffolding_Side,   eScaffolding_Side,   eScaffolding_Side};
+const EScaffoldingSprite LEG_SPRITES[6] = {eScaffolding_Side, eScaffolding_Side, eScaffolding_Side,
+                                           eScaffolding_Side, eScaffolding_Side, eScaffolding_Side};
+const EScaffoldingSprite PLATE_SPRITES[6] = {eScaffolding_Bottom, eScaffolding_Top, eScaffolding_None,
+                                             eScaffolding_None,   eScaffolding_None, eScaffolding_None};
+
+const ScaffoldingBox SCAFFOLDING_BOXES[13] = {
+    {0.125f, 0.875f, 0.875f, 0.875f, 1.0f, 1.0f, false, ALL_BUT_UP, 3, 0, {2, 0, 0, 0},
+     {BAR_DOWN, NO_UV, TOP_BAR_SIDE, TOP_BAR_SIDE, NO_UV, NO_UV}, {}},
+    {0.125f, 0.875f, 0.0f, 0.875f, 1.0f, 0.125f, false, ALL_BUT_UP, 0, 0, {0, 0, 0, 0},
+     {BAR_DOWN, NO_UV, TOP_BAR_SIDE, TOP_BAR_SIDE, NO_UV, NO_UV}, {}},
+    {0.0f, 0.875f, 0.125f, 0.125f, 1.0f, 0.875f, false, ALL_BUT_UP, 2, 0, {0, 0, 0, 2},
+     {BAR_DOWN, NO_UV, NO_UV, NO_UV, TOP_BAR_SIDE, TOP_BAR_SIDE}, {}},
+    {0.875f, 0.875f, 0.125f, 1.0f, 1.0f, 0.875f, false, ALL_BUT_UP, 1, 0, {0, 0, 2, 2},
+     {BAR_DOWN, NO_UV, NO_UV, NO_UV, TOP_BAR_SIDE, TOP_BAR_SIDE}, {}},
+    {0.125f, 0.0f, 0.0f, 0.875f, 0.125f, 0.125f, true, ALL_FACES, 0, 0, {0, 0, 0, 0},
+     {BAR_DOWN, BOTTOM_BAR_UP, BOTTOM_BAR_SIDE, BOTTOM_BAR_SIDE, NO_UV, NO_UV}, {}},
+    {0.875f, 0.0f, 0.125f, 1.0f, 0.125f, 0.875f, true, ALL_FACES, 1, 1, {0, 0, 0, 0},
+     {BAR_DOWN, BAR_DOWN, NO_UV, NO_UV, BOTTOM_BAR_SIDE, BOTTOM_BAR_SIDE}, {}},
+    {0.0f, 0.0f, 0.0f, 0.125f, 1.0f, 0.125f, false, ALL_BUT_UP, 0, 0, {0, 0, 0, 0},
+     {NO_UV, NO_UV, LEG_LAST, LEG_FIRST, LEG_FIRST, LEG_LAST}, {}},
+    {0.875f, 0.0f, 0.875f, 1.0f, 1.0f, 1.0f, false, ALL_BUT_UP, 0, 0, {0, 0, 0, 0},
+     {NO_UV, NO_UV, LEG_FIRST, LEG_LAST, LEG_LAST, LEG_FIRST}, {}},
+    {0.875f, 0.0f, 0.0f, 1.0f, 1.0f, 0.125f, false, ALL_BUT_UP, 0, 0, {0, 0, 0, 0},
+     {NO_UV, NO_UV, LEG_FIRST, LEG_LAST, LEG_FIRST, LEG_LAST}, {}},
+    {0.125f, 0.0f, 0.875f, 0.875f, 0.125f, 1.0f, true, ALL_FACES, 3, 3, {0, 0, 0, 0},
+     {BAR_DOWN, BOTTOM_BAR_UP, BOTTOM_BAR_SIDE, BOTTOM_BAR_SIDE, NO_UV, NO_UV}, {}},
+    {0.0f, 0.0f, 0.125f, 0.125f, 0.125f, 0.875f, true, ALL_FACES, 2, 2, {0, 0, 0, 0},
+     {BAR_DOWN, BAR_DOWN, NO_UV, NO_UV, BOTTOM_BAR_SIDE, BOTTOM_BAR_SIDE}, {}},
+    {0.0f, 0.0f, 0.875f, 0.125f, 1.0f, 1.0f, false, ALL_BUT_UP, 0, 0, {0, 0, 0, 0},
+     {NO_UV, NO_UV, LEG_LAST, LEG_FIRST, LEG_LAST, LEG_FIRST}, {}},
+    {0.0f, 0.996f, 0.0f, 1.0f, 1.0f, 1.0f, false, 3, 1, 0, {0, 0, 0, 0},
+     {PLATE, PLATE, NO_UV, NO_UV, NO_UV, NO_UV}, {}}};
+
+float scaffoldingU(TextureAtlasSprite* sprite, float pixel)
+{
+    if (pixel == EDGE0)
+        return sprite->getU0(true);
+    if (pixel == EDGE1)
+        return sprite->getU1(true);
+    return sprite->getU(pixel);
+}
+
+float scaffoldingV(TextureAtlasSprite* sprite, float pixel)
+{
+    if (pixel == EDGE0)
+        return sprite->getV0(true);
+    if (pixel == EDGE1)
+        return sprite->getV1(true);
+    return sprite->getV(pixel);
+}
+}
+
+bool BlockRenderer::tesselateScaffoldingInWorld(const BlockState* state, const BlockPos& pos, bool inventory)
+{
+    Block* block = state->getBlock();
+    TextureAtlasSprite* sprites[4] = {NULL, mFixedTexture, mFixedTexture, mFixedTexture};
+    if (mFixedTexture == NULL)
+    {
+        sprites[eScaffolding_Top] = getTextureOrMissing(block->getTexture(Direction::UP));
+        sprites[eScaffolding_Side] = getTextureOrMissing(block->getTexture(Direction::NORTH));
+        sprites[eScaffolding_Bottom] = getTextureOrMissing(block->getTexture(Direction::DOWN));
+    }
+    bool supported = false;
+    if (mLevelSource != NULL)
+    {
+        const BlockState* below = mLevelSource->getBlockState(pos.below());
+        supported = below->getBlock()->canProvideSupport(below, Direction::UP, BLOCK_SUPPORT_EDGE);
+    }
+
+    BufferBuilder* builder = Tesselator::getInstance()->getBuilder();
+    int* transforms[4] = {&mFaceTransform0, &mFaceTransform1, &mFaceTransform2, &mFaceTransform3};
+    for (int i = 0; i < 13; i++)
+    {
+        const ScaffoldingBox& box = SCAFFOLDING_BOXES[i];
+        if (box.bottomRing && supported)
+            continue;
+        setShape(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ);
+        mFaceRotation5 = box.rotationDown;
+        mFaceRotation4 = box.rotationUp;
+        for (int t = 0; t < 4; t++)
+            *transforms[t] = box.transforms[t];
+        for (int face = 0; face < 6; face++)
+        {
+            const ScaffoldingFace& uv = box.uvs[face];
+            if (uv.sprite == eScaffolding_None)
+                continue;
+            TextureAtlasSprite* sprite = sprites[uv.sprite];
+            mFaceUVs[face][0] = scaffoldingU(sprite, uv.u0);
+            mFaceUVs[face][1] = scaffoldingU(sprite, uv.u1);
+            mFaceUVs[face][2] = scaffoldingV(sprite, uv.v0);
+            mFaceUVs[face][3] = scaffoldingV(sprite, uv.v1);
+            sprite->adjustUVs(mFaceUVs[face][0], mFaceUVs[face][1], mFaceUVs[face][2], mFaceUVs[face][3]);
+        }
+
+        if (!inventory)
+        {
+            tesselateBlockInWorld(state, pos, box.faces);
+        }
+        else
+        {
+            const EScaffoldingSprite* faceSprites = i == 12 ? PLATE_SPRITES
+                                                    : (box.minY == 0.0f && box.maxY == 1.0f) ? LEG_SPRITES
+                                                                                             : BAR_SPRITES;
+            if (box.faces & 1)
+            {
+                builder->begin();
+                builder->normal(0.0f, -1.0f, 0.0f);
+                renderFaceDown(state, 0.0, 0.0, 0.0, sprites[faceSprites[0]]);
+                builder->end();
+            }
+            if (box.faces & 2)
+            {
+                builder->begin();
+                builder->normal(0.0f, 1.0f, 0.0f);
+                renderFaceUp(state, 0.0, 0.0, 0.0, sprites[faceSprites[1]]);
+                builder->end();
+            }
+            if (box.faces & 4)
+            {
+                builder->begin();
+                builder->normal(0.0f, 0.0f, -1.0f);
+                renderNorth(state, 0.0, 0.0, 0.0, sprites[faceSprites[2]]);
+                builder->end();
+            }
+            if (box.faces & 8)
+            {
+                builder->begin();
+                builder->normal(0.0f, 0.0f, 1.0f);
+                renderSouth(state, 0.0, 0.0, 0.0, sprites[faceSprites[3]]);
+                builder->end();
+            }
+            if (box.faces & 16)
+            {
+                builder->begin();
+                builder->normal(-1.0f, 0.0f, 0.0f);
+                renderWest(state, 0.0, 0.0, 0.0, sprites[faceSprites[5]]);
+                builder->end();
+            }
+            if (box.faces & 32)
+            {
+                builder->begin();
+                builder->normal(1.0f, 0.0f, 0.0f);
+                renderEast(state, 0.0, 0.0, 0.0, sprites[faceSprites[4]]);
+                builder->end();
+            }
+        }
+
+        clearFaceUVs();
+        mFaceRotation5 = 0;
+        mFaceRotation4 = 0;
+        for (int t = 0; t < 4; t++)
+            *transforms[t] = 0;
+    }
+    return true;
+}
+#endif

@@ -179,6 +179,16 @@ void UIControl_List::ReInit()
 void UIControl_List::tick()
 {
     UIControl_Base::tick();
+#ifdef MINECRAFT_PC
+    for (size_t i = 0; i < m_pendingUpdates.size(); ++i)
+    {
+        GenericPendingUpdate* pending = m_pendingUpdates[i];
+        pending->OnTick();
+        delete pending;
+    }
+    m_pendingUpdates.clear();
+    return;
+#endif
     std::vector<GenericPendingUpdate*>::iterator update = m_pendingUpdates.begin();
     while (update != m_pendingUpdates.end())
     {
@@ -243,6 +253,13 @@ void UIControl_List::PcHoverItem(int y)
 {
     if (m_fuiRenderNode->getFuiNode()->isFJ_List())
         m_fuiRenderNode->getFuiNode()->asFJ_List()->PcHoverItem(y);
+}
+
+bool UIControl_List::PcActiveItemY(float* y)
+{
+    if (!m_fuiRenderNode->getFuiNode()->isFJ_List())
+        return false;
+    return m_fuiRenderNode->getFuiNode()->asFJ_List()->PcActiveItemY(y);
 }
 #endif
 

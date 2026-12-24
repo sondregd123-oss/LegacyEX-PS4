@@ -13,6 +13,10 @@
 extern "C" void* memalign(size_t alignment, size_t bytes);
 #include <string.h>
 
+#if !defined(_WIN32) && !defined(PC_PS4) && __SIZEOF_POINTER__ == 8
+bool PcLowHeapFree(void* memory);
+#endif
+
 namespace
 {
 const unsigned int kMemRelease = 0x8000;
@@ -168,6 +172,10 @@ void* PcAllocFromDefaultHeap(uint32_t size)
 
 void PcFreeToDefaultHeap(void* block)
 {
+#if !defined(_WIN32) && !defined(PC_PS4) && __SIZEOF_POINTER__ == 8
+    if (PcLowHeapFree(block))
+        return;
+#endif
     free(block);
 }
 }
@@ -425,7 +433,7 @@ void System::ReverseULONGLONG(long long* v)
     *v = (long long)__builtin_bswap64((unsigned long long)(*v));
 }
 
-void System::ReverseCHAR16A(wchar_t* s, int n)
+void System::ReverseCHAR16A(char16_t* s, int n)
 {
     for (int i = 0; i < n; i++)
         ReverseUSHORT(reinterpret_cast<unsigned short*>(&s[i]));

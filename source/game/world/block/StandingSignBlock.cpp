@@ -20,6 +20,14 @@ StandingSignBlock::StandingSignBlock() : SignBlock()
     registerDefaultState(mStateDefinition->any()->setValue(ROTATION, 0));
 }
 
+#ifdef MINECRAFT_PC
+StandingSignBlock::StandingSignBlock(int woodType) : SignBlock(woodType)
+{
+    DerivedInit();
+    registerDefaultState(mStateDefinition->any()->setValue(ROTATION, 0));
+}
+#endif
+
 void StandingSignBlock::neighborChanged(const BlockState* state, Level* level, const BlockPos& pos, Block* block,
                                         const BlockPos& fromPos)
 {

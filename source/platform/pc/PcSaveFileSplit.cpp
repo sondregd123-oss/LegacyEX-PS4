@@ -16,9 +16,14 @@ extern C4JStorage* gStorage;
 namespace
 {
 const char WORK_SUFFIX[] = ".work";
+const char UNSAVED_SUFFIX[] = ".unsaved";
+const char REGION_SUFFIX[] = ".mcr";
+const wchar_t LEVEL_DATA_FILE[] = L"level.dat";
 const unsigned int MAX_OPEN_FILES = 48;
 const unsigned int COPY_BUFFER_SIZE = 1 << 16;
 const unsigned int SEEK_FROM_END = 2;
+const int COMMIT_ATTEMPTS = 10;
+const unsigned int COMMIT_RETRY_MILLISECONDS = 20;
 
 bool EndsWith(const std::string& s, const char* suffix)
 {
@@ -30,6 +35,17 @@ unsigned int FileSize(const std::string& path)
 {
     struct stat st;
     return stat(path.c_str(), &st) == 0 ? (unsigned int)st.st_size : 0;
+}
+
+bool CommitRegionFile(const std::string& workPath, const std::string& savedPath)
+{
+    for (int attempt = 0; attempt < COMMIT_ATTEMPTS; ++attempt)
+    {
+        if (PcOsReplaceFile(workPath.c_str(), savedPath.c_str()))
+            return true;
+        PcOsSleepMilliseconds(COMMIT_RETRY_MILLISECONDS);
+    }
+    return false;
 }
 
 bool CopyWholeFile(const std::string& from, const std::string& to)
@@ -66,9 +82,13 @@ PcSaveFileSplit::PcSaveFileSplit(const std::wstring& filename, void* data, unsig
     ESavePlatform platform)
     : ConsoleSaveFileOriginal(filename, data, dataSize, false, platform), mUseCounter(0), mBytesRead(0), mBytesWritten(0)
 {
-    UseDirectoryFor(CurrentSaveName());
+    RememberSaveIdentity();
+    mDirectory = PcSaveRegionDirectory(mSaveName);
+    PcOsMakeDirectory(mDirectory.c_str());
     ScanDirectory();
     MigrateContainerRegions();
+    ReportMissingRegions();
+    PcSaveRegionsReportOrphans();
 }
 
 PcSaveFileSplit::~PcSaveFileSplit()
@@ -139,45 +159,101 @@ std::string PcSaveFileSplit::CurrentSaveName()
     return std::string(buf);
 }
 
-void PcSaveFileSplit::UseDirectoryFor(const std::string& saveName)
+void PcSaveFileSplit::RememberSaveIdentity()
 {
-    std::string name = saveName;
-    if (name.empty())
+    memset(mSaveTitle, 0, sizeof(mSaveTitle));
+    if (gStorage != NULL)
+        memcpy(mSaveTitle, gStorage->GetSaveTitle(), 128 * sizeof(wchar_t));
+    mSaveName = CurrentSaveName();
+    if (mSaveName.empty() && gStorage != NULL)
     {
-        char buf[32];
-        snprintf(buf, sizeof(buf), "unsaved-%llu", PcOsRealTimeMilliseconds());
-        name = buf;
+        gStorage->SetSaveTitle(mSaveTitle);
+        mSaveName = CurrentSaveName();
+        printf("[pc] save: the world was opened without a save name; it is saved as %s\n", mSaveName.c_str());
+        fflush(stdout);
     }
-    mSaveName = saveName;
-    mDirectory = PcSaveRegionDirectory(name);
-    PcOsMakeDirectory(mDirectory.c_str());
+}
+
+void PcSaveFileSplit::UseOwnSaveIdentity()
+{
+    if (gStorage == NULL || mSaveName.empty())
+        return;
+    const std::string current = CurrentSaveName();
+    if (current == mSaveName)
+        return;
+    printf("[pc] save: the current save became \"%s\" while \"%s\" is open; this world keeps its own name\n",
+           current.c_str(), mSaveName.c_str());
+    fflush(stdout);
+    gStorage->SetSaveTitle(mSaveTitle);
+    char name[128];
+    memset(name, 0, sizeof(name));
+    strncpy(name, mSaveName.c_str(), sizeof(name) - 1);
+    gStorage->SetSaveUniqueFilename(name);
 }
 
 void PcSaveFileSplit::ScanDirectory()
 {
     std::vector<std::string> names;
     PcListDirectory(mDirectory, &names);
-    unsigned int n = 0;
+    unsigned int saved = 0;
     for (size_t i = 0; i < names.size(); ++i)
     {
         const std::string& name = names[i];
-        if (EndsWith(name, WORK_SUFFIX))
-        {
-            PcOsRemoveFile((mDirectory + "/" + name).c_str());
-            continue;
-        }
-        if (!EndsWith(name, ".mcr"))
+        if (!EndsWith(name, REGION_SUFFIX))
             continue;
         Region* r = FindOrCreate(SaveName(name));
         r->committed = true;
         r->entry.m_data.m_fileSize = FileSize(mDirectory + "/" + name);
-        ++n;
+        ++saved;
     }
-    if (n != 0)
+    for (size_t i = 0; i < names.size(); ++i)
     {
-        printf("[pc] save: %u region files in %s\n", n, mDirectory.c_str());
+        const std::string& name = names[i];
+        if (!EndsWith(name, WORK_SUFFIX))
+            continue;
+        const std::wstring region = SaveName(name.substr(0, name.size() - strlen(WORK_SUFFIX)));
+        const Region* savedCopy = Find(region);
+        HandleLeftoverWorkFile(name, (savedCopy != NULL && savedCopy->committed)
+                                         || ConsoleSaveFileOriginal::doesFileExist(ConsoleSavePath(region)));
+    }
+    if (saved != 0)
+    {
+        printf("[pc] save: %u region files in %s\n", saved, mDirectory.c_str());
         fflush(stdout);
     }
+}
+
+void PcSaveFileSplit::HandleLeftoverWorkFile(const std::string& workFileName, bool hasSavedCopy)
+{
+    const std::string workPath = mDirectory + "/" + workFileName;
+    if (hasSavedCopy)
+    {
+        PcOsRemoveFile(workPath.c_str());
+        return;
+    }
+    const std::string regionFileName = workFileName.substr(0, workFileName.size() - strlen(WORK_SUFFIX));
+    const std::string keptPath = mDirectory + "/" + regionFileName + UNSAVED_SUFFIX;
+    if (PcOsReplaceFile(workPath.c_str(), keptPath.c_str()))
+        printf("[pc] save: %s was never saved; its chunks are generated again and the file is kept as %s\n",
+               regionFileName.c_str(), keptPath.c_str());
+    else
+        printf("[pc] save: %s was never saved and could not be set aside; it stays as %s\n", regionFileName.c_str(),
+               workPath.c_str());
+    fflush(stdout);
+}
+
+void PcSaveFileSplit::ReportMissingRegions()
+{
+    if (!ConsoleSaveFileOriginal::doesFileExist(ConsoleSavePath(std::wstring(LEVEL_DATA_FILE))))
+        return;
+    for (std::map<std::wstring, Region*>::iterator it = mRegions.begin(); it != mRegions.end(); ++it)
+    {
+        if (Exists(it->second))
+            return;
+    }
+    printf("[pc] save: \"%s\" has level data but no chunk files in %s; its terrain will be generated again\n",
+           mSaveName.c_str(), mDirectory.c_str());
+    fflush(stdout);
 }
 
 void PcSaveFileSplit::MigrateContainerRegions()
@@ -238,7 +314,7 @@ PcSaveFileSplit::Region* PcSaveFileSplit::FindOrCreate(const std::wstring& name)
     r->handleWritable = false;
     r->lastUse = 0;
     r->entry.m_fileName = name;
-    const size_t len = std::min(name.size(), sizeof(r->entry.m_data.m_name) / sizeof(wchar_t) - 1);
+    const size_t len = std::min(name.size(), sizeof(r->entry.m_data.m_name) / sizeof(char16_t) - 1);
     for (size_t i = 0; i < len; ++i)
         r->entry.m_data.m_name[i] = name[i];
     r->entry.m_data.m_fileSize = 0;
@@ -520,29 +596,10 @@ bool PcSaveFileSplit::fjHasRegionFile(const File& file)
 
 void PcSaveFileSplit::Flush(bool bForce, bool bBlocking)
 {
+    if (!PcSaveWaitForRunningSave())
+        return;
     LockSaveAccess();
-    const std::string name = CurrentSaveName();
-    if (!name.empty() && name != mSaveName)
-    {
-        const std::string oldDir = mDirectory;
-        UseDirectoryFor(name);
-        for (std::map<std::wstring, Region*>::iterator it = mRegions.begin(); it != mRegions.end(); ++it)
-        {
-            Region* r = it->second;
-            CloseHandle(r);
-            const std::string oldPath = oldDir + "/" + r->diskName;
-            if (r->working)
-                PcOsReplaceFile((oldPath + WORK_SUFFIX).c_str(), WorkPath(r).c_str());
-            if (r->committed)
-            {
-                if (r->deleted)
-                    r->committed = false;
-                else
-                    r->committed = PcOsReplaceFile(oldPath.c_str(), CommittedPath(r).c_str());
-            }
-        }
-        PcOsRemoveDirectory(oldDir.c_str());
-    }
+    UseOwnSaveIdentity();
     unsigned int written = 0;
     unsigned int failed = 0;
     for (std::map<std::wstring, Region*>::iterator it = mRegions.begin(); it != mRegions.end(); ++it)
@@ -551,12 +608,13 @@ void PcSaveFileSplit::Flush(bool bForce, bool bBlocking)
         if (r->working)
         {
             CloseHandle(r);
-            if (PcOsReplaceFile(WorkPath(r).c_str(), CommittedPath(r).c_str()))
+            if (CommitRegionFile(WorkPath(r), CommittedPath(r)))
             {
                 r->working = false;
                 r->committed = true;
                 r->deleted = false;
                 ++written;
+                PcOsRemoveFile((CommittedPath(r) + UNSAVED_SUFFIX).c_str());
             }
             else
                 ++failed;

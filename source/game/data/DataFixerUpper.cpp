@@ -44,11 +44,16 @@ DataFixerUpper::~DataFixerUpper()
 
 CompoundTag* DataFixerUpper::updateData(DataFixTypes::EDataFixTypes type, CompoundTag* tag)
 {
-    int version = -1;
+    return updateData(type, tag, -1);
+}
+
+CompoundTag* DataFixerUpper::updateData(DataFixTypes::EDataFixTypes type, CompoundTag* tag, int defaultVersion)
+{
+    int version = defaultVersion;
     if (tag->contains(SharedConstants::DATA_VERSION_TAG, Tag::TAG_ANY_NUMERIC))
     {
         version = tag->getInt(SharedConstants::DATA_VERSION_TAG);
-        if (version >= 922)
+        if (version >= SharedConstants::getDataVersion())
         {
             return tag;
         }

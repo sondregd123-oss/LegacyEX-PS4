@@ -27,6 +27,9 @@ public:
     bool mLeft;
     bool mRight;
     bool mSwimming;
+#ifdef MINECRAFT_PC
+    bool mSneakHeld;
+#endif
     bool mMovementReady;
     bool mLookReady;
 };

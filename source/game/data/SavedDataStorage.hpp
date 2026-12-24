@@ -26,6 +26,9 @@ public:
 
     void save(boost::shared_ptr<SavedData> data);
     int getAuxValueForMap(PlayerUID uid, int dimension, int x, int z, int scale);
+#ifdef MINECRAFT_PC
+    int getAuxValueForLockedMap(PlayerUID uid, int mapId, int* lockIndex);
+#endif
 
 protected:
     void loadAuxValues();

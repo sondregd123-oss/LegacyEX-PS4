@@ -65,6 +65,9 @@ static const int goldenAgeGroups[GOLDEN_AGE_GROUP_COUNT] = {kPcGoldenAgeBlocks, 
                                                                 kPcGoldenAgeLava,   kPcGoldenAgeItems,
                                                                 kPcGoldenAgeModels, kPcGoldenAgeSounds};
 static const int goldenAgeItemIds[GOLDEN_AGE_GROUP_COUNT] = {40, 47, 48, 41, 42, 43};
+static const int ORIGINAL_GRAPHICS_ITEM = 61;
+static const int NATIVE_CHAT_ITEM = 62;
+static const int SPLIT_KEYBOARD_ITEM = 63;
 
 static void RenderDistanceLabel(wchar_t* text)
 {
@@ -359,6 +362,11 @@ void UIScene_SettingsListMenu::Init()
         if (m_primaryPlayer)
             addSettingCheckbox(m_playerId, L10N::GetString(IDS_CHECKBOX_VERTICAL_SPLIT_SCREEN), 0,
                                eGameSetting_SplitScreenVertical);
+#ifdef MINECRAFT_PC
+        if (m_primaryPlayer)
+            m_multiList.AddNewCheckbox(L"Splitscreen Keyboard/Controller", SPLIT_KEYBOARD_ITEM,
+                                       PcSettingsSplitKeyboard());
+#endif
         addSettingCheckbox(m_playerId, L10N::GetString(IDS_AUTOJUMP), 9, eGameSetting_AutoJump);
         addSettingCheckbox(m_playerId, L10N::GetString(IDS_VIEW_BOBBING), 1, eGameSetting_ViewBob);
         addInvertedSettingCheckbox(m_playerId, L10N::GetString(IDS_FLYING_VIEW_ROLLING), 2,
@@ -548,6 +556,9 @@ void UIScene_SettingsListMenu::Init()
     case 4:
     {
         const bool installed = PcGoldenAgeInstalled();
+        if (PcOriginalGraphicsAvailable())
+            m_multiList.AddNewCheckbox(L"Original Graphics", ORIGINAL_GRAPHICS_ITEM,
+                                       (PcSettingsGoldenAge() & kPcGoldenAgeOriginal) != 0);
         for (int group = 0; group < GOLDEN_AGE_GROUP_COUNT; ++group)
         {
             std::wstring label = goldenAgeLabels[group];
@@ -558,6 +569,7 @@ void UIScene_SettingsListMenu::Init()
             if (!installed)
                 m_multiList.EnableItem(goldenAgeItemIds[group], false, true);
         }
+        m_multiList.AddNewCheckbox(L"Native Chat Visuals", NATIVE_CHAT_ITEM, PcSettingsNativeChat());
         wchar_t text[256];
         TitleLogoLabel(text);
         m_multiList.AddNewSlider(std::wstring(text), TITLE_LOGO_ITEM, 0, kPcTitleLogoCount - 1, PcSettingsTitleLogo(),
@@ -635,6 +647,14 @@ void UIScene_SettingsListMenu::setGameSettings()
                 GameSettings::SetGameSettings(playerId, eGameSetting_SplitScreenVertical,
                                               m_multiList.GetCheckboxValue(0));
         }
+#ifdef MINECRAFT_PC
+        if (m_multiList.CheckElementExists(SPLIT_KEYBOARD_ITEM)
+            && m_multiList.GetCheckboxValue(SPLIT_KEYBOARD_ITEM) != PcSettingsSplitKeyboard())
+        {
+            PcSettingsSetSplitKeyboard(m_multiList.GetCheckboxValue(SPLIT_KEYBOARD_ITEM));
+            PcSettingsSave();
+        }
+#endif
         break;
     case 1:
     {
@@ -728,18 +748,36 @@ void UIScene_SettingsListMenu::setGameSettings()
         break;
 #ifdef MINECRAFT_PC
     case 4:
+    {
+        int groups = PcSettingsGoldenAge();
         if (PcGoldenAgeInstalled())
         {
-            int groups = 0;
             for (int group = 0; group < GOLDEN_AGE_GROUP_COUNT; ++group)
             {
-                if (m_multiList.CheckElementExists(goldenAgeItemIds[group])
-                    && m_multiList.GetCheckboxValue(goldenAgeItemIds[group]))
+                if (!m_multiList.CheckElementExists(goldenAgeItemIds[group]))
+                    continue;
+                if (m_multiList.GetCheckboxValue(goldenAgeItemIds[group]))
                     groups |= goldenAgeGroups[group];
+                else
+                    groups &= ~goldenAgeGroups[group];
             }
-            PcGoldenAgeSetGroups(groups);
+        }
+        if (m_multiList.CheckElementExists(ORIGINAL_GRAPHICS_ITEM))
+        {
+            if (m_multiList.GetCheckboxValue(ORIGINAL_GRAPHICS_ITEM))
+                groups |= kPcGoldenAgeOriginal;
+            else
+                groups &= ~kPcGoldenAgeOriginal;
+        }
+        PcGoldenAgeSetGroups(groups);
+        if (m_multiList.CheckElementExists(NATIVE_CHAT_ITEM)
+            && m_multiList.GetCheckboxValue(NATIVE_CHAT_ITEM) != PcSettingsNativeChat())
+        {
+            PcSettingsSetNativeChat(m_multiList.GetCheckboxValue(NATIVE_CHAT_ITEM));
+            PcSettingsSave();
         }
         break;
+    }
     case SHADER_SETTINGS_MODE:
         ApplyPendingShaderPack();
         PcShaderPacksApplyOptions();

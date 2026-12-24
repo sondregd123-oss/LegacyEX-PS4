@@ -17,6 +17,8 @@
 #include "game/core/Mth.hpp"
 #include "game/entity/mob/Entity.hpp"
 #include "game/entity/mob/LivingEntity.hpp"
+#include "game/item/CrossbowItem.hpp"
+#include "game/item/ItemInstance.hpp"
 #include "game/world/generation/Player.hpp"
 #include "vendor/SKIN_BOX.hpp"
 
@@ -950,6 +952,50 @@ void HumanoidModel::setupAnim(float limbSwing, float limbSwingAmount, float ageI
     {
         mRightArm->mYRot = mHead->mYRot + -0.5f;
         mLeftArm->mYRot = mHead->mYRot + 0.1f;
+        mRightArm->mXRot = mHead->mXRot + -1.5707964f;
+        mLeftArm->mXRot = mHead->mXRot + -1.5707964f;
+    }
+
+    bool crossbowCharge = mRightArmPose == eArmPose_CrossbowCharge || mLeftArmPose == eArmPose_CrossbowCharge;
+    if (crossbowCharge && entity && eTYPE_DERIVED_FROM(EntityType::LIVING_ENTITY, entity->GetType()))
+    {
+        boost::shared_ptr<LivingEntity> living = boost::static_pointer_cast<LivingEntity>(entity);
+        not_null_ptr<ItemInstance> useItem = living->getUseItem();
+        float chargeDuration = static_cast<float>(CrossbowItem::getChargeDuration(useItem));
+        if (!CrossbowItem::isCharged(useItem))
+        {
+            float ticks = static_cast<float>(living->getTicksUsingItem());
+            if (mRightArmPose == eArmPose_CrossbowCharge)
+            {
+                mRightArm->mXRot = -0.97079635f;
+                mRightArm->mYRot = -0.8f;
+                mLeftArm->mXRot = -0.97079635f;
+                float progress = Mth::clamp(ticks, 0.0f, chargeDuration) / chargeDuration;
+                mLeftArm->mYRot = Mth::Lerp(0.4f, 0.85f, progress);
+                mLeftArm->mXRot = Mth::Lerp(mLeftArm->mXRot, -1.5707964f, progress);
+            }
+            else
+            {
+                mLeftArm->mYRot = 0.8f;
+                mRightArm->mXRot = -0.97079635f;
+                mLeftArm->mXRot = -0.97079635f;
+                float progress = Mth::clamp(ticks, 0.0f, chargeDuration) / chargeDuration;
+                mRightArm->mYRot = Mth::Lerp(-0.4f, -0.85f, progress);
+                mRightArm->mXRot = Mth::Lerp(mRightArm->mXRot, -1.5707964f, progress);
+            }
+        }
+    }
+    if (mRightArmPose == eArmPose_CrossbowHold && mAttackTime <= 0.0f)
+    {
+        mRightArm->mYRot = mHead->mYRot;
+        mLeftArm->mYRot = Mth::clamp(mHead->mYRot + 0.7853982f, -1.5707964f, 0.83775806f);
+        mRightArm->mXRot = mHead->mXRot + -1.5707964f;
+        mLeftArm->mXRot = mHead->mXRot + -1.5707964f;
+    }
+    else if (mLeftArmPose == eArmPose_CrossbowHold)
+    {
+        mRightArm->mYRot = Mth::clamp(mHead->mYRot + 0.7853982f, -1.5707964f, 0.83775806f);
+        mLeftArm->mYRot = mHead->mYRot;
         mRightArm->mXRot = mHead->mXRot + -1.5707964f;
         mLeftArm->mXRot = mHead->mXRot + -1.5707964f;
     }

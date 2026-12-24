@@ -69,6 +69,7 @@
 #include "game/item/Item.hpp"
 #include "game/item/ItemInstance.hpp"
 #include "game/item/Items.hpp"
+#include "game/item/CrossbowItem.hpp"
 #include "game/core/Minecraft.hpp"
 #include "game/item/NonNullList.hpp"
 #include "game/item/PowerupItems.hpp"
@@ -99,6 +100,8 @@
 #include "game/world/block/BlockPos.hpp"
 #include "game/world/block/BlockState.hpp"
 #include "game/world/block/Blocks.hpp"
+#include "game/world/block/DynamicLiquidBlock.hpp"
+#include "game/world/block/StaticLiquidBlock.hpp"
 #include "game/world/block/DirectionProperty.hpp"
 #include "game/world/block/LiquidBlock.hpp"
 #include "game/world/block/LadderBlock.hpp"
@@ -113,8 +116,9 @@
 #include "game/core/PIXNamedEvents.hpp"
 #ifdef MINECRAFT_PC
 #include "platform/pc/PcModViews.hpp"
+#include "platform/pc/PcUpdate114.hpp"
+#include "game/world/block/CauldronBlock.hpp"
 #endif
-
 
 const AttributeModifier* LivingEntity::SPEED_MODIFIER_SPRINTING =
     (new AttributeModifier(eMODIFIER_ID_SprintingSpeedBoost, 0.30000001192092896, 2))->setSerialize(false);
@@ -123,6 +127,9 @@ const EntityDataAccessor<float>* LivingEntity::DATA_HEALTH_ID;
 const EntityDataAccessor<int>* LivingEntity::DATA_EFFECT_COLOR_ID;
 const EntityDataAccessor<bool>* LivingEntity::DATA_EFFECT_AMBIENCE_ID;
 const EntityDataAccessor<int>* LivingEntity::DATA_ARROW_COUNT_ID;
+const EntityDataAccessor<bool>* LivingEntity::DATA_SHIELD_RAISED_ID;
+const EntityDataAccessor<bool>* LivingEntity::DATA_SHIELD_HIT_ID;
+const EntityDataAccessor<bool>* LivingEntity::DATA_SHIELD_LOWERED_ID;
 
 void LivingEntity::staticCtor()
 {
@@ -136,6 +143,15 @@ void LivingEntity::staticCtor()
                                                           EntityDataSerializers::BOOLEAN);
     DATA_ARROW_COUNT_ID = SynchedEntityData::defineId(EntityType::LIVING_ENTITY, EntityType::ENTITY,
                                                       EntityDataSerializers::INT);
+    if (PcUpdate114Enabled())
+    {
+        DATA_SHIELD_RAISED_ID = SynchedEntityData::defineId(EntityType::LIVING_ENTITY, EntityType::ENTITY,
+                                                            EntityDataSerializers::BOOLEAN);
+        DATA_SHIELD_HIT_ID = SynchedEntityData::defineId(EntityType::LIVING_ENTITY, EntityType::ENTITY,
+                                                         EntityDataSerializers::BOOLEAN);
+        DATA_SHIELD_LOWERED_ID = SynchedEntityData::defineId(EntityType::LIVING_ENTITY, EntityType::ENTITY,
+                                                             EntityDataSerializers::BOOLEAN);
+    }
 }
 
 LivingEntity::LivingEntity(Level* level) : Entity(level, true)
@@ -183,6 +199,7 @@ void LivingEntity::_init()
     mLastHandItems = NonNullList<not_null_ptr<ItemInstance> >::withSize(2, ItemInstance::EMPTY);
     mLastArmorItems = NonNullList<not_null_ptr<ItemInstance> >::withSize(4, ItemInstance::EMPTY);
     mSwinging = false;
+    mWasShieldLowered = false;
     mSwingTime = 0;
     mRemoveArrowTime = 0;
     mHurtTime = 0;
@@ -324,6 +341,9 @@ void LivingEntity::defineSynchedData()
     mEntityData->createDateItem(DATA_EFFECT_AMBIENCE_ID, false);
     mEntityData->createDateItem(DATA_ARROW_COUNT_ID, 0);
     mEntityData->createDateItem(DATA_HEALTH_ID, 1.0f);
+    mEntityData->createDateItem(DATA_SHIELD_RAISED_ID, false);
+    mEntityData->createDateItem(DATA_SHIELD_HIT_ID, false);
+    mEntityData->createDateItem(DATA_SHIELD_LOWERED_ID, false);
 }
 
 void LivingEntity::registerAttributes()
@@ -1272,7 +1292,6 @@ void LivingEntity::setHealth(float health)
     mEntityData->set(DATA_HEALTH_ID, Mth::clamp(health, 0.0f, getMaxHealth()), true);
 }
 
-
 bool LivingEntity::hurt(const DamageSource* source, float damage)
 {
     if ((isInvulnerableTo(source) && !source->isBypassInvul()) || gApp.IsAppPaused()
@@ -1323,7 +1342,28 @@ bool LivingEntity::hurt(const DamageSource* source, float damage)
 
     if (damage > 0.0f && isDamageSourceBlocked(source))
     {
-        damage = (damage + 1.0f) * 0.5f;
+        bool shieldBlock = isBlocking() && (GetType() & EntityType::PLAYER) == EntityType::PLAYER;
+#ifdef MINECRAFT_PC
+        if (!PcShieldsEnabled())
+            shieldBlock = false;
+#endif
+        if (shieldBlock)
+        {
+            hurtCurrentlyUsedShield(damage);
+            if (!mLevel->mIsClientSide && !isShieldHit())
+                setShieldHit(true);
+            damage = 0.0f;
+            if (!source->isProjectile() && !source->isExplosion())
+            {
+                boost::shared_ptr<Entity> direct = source->getDirectEntity();
+                if (direct != NULL && (direct->GetType() & EntityType::LIVING_ENTITY) == EntityType::LIVING_ENTITY)
+                    blockUsingShield(boost::static_pointer_cast<LivingEntity>(direct));
+            }
+        }
+        else
+        {
+            damage = (damage + 1.0f) * 0.5f;
+        }
         blocked = true;
     }
 
@@ -1513,7 +1553,14 @@ const DamageSource* LivingEntity::getLastDamageSource()
 
 void LivingEntity::blockUsingShield(const boost::shared_ptr<LivingEntity>& attacker)
 {
-    attacker->knockback(shared_from_this(), 0.5f, mX - attacker->mX, mZ - attacker->mZ);
+    if ((attacker->GetType() & EntityType::PLAYER) == EntityType::PLAYER)
+        attacker->mHurtMarked = true;
+    attacker->blockedByShield(boost::static_pointer_cast<LivingEntity>(shared_from_this()));
+}
+
+void LivingEntity::blockedByShield(boost::shared_ptr<LivingEntity> blocker)
+{
+    knockback(shared_from_this(), 0.5f, blocker->mX - mX, blocker->mZ - mZ);
 }
 
 void LivingEntity::playHurtSound(const DamageSource* source)
@@ -1563,7 +1610,16 @@ bool LivingEntity::checkTotemDeathProtection(const DamageSource* source)
 
 bool LivingEntity::isDamageSourceBlocked(const DamageSource* source)
 {
-    return !source->isBypassArmor() && isBlocking();
+    if (source->isBypassArmor() || !isBlocking())
+        return false;
+    Vec3* sourcePos = source->getSourcePosition();
+    if (sourcePos != NULL)
+    {
+        Vec3* view = getViewVector(1.0f);
+        Vec3* fromSource = sourcePos->vectorTo(Vec3::newTemp(mX, mY, mZ))->normalize();
+        Vec3::newTemp(fromSource->x, 0.0, fromSource->z)->dot(view);
+    }
+    return true;
 }
 
 void LivingEntity::breakItem(not_null_ptr<ItemInstance> itemInstance)
@@ -1908,6 +1964,11 @@ void LivingEntity::spawnEatParticles(const ItemInstance& itemInstance, int count
         mLevel->addParticle(PARTICLE_ICON_CRACK, offset->x, offset->y, offset->z, velocity->x, velocity->y, velocity->z,
                             particleData);
     }
+
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        mLevel->playLocalSound(mX, mY, mZ, getEatingSound(), SoundSource::eSoundSource_Neutral, 1.0f, 1.0f, false, 16.0f);
+#endif
 }
 
 CombatTracker* LivingEntity::getCombatTracker()
@@ -1944,6 +2005,26 @@ int LivingEntity::getArrowCount()
 void LivingEntity::setArrowCount(int arrowCount)
 {
     mEntityData->set(DATA_ARROW_COUNT_ID, arrowCount, true);
+}
+
+bool LivingEntity::isShieldRaised()
+{
+    return mEntityData->get(DATA_SHIELD_RAISED_ID);
+}
+
+bool LivingEntity::isShieldHit()
+{
+    return mEntityData->get(DATA_SHIELD_HIT_ID);
+}
+
+bool LivingEntity::isShieldLowered()
+{
+    return mEntityData->get(DATA_SHIELD_LOWERED_ID);
+}
+
+void LivingEntity::setShieldHit(bool hit)
+{
+    mEntityData->set(DATA_SHIELD_HIT_ID, hit, true);
 }
 
 int LivingEntity::getCurrentSwingDuration()
@@ -2206,6 +2287,11 @@ void LivingEntity::setSprinting(bool sprinting)
 TextureAtlasSprite* LivingEntity::getItemInHandIcon(not_null_ptr<ItemInstance> itemInstance, int frame)
 {
     Item* item = itemInstance->getItem();
+#ifdef MINECRAFT_PC
+    if (Items::crossbow != NULL && item == Items::crossbow)
+        return static_cast<CrossbowItem*>(item)->getCurrentIcon(
+            itemInstance, boost::static_pointer_cast<LivingEntity>(shared_from_this()));
+#endif
     return item->getLayerIcon(itemInstance->getAuxValue(), frame, itemInstance);
 }
 
@@ -2228,7 +2314,6 @@ bool LivingEntity::isImmobile()
 {
     return getHealth() <= 0.0f;
 }
-
 
 void LivingEntity::findStandUpPosition(boost::shared_ptr<Entity> vehicle)
 {
@@ -2375,6 +2460,49 @@ void LivingEntity::jumpInLava()
 {
     mYd = mYd + 0.03999999910593033;
 }
+
+#ifdef MINECRAFT_PC
+void LivingEntity::climbScaffolding()
+{
+    mYd = 0.2;
+}
+
+void LivingEntity::descendScaffolding()
+{
+    union
+    {
+        unsigned long long bits;
+        double value;
+    } descent;
+    descent.bits = 0xbfbeb851f3333334ULL;
+    mYd = descent.value;
+    mFallDistance = 0.0f;
+    mOnGround = true;
+}
+
+bool LivingEntity::isScaffoldingInLayer(const AABB* box, int y)
+{
+    int minX = (int)std::floor(box->mMinX);
+    float maxXf = (float)box->mMaxX;
+    int maxX = (int)maxXf + ((float)(int)maxXf < maxXf ? 1 : 0);
+    for (int x = minX; x < maxX; x++)
+    {
+        int minZ = (int)std::floor(box->mMinZ);
+        float maxZf = (float)box->mMaxZ;
+        int maxZ = (int)maxZf + ((float)(int)maxZf < maxZf ? 1 : 0);
+        for (int z = minZ; z < maxZ; z++)
+        {
+            BlockPos pos(x, y, z);
+            if (mLevel->getBlock(pos) != Blocks::scaffolding)
+                continue;
+            Block* below = mLevel->getBlock(pos.below());
+            if (below != Blocks::air && below != Blocks::water && below != Blocks::flowing_water)
+                return true;
+        }
+    }
+    return false;
+}
+#endif
 
 float LivingEntity::getWaterSlowDown()
 {
@@ -2833,7 +2961,18 @@ void LivingEntity::travel(float xxa, float yya, float zza)
 
             if (mHorizontalCollision && isFree(mXd, mYd + 0.6f - mY + oldY, mZd))
             {
-                mYd = 0.3f;
+                bool inCauldron = false;
+#ifdef MINECRAFT_PC
+                if (PcUpdate114Enabled() && !(player != NULL && player->isSpectator()))
+                {
+                    BlockPos feet(Mth::floor(mX), Mth::floor(mBoundingBox->mMinY), Mth::floor(mZ));
+                    inCauldron = CauldronBlock::isCauldron(mLevel->getBlock(feet));
+                }
+#endif
+                if (!inCauldron)
+                {
+                    mYd = 0.3f;
+                }
             }
 
             PIXEndNamedEvent();
@@ -2846,16 +2985,29 @@ void LivingEntity::travel(float xxa, float yya, float zza)
             moveRelative(xxa, yya, zza, 0.02f);
             move(eMoverType_Self, mXd, mYd, mZd, false);
 
-            mXd *= 0.5;
-            mYd *= 0.5;
-            mZd *= 0.5;
+            bool inCauldron = false;
+#ifdef MINECRAFT_PC
+            if (PcUpdate114Enabled() && !(player != NULL && player->isSpectator()))
+            {
+                BlockPos feet(Mth::floor(mX), Mth::floor(mBoundingBox->mMinY), Mth::floor(mZ));
+                inCauldron = CauldronBlock::isCauldron(mLevel->getBlock(feet));
+            }
+#endif
+            double slowdown = inCauldron ? (double)0.8f : 0.5;
+            mXd *= slowdown;
+            mYd *= slowdown;
+            mZd *= slowdown;
 
             if (!isNoGravity())
             {
-                mYd -= 0.02;
+                mYd -= inCauldron ? 0.005 : 0.02;
             }
 
-            if (mHorizontalCollision && isFree(mXd, mYd + 0.6f - mY + oldY, mZd))
+            if (inCauldron && mJumping)
+            {
+                mYd = 0.3f;
+            }
+            else if (!inCauldron && mHorizontalCollision && isFree(mXd, mYd + 0.6f - mY + oldY, mZd))
             {
                 mYd = 0.3f;
             }
@@ -2996,7 +3148,11 @@ void LivingEntity::travel(float xxa, float yya, float zza)
                     {
                         mYd = mYd + -0.07999999821186066;
                     }
+#ifdef MINECRAFT_PC
+                    else if (hasEffect(MobEffects::SLOW_FALLING) && !isDescendingScaffolding())
+#else
                     else if (hasEffect(MobEffects::SLOW_FALLING))
+#endif
                     {
                         mYd = mYd + -0.009999999776482582;
                         mFallDistance = 0.0f;
@@ -3340,7 +3496,6 @@ bool LivingEntity::isSleeping()
     return false;
 }
 
-
 void LivingEntity::updateEquipmentSlots()
 {
     for (int i = 0; i < 6; ++i)
@@ -3442,6 +3597,14 @@ void LivingEntity::tick()
     {
         mInsomniaComponent->tick();
     }
+
+#ifdef MINECRAFT_PC
+    if (Blocks::scaffolding != NULL)
+    {
+        setInScaffolding(isScaffoldingInLayer(mBoundingBox, (int)std::floor(mBoundingBox->mMinY)));
+        setAboveScaffolding(isScaffoldingInLayer(mBoundingBox, (int)std::floor(mBoundingBox->mMinY - 1.0)));
+    }
+#endif
 
     const BlockState* state = mLevel->getBlockState(
         mTickCache, BlockPos(mX + (double)(mBbWidth * 0.5f), mY, mZ + (double)(mBbWidth * 0.5f)));
@@ -3566,6 +3729,11 @@ void LivingEntity::tick()
     {
         mFallFlyTicks = 0;
     }
+
+    bool lowered = isShieldLowered();
+    if (lowered && isBlocking() && !mWasShieldLowered && isShieldHit())
+        setShieldHit(false);
+    mWasShieldLowered = lowered;
 
     PIXEndNamedEvent();
 }
@@ -3735,7 +3903,6 @@ void LivingEntity::aiStep()
         mZd = 0.0;
     }
 
-
     if (isImmobile())
     {
         mJumping = false;
@@ -3757,7 +3924,6 @@ void LivingEntity::aiStep()
         MemSect(0);
     }
 
-
     if (mJumping)
     {
         if (isInWater())
@@ -3768,6 +3934,13 @@ void LivingEntity::aiStep()
         {
             jumpInLava();
         }
+#ifdef MINECRAFT_PC
+        else if (isInScaffolding() && !isDescendingScaffolding())
+        {
+            climbScaffolding();
+            mNoJumpDelay = 10;
+        }
+#endif
         else if (mOnGround && mNoJumpDelay == 0)
         {
             jumpFromGround();
@@ -3778,7 +3951,6 @@ void LivingEntity::aiStep()
     {
         mNoJumpDelay = 0;
     }
-
 
     mXxa = mXxa * 0.98f;
     mZza = mZza * 0.98f;
@@ -4029,6 +4201,11 @@ void LivingEntity::updatingUsingItem()
 
     if (getItemInHand(getUsedItemHand()) == mUseItem)
     {
+#ifdef MINECRAFT_PC
+        if (PcUpdate114Enabled())
+            mUseItem->getItem()->onUseTick(boost::static_pointer_cast<LivingEntity>(shared_from_this()), mLevel,
+                                           mUseItem, mUseItemRemaining);
+#endif
         int remaining = getUseItemRemainingTicks();
 
         if (remaining < 26 && (remaining & 3) == 0)
@@ -4040,6 +4217,11 @@ void LivingEntity::updatingUsingItem()
 
         if (mUseItemRemaining == 0 && !mLevel->mIsClientSide)
         {
+#ifdef MINECRAFT_PC
+            if (PcUpdate114Enabled())
+                mUseItem->getItem()->useTimeDepleted(mUseItem, mLevel,
+                                                     boost::static_pointer_cast<LivingEntity>(shared_from_this()));
+#endif
             completeUsingItem();
         }
     }
@@ -4187,6 +4369,11 @@ void LivingEntity::stopUsingItem()
 
     mUseItem = ItemInstance::EMPTY;
     mUseItemRemaining = 0;
+}
+
+not_null_ptr<ItemInstance> LivingEntity::getShieldItem()
+{
+    return ItemInstance::EMPTY;
 }
 
 bool LivingEntity::isBlocking()

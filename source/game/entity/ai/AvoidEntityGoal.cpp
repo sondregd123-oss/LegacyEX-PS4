@@ -24,6 +24,16 @@ AvoidEntityGoal::AvoidEntityGoal(PathfinderMob* mob, const std::type_info& avoid
     _init(mob, Predicates<boost::shared_ptr<Entity> >::alwaysTrue, maxDistance, walkSpeedModifier, sprintSpeedModifier);
 }
 
+AvoidEntityGoal::AvoidEntityGoal(PathfinderMob* mob, const std::type_info& avoidType,
+                                 const Predicate<boost::shared_ptr<Entity> >* selector, float maxDistance,
+                                 double walkSpeedModifier, double sprintSpeedModifier)
+    : Goal(),
+      mAvoidType(&avoidType),
+      mToAvoid()
+{
+    _init(mob, selector, maxDistance, walkSpeedModifier, sprintSpeedModifier);
+}
+
 AvoidEntityGoal::~AvoidEntityGoal()
 {
     if (mPath != NULL)

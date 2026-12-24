@@ -143,7 +143,6 @@ const Direction* Direction::fromVec3(const Vec3* vec)
     return UP;
 }
 
-
 const Direction* Direction::get(AxisDirection* axisDirection, Axis* axis)
 {
     for (std::vector<const Direction*>::iterator it = VALUES.begin(); it != VALUES.end(); ++it)
@@ -400,4 +399,15 @@ const Direction* Direction::Plane::getRandomDirection(Random& random)
 bool Direction::Plane::apply(const Direction* direction) const
 {
     return direction != NULL && direction->getAxis()->getPlane() == this;
+}
+
+const Direction* Direction::byName(const std::wstring& name)
+{
+    const Direction* directions[6] = {DOWN, UP, NORTH, SOUTH, WEST, EAST};
+    for (int i = 0; i < 6; ++i)
+    {
+        if (directions[i]->getName() == name)
+            return directions[i];
+    }
+    return NULL;
 }

@@ -24,6 +24,10 @@ public:
     virtual void defineSynchedData();
     void setProfession(int profession);
     int getProfession();
+    int getVillagerProfession();
+    int getBiomeId();
+    int getSkinId();
+    void setVillagerData(int profession, int biome, int skin);
     static void addDataWalkers(DataFixerUpper* fixer);
     bool isConverting();
     virtual void addAdditonalSaveData(CompoundTag* tag);
@@ -51,6 +55,8 @@ public:
 private:
     static const EntityDataAccessor<bool>* DATA_CONVERTING_ID;
     static const EntityDataAccessor<int>* DATA_PROFESSION_ID;
+    static const EntityDataAccessor<int>* DATA_BIOME_ID;
+    static const EntityDataAccessor<int>* DATA_SKIN_ID;
 
     int mConversionTime;
     std::wstring mConversionPlayer;

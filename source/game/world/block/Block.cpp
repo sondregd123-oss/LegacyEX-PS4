@@ -1,6 +1,7 @@
 #include "game/world/block/Block.hpp"
 #ifdef MINECRAFT_PC
 #include "platform/pc/PcModContent.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 #endif
 #include "game/core/StringIds.hpp"
 #include "game/core/Integer.hpp"
@@ -103,6 +104,24 @@
 #include "game/world/block/HugeMushroomBlock.hpp"
 #include "game/world/block/IceBlock.hpp"
 #include "game/world/block/LadderBlock.hpp"
+#include "game/world/block/LanternBlock.hpp"
+#include "game/world/block/LecternBlock.hpp"
+#include "game/world/block/CampfireBlock.hpp"
+#include "game/world/block/BambooBlock.hpp"
+#include "game/world/block/BambooSaplingBlock.hpp"
+#include "game/world/block/BarrelBlock.hpp"
+#include "game/world/block/WoodBlock.hpp"
+#include "game/world/block/ComposterBlock.hpp"
+#include "game/world/block/BellBlock.hpp"
+#include "game/world/block/CartographyTableBlock.hpp"
+#include "game/world/block/GrindstoneBlock.hpp"
+#include "game/world/block/LoomBlock.hpp"
+#include "game/world/block/StonecutterBlock.hpp"
+#include "game/world/block/ScaffoldingBlock.hpp"
+#include "game/world/block/SweetBerryBushBlock.hpp"
+#include "game/world/block/JigsawBlock.hpp"
+#include "game/world/block/BlastFurnaceBlock.hpp"
+#include "game/world/block/SmokerBlock.hpp"
 #include "game/world/block/LeverBlock.hpp"
 #include "game/world/block/LogBlock.hpp"
 #include "game/world/block/MagmaBlock.hpp"
@@ -300,6 +319,11 @@ void Block::_init(Material* material, const MaterialColor* materialColor)
     mTicking = false;
     mTranslucent = !material->blocksLight();
     mIcon = NULL;
+#ifdef MINECRAFT_PC
+    for (int face = 0; face < 6; face++)
+        mFaceIcons[face] = NULL;
+    mHasFaceTextures = false;
+#endif
     mBaseItemMaterial = 0;
     mBaseItemType = 0;
     mIsDoor = false;
@@ -495,6 +519,21 @@ Block* Block::setIconName(const std::wstring& iconName)
     return this;
 }
 
+#ifdef MINECRAFT_PC
+Block* Block::setFaceTextures(const std::wstring& down, const std::wstring& up, const std::wstring& north,
+                              const std::wstring& south, const std::wstring& west, const std::wstring& east)
+{
+    mFaceIconNames[0] = down;
+    mFaceIconNames[1] = up;
+    mFaceIconNames[2] = north;
+    mFaceIconNames[3] = south;
+    mFaceIconNames[4] = west;
+    mFaceIconNames[5] = east;
+    mHasFaceTextures = true;
+    return this;
+}
+#endif
+
 Block* Block::setSoundType(const SoundType* soundType)
 {
     mSoundType = soundType;
@@ -575,6 +614,11 @@ int Block::getLightEmission(const BlockState* state)
 }
 
 bool Block::ParticlesSurviveWithin()
+{
+    return false;
+}
+
+bool Block::canHoldHangingBlock(const BlockState* state)
 {
     return false;
 }
@@ -760,7 +804,7 @@ bool Block::isExceptionBlockForAttaching(Block* block)
     return (block != NULL
             && (dynamic_cast<ShulkerBoxBlock*>(block) != NULL || dynamic_cast<LeafBlock*>(block) != NULL
                 || dynamic_cast<TrapDoorBlock*>(block) != NULL))
-           || block == Blocks::cauldron || block == Blocks::turtle_egg;
+           || CauldronBlock::isCauldron(block) || block == Blocks::turtle_egg;
 }
 
 bool Block::isExceptionBlockForAttachingPlusPiston(Block* block)
@@ -808,6 +852,13 @@ bool Block::isPathfindable(LevelSource* levelSource, const BlockPos& pos)
 {
     return !mMaterial->blocksMotion();
 }
+
+#ifdef MINECRAFT_PC
+bool Block::isPathfindable(LevelSource* levelSource, const BlockPos&, const BlockPos& pos)
+{
+    return isPathfindable(levelSource, pos);
+}
+#endif
 
 EBlockRenderShape Block::getRenderShape(const BlockState* state)
 {
@@ -880,6 +931,13 @@ const BlockState* Block::getStrippedBlock(const BlockState* state)
 {
     return state;
 }
+
+#ifdef MINECRAFT_PC
+bool Block::isStrippable(const BlockState* state)
+{
+    return isStrippable();
+}
+#endif
 
 bool Block::liquidCanFlowIntoFromDirection(LevelSource* levelSource, const BlockPos& pos,
                                            const Direction* direction) const
@@ -1607,6 +1665,14 @@ std::wstring Block::getIconName()
 
 void Block::registerIcons(IconRegister* iconRegister)
 {
+#ifdef MINECRAFT_PC
+    if (mHasFaceTextures)
+    {
+        for (int face = 0; face < 6; face++)
+            mFaceIcons[face] = iconRegister->registerIcon(mFaceIconNames[face]);
+        return;
+    }
+#endif
     mIcon = iconRegister->registerIcon(getIconName());
 }
 
@@ -1663,6 +1729,10 @@ TextureAtlasSprite* Block::getTexture(LevelSource* levelSource, const BlockPos& 
 
 TextureAtlasSprite* Block::getTexture(const Direction* direction, const BlockState* state)
 {
+#ifdef MINECRAFT_PC
+    if (mHasFaceTextures)
+        return mFaceIcons[direction->get3DDataValue()];
+#endif
     return mIcon;
 }
 
@@ -1876,7 +1946,9 @@ void Block::staticCtor()
     NewLeafBlock::blockStaticCtor();
     NewLogBlock::blockStaticCtor();
     SandBlock::blockStaticCtor();
+#ifndef MINECRAFT_PC
     NewStoneSlabBlock::blockStaticCtor();
+#endif
     OldLeafBlock::blockStaticCtor();
     OldLogBlock::blockStaticCtor();
     PortalBlock::blockStaticCtor();
@@ -1895,6 +1967,9 @@ void Block::staticCtor()
     StainedGlassPaneBlock::blockStaticCtor();
     StairBlock::blockStaticCtor();
     StoneBlock::blockStaticCtor();
+#ifdef MINECRAFT_PC
+    NewStoneSlabBlock::blockStaticCtor();
+#endif
     StoneBrickBlock::blockStaticCtor();
     StoneSlabBlock::blockStaticCtor();
     TallGrassBlock::blockStaticCtor();
@@ -2475,6 +2550,18 @@ void Block::staticCtor()
                       ->setBaseItemTypeAndMaterial(12, 9)
                       ->disableMipmap());
 
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        registerBlock(323, L"stone_stairs",
+                      (new StairBlock(Block::byString(L"stone")->defaultBlockState()))
+                          ->setIconName(L"stairsStone")
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_STAIRS_STONE, IDS_DESC_STAIRS)
+                          ->setBaseItemTypeAndMaterial(16, 2));
+    }
+    else
+#endif
     registerBlock(67, L"stone_stairs",
                   (new StairBlock(cobblestone->defaultBlockState()))
                       ->setIconName(L"stairsStone")
@@ -3410,6 +3497,30 @@ void Block::staticCtor()
                       ->setNameAndDescriptionId(IDS_TILE_STAIRS_REDSANDSTONE, IDS_DESC_STAIRS_REDSANDSTONE)
                       ->setBaseItemTypeAndMaterial(16, 48));
 
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        registerBlock(181, L"double_stone_slab_3",
+                      (new FullNewStoneSlabBlock())
+                          ->setIconName(L"double_stone_slab_3")
+                          ->setDestroyTime(2.0f)
+                          ->setExplodeable(10.0f)
+                          ->setSoundType(SoundType::STONE)
+                          ->setNameAndDescriptionId(IDS_TILE_STONESLAB_REDSANDSTONE, IDS_DESC_SLAB_3)
+                          ->setBaseItemTypeAndMaterial(21, 48));
+
+        registerBlock(182, L"stone_slab_3",
+                      (new HalfNewStoneSlabBlock())
+                          ->setIconName(L"stone_slab_3")
+                          ->setDestroyTime(2.0f)
+                          ->setExplodeable(10.0f)
+                          ->setSoundType(SoundType::STONE)
+                          ->setNameAndDescriptionId(IDS_TILE_STONESLAB_REDSANDSTONE, IDS_DESC_SLAB_3)
+                          ->setBaseItemTypeAndMaterial(22, 48));
+    }
+    else
+    {
+#endif
     registerBlock(181, L"double_stone_slab2",
                   (new FullNewStoneSlabBlock())
                       ->setIconName(L"double_stone_slab2")
@@ -3427,6 +3538,9 @@ void Block::staticCtor()
                       ->setSoundType(SoundType::STONE)
                       ->setNameAndDescriptionId(IDS_TILE_STONESLAB_REDSANDSTONE, IDS_DESC_STONESLAB_REDSANDSTONE)
                       ->setBaseItemTypeAndMaterial(22, 48));
+#ifdef MINECRAFT_PC
+    }
+#endif
 
     registerBlock(183, L"spruce_fence_gate",
                   (new FenceGateBlock(L"planks_spruce", PlanksBlock::Variant::SPRUCE))
@@ -3610,6 +3724,30 @@ void Block::staticCtor()
                       ->setNameAndDescriptionId(IDS_TILE_PURPUR_STAIRS, IDS_DESC_PURPUR_STAIRS)
                       ->setBaseItemTypeAndMaterial(16, 62));
 
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        registerBlock(204, L"double_stone_slab_4",
+                      (new PurpurSlabBlockFull())
+                          ->setDestroyTime(2.0f)
+                          ->setIconName(L"purpur_block")
+                          ->setExplodeable(10.0f)
+                          ->setSoundType(SoundType::STONE)
+                          ->setNameAndDescriptionId(IDS_TILE_PURPUR_SLAB, IDS_DESC_SLAB_4)
+                          ->setBaseItemTypeAndMaterial(21, 62));
+
+        registerBlock(205, L"stone_slab_4",
+                      (new PurpurSlabBlockHalf())
+                          ->setDestroyTime(2.0f)
+                          ->setIconName(L"purpur_block")
+                          ->setExplodeable(10.0f)
+                          ->setSoundType(SoundType::STONE)
+                          ->setNameAndDescriptionId(IDS_TILE_PURPUR_SLAB, IDS_DESC_SLAB_4)
+                          ->setBaseItemTypeAndMaterial(22, 62));
+    }
+    else
+    {
+#endif
     registerBlock(204, L"purpur_double_slab",
                   (new PurpurSlabBlockFull())
                       ->setDestroyTime(2.0f)
@@ -3627,6 +3765,9 @@ void Block::staticCtor()
                       ->setSoundType(SoundType::STONE)
                       ->setNameAndDescriptionId(IDS_TILE_PURPUR_SLAB, IDS_DESC_PURPUR_SLAB)
                       ->setBaseItemTypeAndMaterial(22, 62));
+#ifdef MINECRAFT_PC
+    }
+#endif
 
     registerBlock(206, L"end_bricks",
                   (new BlockImpl(Material::STONE, MaterialColor::SAND))
@@ -3797,6 +3938,15 @@ void Block::staticCtor()
                       ->setNameAndDescriptionId(IDS_TILE_SHULKER_BOX_CYAN, IDS_TILE_SHULKER_BOX_DESC)
                       ->setBaseItemTypeAndMaterial(36, 70));
 
+#ifdef MINECRAFT_PC
+    registerBlock(PcUpdate114Enabled() ? 260 : 229, L"purple_shulker_box",
+                  (new ShulkerBoxBlock(DyeColor::PURPLE))
+                      ->setIconName(L"shulker_top")
+                      ->setDestroyTime(2.0f)
+                      ->setSoundType(SoundType::STONE)
+                      ->setNameAndDescriptionId(IDS_TILE_SHULKER_BOX_PURPLE, IDS_TILE_SHULKER_BOX_DESC)
+                      ->setBaseItemTypeAndMaterial(36, 70));
+#else
     registerBlock(229, L"purple_shulker_box",
                   (new ShulkerBoxBlock(DyeColor::PURPLE))
                       ->setIconName(L"shulker_top")
@@ -3804,6 +3954,7 @@ void Block::staticCtor()
                       ->setSoundType(SoundType::STONE)
                       ->setNameAndDescriptionId(IDS_TILE_SHULKER_BOX_PURPLE, IDS_TILE_SHULKER_BOX_DESC)
                       ->setBaseItemTypeAndMaterial(36, 70));
+#endif
 
     registerBlock(230, L"blue_shulker_box",
                   (new ShulkerBoxBlock(DyeColor::BLUE))
@@ -3812,6 +3963,19 @@ void Block::staticCtor()
                       ->setSoundType(SoundType::STONE)
                       ->setNameAndDescriptionId(IDS_TILE_SHULKER_BOX_BLUE, IDS_TILE_SHULKER_BOX_DESC)
                       ->setBaseItemTypeAndMaterial(36, 70));
+
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        registerBlock(229, L"undyed_shulker_box",
+                      (new ShulkerBoxBlock(NULL))
+                          ->setIconName(L"shulker_top")
+                          ->setDestroyTime(2.0f)
+                          ->setSoundType(SoundType::STONE)
+                          ->setNameAndDescriptionId(IDS_SHULKER_BOX, IDS_TILE_SHULKER_BOX_DESC)
+                          ->setBaseItemTypeAndMaterial(36, 70));
+    }
+#endif
 
     registerBlock(231, L"brown_shulker_box",
                   (new ShulkerBoxBlock(DyeColor::BROWN))
@@ -4272,6 +4436,30 @@ void Block::staticCtor()
                       ->sendBlockData(15)
                       ->setNameAndDescriptionId(IDS_TILE_BUTTON_SPRUCE, IDS_DESC_BUTTON));
 
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        registerBlock(311, L"double_stone_slab_2",
+                      (new PrismarineSlabBlockFull())
+                          ->setDestroyTime(2.0f)
+                          ->setIconName(L"prismarine_block")
+                          ->setExplodeable(10.0f)
+                          ->setSoundType(SoundType::STONE)
+                          ->setNameAndDescriptionId(IDS_TILE_SLAB_PRISMARINE, IDS_DESC_SLAB_2)
+                          ->setBaseItemTypeAndMaterial(21, 54));
+
+        registerBlock(312, L"stone_slab_2",
+                      (new PrismarineSlabBlockHalf())
+                          ->setDestroyTime(2.0f)
+                          ->setIconName(L"prismarine_block")
+                          ->setExplodeable(10.0f)
+                          ->setSoundType(SoundType::STONE)
+                          ->setNameAndDescriptionId(IDS_TILE_SLAB_PRISMARINE, IDS_DESC_SLAB_2)
+                          ->setBaseItemTypeAndMaterial(22, 54));
+    }
+    else
+    {
+#endif
     registerBlock(311, L"prismarine_double_slab",
                   (new PrismarineSlabBlockFull())
                       ->setDestroyTime(2.0f)
@@ -4289,62 +4477,433 @@ void Block::staticCtor()
                       ->setSoundType(SoundType::STONE)
                       ->setNameAndDescriptionId(IDS_TILE_SLAB_PRISMARINE, IDS_DESC_SLAB_PRISMARINE)
                       ->setBaseItemTypeAndMaterial(22, 54));
-
-    registerBlock(313, L"bark_spruce",
-                  (new RotatedPillarBlockImpl(Material::WOOD))
-                      ->setIconTopName(L"log_spruce")
-                      ->setIconName(L"log_spruce")
-                      ->setDestroyTime(2.0f)
-                      ->setSoundType(SoundType::WOOD)
-                      ->sendBlockData(15)
-                      ->setNameAndDescriptionId(IDS_TILE_LOG, IDS_DESC_LOG));
-
-    registerBlock(314, L"bark_birch",
-                  (new RotatedPillarBlockImpl(Material::WOOD))
-                      ->setIconTopName(L"log_birch")
-                      ->setIconName(L"log_birch")
-                      ->setDestroyTime(2.0f)
-                      ->setSoundType(SoundType::WOOD)
-                      ->sendBlockData(15)
-                      ->setNameAndDescriptionId(IDS_TILE_LOG, IDS_DESC_LOG));
-
-    registerBlock(315, L"bark_jungle",
-                  (new RotatedPillarBlockImpl(Material::WOOD))
-                      ->setIconTopName(L"log_jungle")
-                      ->setIconName(L"log_jungle")
-                      ->setDestroyTime(2.0f)
-                      ->setSoundType(SoundType::WOOD)
-                      ->sendBlockData(15)
-                      ->setNameAndDescriptionId(IDS_TILE_LOG, IDS_DESC_LOG));
-
-    registerBlock(316, L"bark_acacia",
-                  (new RotatedPillarBlockImpl(Material::WOOD))
-                      ->setIconTopName(L"log_acacia")
-                      ->setIconName(L"log_acacia")
-                      ->setDestroyTime(2.0f)
-                      ->setSoundType(SoundType::WOOD)
-                      ->sendBlockData(15)
-                      ->setNameAndDescriptionId(IDS_TILE_LOG, IDS_DESC_LOG));
-
-    registerBlock(317, L"bark_dark_oak",
-                  (new RotatedPillarBlockImpl(Material::WOOD))
-                      ->setIconTopName(L"log_big_oak")
-                      ->setIconName(L"log_big_oak")
-                      ->setDestroyTime(2.0f)
-                      ->setSoundType(SoundType::WOOD)
-                      ->sendBlockData(15)
-                      ->setNameAndDescriptionId(IDS_TILE_LOG, IDS_DESC_LOG));
-
-    registerBlock(318, L"bark_oak",
-                  (new RotatedPillarBlockImpl(Material::WOOD))
-                      ->setIconTopName(L"log_oak")
-                      ->setIconName(L"log_oak")
-                      ->setDestroyTime(2.0f)
-                      ->setSoundType(SoundType::WOOD)
-                      ->sendBlockData(15)
-                      ->setNameAndDescriptionId(IDS_TILE_LOG, IDS_DESC_LOG));
+#ifdef MINECRAFT_PC
+    }
+#endif
 
 #ifdef MINECRAFT_PC
+    if (!PcUpdate114Enabled())
+#endif
+    {
+        registerBlock(313, L"bark_spruce",
+                      (new RotatedPillarBlockImpl(Material::WOOD))
+                          ->setIconTopName(L"log_spruce")
+                          ->setIconName(L"log_spruce")
+                          ->setDestroyTime(2.0f)
+                          ->setSoundType(SoundType::WOOD)
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_LOG, IDS_DESC_LOG));
+
+        registerBlock(314, L"bark_birch",
+                      (new RotatedPillarBlockImpl(Material::WOOD))
+                          ->setIconTopName(L"log_birch")
+                          ->setIconName(L"log_birch")
+                          ->setDestroyTime(2.0f)
+                          ->setSoundType(SoundType::WOOD)
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_LOG, IDS_DESC_LOG));
+
+        registerBlock(315, L"bark_jungle",
+                      (new RotatedPillarBlockImpl(Material::WOOD))
+                          ->setIconTopName(L"log_jungle")
+                          ->setIconName(L"log_jungle")
+                          ->setDestroyTime(2.0f)
+                          ->setSoundType(SoundType::WOOD)
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_LOG, IDS_DESC_LOG));
+
+        registerBlock(316, L"bark_acacia",
+                      (new RotatedPillarBlockImpl(Material::WOOD))
+                          ->setIconTopName(L"log_acacia")
+                          ->setIconName(L"log_acacia")
+                          ->setDestroyTime(2.0f)
+                          ->setSoundType(SoundType::WOOD)
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_LOG, IDS_DESC_LOG));
+
+        registerBlock(317, L"bark_dark_oak",
+                      (new RotatedPillarBlockImpl(Material::WOOD))
+                          ->setIconTopName(L"log_big_oak")
+                          ->setIconName(L"log_big_oak")
+                          ->setDestroyTime(2.0f)
+                          ->setSoundType(SoundType::WOOD)
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_LOG, IDS_DESC_LOG));
+
+        registerBlock(318, L"bark_oak",
+                      (new RotatedPillarBlockImpl(Material::WOOD))
+                          ->setIconTopName(L"log_oak")
+                          ->setIconName(L"log_oak")
+                          ->setDestroyTime(2.0f)
+                          ->setSoundType(SoundType::WOOD)
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_LOG, IDS_DESC_LOG));
+    }
+
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        registerBlock(348, L"lectern",
+                      (new LecternBlock())
+                          ->setIconName(L"lectern_top")
+                          ->setDestroyTime(2.0f)
+                          ->setSoundType(SoundType::WOOD)
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_LECTERN, IDS_DESC_LECTERN)
+                          ->setBaseItemTypeAndMaterial(30, 1));
+        registerBlock(349, L"lantern",
+                      (new LanternBlock())
+                          ->setDestroyTime(5.0f)
+                          ->setLightEmission(1.0f)
+                          ->setSoundType(SoundType::LANTERN)
+                          ->setIconName(L"lantern_carried")
+                          ->setNameAndDescriptionId(IDS_TILE_LANTERN, IDS_DESC_LANTERN)
+                          ->disableMipmap()
+                          ->setBaseItemTypeAndMaterial(23, 3));
+        registerBlock(361, L"campfire",
+                      (new CampfireBlock())
+                          ->setDestroyTime(1.0f)
+                          ->setSoundType(SoundType::WOOD)
+                          ->setIconName(L"campfire_carried")
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_CAMPFIRE, IDS_DESC_CAMPFIRE)
+                          ->setBaseItemTypeAndMaterial(30, 1));
+        registerBlock(322, L"smoothstone",
+                      (new BlockImpl(Material::STONE))
+                          ->setDestroyTime(1.5f)
+                          ->setExplodeable(10.0f)
+                          ->setSoundType(SoundType::STONE)
+                          ->setIconName(L"stoneslab_top")
+                          ->setNameAndDescriptionId(IDS_TILE_SMOOTH_STONE, IDS_DESC_SMOOTH_STONE)
+                          ->setBaseItemTypeAndMaterial(14, 2));
+        registerBlock(352, L"blastfurnace",
+                      (new BlastFurnaceBlock(false))
+                          ->setDestroyTime(3.5f)
+                          ->setSoundType(SoundType::STONE)
+                          ->setIconName(L"blastfurnace")
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_BLAST_FURNACE, IDS_DESC_BLAST_FURNACE)
+                          ->setBaseItemTypeAndMaterial(30, 2));
+        registerBlock(353, L"lit_blastfurnace",
+                      (new BlastFurnaceBlock(true))
+                          ->setDestroyTime(3.5f)
+                          ->setSoundType(SoundType::STONE)
+                          ->setIconName(L"blastfurnace")
+                          ->setLightEmission(0.875f)
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_BLAST_FURNACE, IDS_DESC_BLAST_FURNACE));
+        registerBlock(355, L"smoker",
+                      (new SmokerBlock(false))
+                          ->setDestroyTime(3.5f)
+                          ->setSoundType(SoundType::STONE)
+                          ->setIconName(L"smoker")
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_SMOKER, IDS_DESC_SMOKER)
+                          ->setBaseItemTypeAndMaterial(30, 2));
+        registerBlock(356, L"lit_smoker",
+                      (new SmokerBlock(true))
+                          ->setDestroyTime(3.5f)
+                          ->setSoundType(SoundType::STONE)
+                          ->setIconName(L"smoker")
+                          ->setLightEmission(0.875f)
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_SMOKER, IDS_DESC_SMOKER));
+        registerBlock(362, L"barrel",
+                      (new BarrelBlock())
+                          ->setDestroyTime(2.5f)
+                          ->setSoundType(SoundType::WOOD)
+                          ->setIconName(L"barrel_top_open")
+                          ->setNameAndDescriptionId(IDS_TILE_BARREL, IDS_DESC_BARREL)
+                          ->setBaseItemTypeAndMaterial(36, 1));
+        registerBlock(313, L"wood",
+                      (new WoodBlock())
+                          ->setDestroyTime(2.0f)
+                          ->setSoundType(SoundType::WOOD)
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_LOG, IDS_DESC_LOG)
+                          ->setBaseItemTypeAndMaterial(50, 1));
+        Block* fletchingTable = new Block(Material::WOOD);
+        fletchingTable->DerivedInit();
+        registerBlock(357, L"fletching_table",
+                      fletchingTable->setDestroyTime(2.5f)
+                          ->setSoundType(SoundType::WOOD)
+                          ->setFaceTextures(L"planks_birch", L"fletcher_table_top", L"fletcher_table_side1",
+                                            L"fletcher_table_side1", L"fletcher_table_side2",
+                                            L"fletcher_table_side2")
+                          ->setNameAndDescriptionId(IDS_FLETCHING_TABLE, IDS_DESC_FLETCHING_TABLE)
+                          ->setBaseItemTypeAndMaterial(30, 1));
+        Block* smithingTable = new Block(Material::WOOD);
+        smithingTable->DerivedInit();
+        registerBlock(358, L"smithing_table",
+                      smithingTable->setDestroyTime(2.5f)
+                          ->setSoundType(SoundType::WOOD)
+                          ->setFaceTextures(L"smithing_table_bottom", L"smithing_table_top", L"smithing_table_front",
+                                            L"smithing_table_front", L"smithing_table_side", L"smithing_table_side")
+                          ->setNameAndDescriptionId(IDS_SMITHING_TABLE, IDS_DESC_SMITHING_TABLE)
+                          ->setBaseItemTypeAndMaterial(30, 1));
+        registerBlock(347, L"lava_cauldron",
+                      (new CauldronBlock())
+                          ->setIconName(L"cauldron")
+                          ->setDestroyTime(2.0f)
+                          ->setLightEmission(1.0f)
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_CAULDRON, IDS_DESC_CAULDRON));
+        registerBlock(351, L"composter",
+                      (new ComposterBlock())
+                          ->setIconName(L"composter")
+                          ->setDestroyTime(2.0f)
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_COMPOSTER, IDS_DESC_COMPOSTER)
+                          ->setBaseItemTypeAndMaterial(26, 1));
+        registerBlock(354, L"bell",
+                      (new BellBlock())
+                          ->setDestroyTime(1.0f)
+                          ->setSoundType(SoundType::METAL)
+                          ->setIconName(L"bell_side")
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_BELL, IDS_DESC_BELL));
+        registerBlock(67, L"cobblestone_stairs",
+                      (new StairBlock(cobblestone->defaultBlockState()))
+                          ->setIconName(L"stairs_cobblestone")
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_STAIRS_COBBLESTONE, IDS_DESC_STAIRS)
+                          ->setBaseItemTypeAndMaterial(16, 2));
+        registerBlock(324, L"mossy_cobblestone_stairs",
+                      (new StairBlock(Block::byString(L"mossy_cobblestone")->defaultBlockState()))
+                          ->setIconName(L"stairs_mossy_cobblestone")
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_STAIRS_COBBLESTONE_MOSSY, IDS_DESC_STAIRS)
+                          ->setBaseItemTypeAndMaterial(16, 2));
+        registerBlock(325, L"andesite_stairs",
+                      (new StairBlock(Block::byString(L"stone")->defaultBlockState()->setValue(
+                          StoneBlock::VARIANT, StoneBlock::Variant::ANDESITE)))
+                          ->setIconName(L"stairs_andesite")
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_STAIRS_ANDESITE, IDS_DESC_STAIRS)
+                          ->setBaseItemTypeAndMaterial(16, 2));
+        registerBlock(326, L"diorite_stairs",
+                      (new StairBlock(Block::byString(L"stone")->defaultBlockState()->setValue(
+                          StoneBlock::VARIANT, StoneBlock::Variant::DIORITE)))
+                          ->setIconName(L"stairs_diorite")
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_STAIRS_DIORITE, IDS_DESC_STAIRS)
+                          ->setBaseItemTypeAndMaterial(16, 2));
+        registerBlock(327, L"granite_stairs",
+                      (new StairBlock(Block::byString(L"stone")->defaultBlockState()->setValue(
+                          StoneBlock::VARIANT, StoneBlock::Variant::GRANITE)))
+                          ->setIconName(L"stairs_granite")
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_STAIRS_GRANITE, IDS_DESC_STAIRS)
+                          ->setBaseItemTypeAndMaterial(16, 2));
+        registerBlock(328, L"smooth_andesite_stairs",
+                      (new StairBlock(Block::byString(L"stone")->defaultBlockState()->setValue(
+                          StoneBlock::VARIANT, StoneBlock::Variant::SMOOTH_ANDESITE)))
+                          ->setIconName(L"stairs_smooth_andesite")
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_STAIRS_ANDESITE_SMOOTH, IDS_DESC_STAIRS)
+                          ->setBaseItemTypeAndMaterial(16, 31));
+        registerBlock(329, L"smooth_diorite_stairs",
+                      (new StairBlock(Block::byString(L"stone")->defaultBlockState()->setValue(
+                          StoneBlock::VARIANT, StoneBlock::Variant::SMOOTH_DIORITE)))
+                          ->setIconName(L"stairs_smooth_diorite")
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_STAIRS_DIORITE_SMOOTH, IDS_DESC_STAIRS)
+                          ->setBaseItemTypeAndMaterial(16, 31));
+        registerBlock(330, L"smooth_granite_stairs",
+                      (new StairBlock(Block::byString(L"stone")->defaultBlockState()->setValue(
+                          StoneBlock::VARIANT, StoneBlock::Variant::SMOOTH_GRANITE)))
+                          ->setIconName(L"stairs_smooth_granite")
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_STAIRS_GRANITE_SMOOTH, IDS_DESC_STAIRS)
+                          ->setBaseItemTypeAndMaterial(16, 31));
+        registerBlock(331, L"smooth_quartz_stairs",
+                      (new StairBlock(quartzBlock->defaultBlockState()->setValue(
+                          QuartzBlock::VARIANT, QuartzBlock::Variant::SMOOTH114)))
+                          ->setIconName(L"stairs_smooth_quartz")
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_STAIRS_QUARTZ_SMOOTH, IDS_DESC_STAIRS)
+                          ->setBaseItemTypeAndMaterial(16, 45));
+        registerBlock(332, L"mossy_stone_brick_stairs",
+                      (new StairBlock(stonebrick->getBlockState(StoneBrickBlock::MOSSY_META)))
+                          ->setIconName(L"stairs_mossy_stone_brick")
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_STAIRS_STONE_BRICK_MOSSY, IDS_DESC_STAIRS)
+                          ->setBaseItemTypeAndMaterial(16, 2));
+        registerBlock(333, L"smooth_sandstone_stairs",
+                      (new StairBlock(sandstone->defaultBlockState()->setValue(
+                          SandStoneBlock::TYPE, SandStoneBlock::SMOOTH114)))
+                          ->setIconName(L"stairs_smooth_sandstone")
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_STAIRS_SANDSTONE_SMOOTH, IDS_DESC_STAIRS)
+                          ->setBaseItemTypeAndMaterial(16, 2));
+        registerBlock(334, L"smooth_red_sandstone_stairs",
+                      (new StairBlock(redSandstone->defaultBlockState()->setValue(
+                          RedSandStoneBlock::TYPE, RedSandStoneBlock::Variant::SMOOTH114)))
+                          ->setIconName(L"stairs_smooth_red_sandstone")
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_STAIRS_RED_SANDSTONE_SMOOTH, IDS_DESC_STAIRS)
+                          ->setBaseItemTypeAndMaterial(16, 48));
+        registerBlock(335, L"red_nether_brick_stairs",
+                      (new StairBlock(Block::byString(L"red_nether_brick")->defaultBlockState()))
+                          ->setIconName(L"stairs_red_nether_brick")
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_STAIRS_RED_NETHER_BRICK, IDS_DESC_STAIRS)
+                          ->setBaseItemTypeAndMaterial(16, 32));
+        registerBlock(336, L"end_brick_stairs",
+                      (new StairBlock(Block::byString(L"end_bricks")->defaultBlockState()))
+                          ->setIconName(L"stairs_end_brick")
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_STAIRS_ENDSTONE_BRICK, IDS_DESC_STAIRS)
+                          ->setBaseItemTypeAndMaterial(16, 54));
+        registerBlock(350, L"loom",
+                      (new LoomBlock())
+                          ->setIconName(L"loom_top")
+                          ->setDestroyTime(2.5f)
+                          ->setNameAndDescriptionId(IDS_TILE_LOOM, IDS_DESC_LOOM)
+                          ->setBaseItemTypeAndMaterial(30, 1)
+                          ->setSoundType(SoundType::WOOD));
+        registerBlock(359, L"grindstone",
+                      (new GrindstoneBlock())
+                          ->setIconName(L"grindstone")
+                          ->setDestroyTime(2.0f)
+                          ->setExplodeable(10.0f)
+                          ->setSoundType(SoundType::STONE)
+                          ->setNameAndDescriptionId(IDS_TILE_GRINDSTONE, IDS_DESC_GRINDSTONE)
+                          ->setBaseItemTypeAndMaterial(30, 2));
+        registerBlock(360, L"stonecutter2",
+                      (new StonecutterBlock())
+                          ->setDestroyTime(3.5f)
+                          ->setExplodeable(10.0f)
+                          ->setSoundType(SoundType::STONE)
+                          ->setIconName(L"stone")
+                          ->setNameAndDescriptionId(IDS_TILE_STONECUTTER, IDS_DESC_STONECUTTER)
+                          ->setBaseItemTypeAndMaterial(30, 2));
+        registerBlock(364, L"cartography_table",
+                      (new CartographyTableBlock())
+                          ->setDestroyTime(2.5f)
+                          ->setSoundType(SoundType::WOOD)
+                          ->setIconName(L"cartography_table_top")
+                          ->setNameAndDescriptionId(IDS_TILE_CARTOGRAPHY_TABLE, IDS_DESC_CARTOGRAPHY_TABLE)
+                          ->setBaseItemTypeAndMaterial(30, 1));
+        registerBlock(365, L"jigsaw",
+                      (new JigsawBlock())
+                          ->setIconName(L"jigsaw_side")
+                          ->setIndestructible()
+                          ->setExplodeable(6000000.0f)
+                          ->setNameAndDescriptionId(-1, -1));
+        registerBlock(363, L"sweet_berry_bush",
+                      (new SweetBerryBushBlock())
+                          ->setDestroyTime(0.2f)
+                          ->setIconName(L"berry_bush_full_berries")
+                          ->setNameAndDescriptionId(IDS_TILE_SWEET_BERRY_BUSH, IDS_DESC_SWEET_BERRY_BUSH)
+                          ->setBaseItemTypeAndMaterial(30, 1)
+                          ->setSoundType(SoundType::SWEET_BERRY_BUSH)
+                          ->disableMipmap());
+        registerBlock(319, L"bamboo",
+                      (new BambooBlock())
+                          ->setIconName(L"bamboo_stem")
+                          ->setDestroyTime(2.0f)
+                          ->setSoundType(SoundType::BAMBOO)
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_BAMBOO, IDS_DESC_BAMBOO));
+        registerBlock(320, L"scaffolding",
+                      (new ScaffoldingBlock())
+                          ->setIconName(L"scaffolding")
+                          ->setDestroyTime(0.6f)
+                          ->setSoundType(SoundType::SCAFFOLDING)
+                          ->setExplodeable(1.5f)
+                          ->setBaseItemTypeAndMaterial(48, 1)
+                          ->setNameAndDescriptionId(IDS_TILE_SCAFFOLDING, IDS_DESC_SCAFFOLDING));
+        registerBlock(321, L"bamboo_sapling",
+                      (new BambooSaplingBlock())
+                          ->setIconName(L"bamboo_sapling")
+                          ->setDestroyTime(0.0f)
+                          ->setSoundType(SoundType::BAMBOO_SAPLING)
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_BAMBOO_SAPLING, IDS_DESC_BAMBOO_SAPLING)
+                          ->disableMipmap());
+        registerBlock(337, L"standing_sign_spruce",
+                      (new StandingSignBlock(1))
+                          ->setDestroyTime(1.0f)
+                          ->setSoundType(SoundType::WOOD)
+                          ->setIconName(L"spruce_sign")
+                          ->setNotCollectStatistics()
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_SIGN_SPRUCE, IDS_DESC_SIGN));
+        registerBlock(338, L"standing_sign_birch",
+                      (new StandingSignBlock(2))
+                          ->setDestroyTime(1.0f)
+                          ->setSoundType(SoundType::WOOD)
+                          ->setIconName(L"birch_sign")
+                          ->setNotCollectStatistics()
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_SIGN_BIRCH, IDS_DESC_SIGN));
+        registerBlock(339, L"standing_sign_acacia",
+                      (new StandingSignBlock(4))
+                          ->setDestroyTime(1.0f)
+                          ->setSoundType(SoundType::WOOD)
+                          ->setIconName(L"acacia_sign")
+                          ->setNotCollectStatistics()
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_SIGN_ACACIA, IDS_DESC_SIGN));
+        registerBlock(340, L"standing_sign_jungle",
+                      (new StandingSignBlock(3))
+                          ->setDestroyTime(1.0f)
+                          ->setSoundType(SoundType::WOOD)
+                          ->setIconName(L"jungle_sign")
+                          ->setNotCollectStatistics()
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_SIGN_JUNGLE, IDS_DESC_SIGN));
+        registerBlock(341, L"standing_sign_dark_oak",
+                      (new StandingSignBlock(5))
+                          ->setDestroyTime(1.0f)
+                          ->setSoundType(SoundType::WOOD)
+                          ->setIconName(L"dark_oak_sign")
+                          ->setNotCollectStatistics()
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_SIGN_DARK_OAK, IDS_DESC_SIGN));
+        registerBlock(342, L"wall_sign_spruce",
+                      (new WallSignBlock(1))
+                          ->setDestroyTime(1.0f)
+                          ->setSoundType(SoundType::WOOD)
+                          ->setIconName(L"spruce_sign")
+                          ->setNotCollectStatistics()
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_SIGN_SPRUCE, IDS_DESC_SIGN));
+        registerBlock(343, L"wall_sign_birch",
+                      (new WallSignBlock(2))
+                          ->setDestroyTime(1.0f)
+                          ->setSoundType(SoundType::WOOD)
+                          ->setIconName(L"birch_sign")
+                          ->setNotCollectStatistics()
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_SIGN_BIRCH, IDS_DESC_SIGN));
+        registerBlock(344, L"wall_sign_acacia",
+                      (new WallSignBlock(4))
+                          ->setDestroyTime(1.0f)
+                          ->setSoundType(SoundType::WOOD)
+                          ->setIconName(L"acacia_sign")
+                          ->setNotCollectStatistics()
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_SIGN_ACACIA, IDS_DESC_SIGN));
+        registerBlock(345, L"wall_sign_jungle",
+                      (new WallSignBlock(3))
+                          ->setDestroyTime(1.0f)
+                          ->setSoundType(SoundType::WOOD)
+                          ->setIconName(L"jungle_sign")
+                          ->setNotCollectStatistics()
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_SIGN_JUNGLE, IDS_DESC_SIGN));
+        registerBlock(346, L"wall_sign_dark_oak",
+                      (new WallSignBlock(5))
+                          ->setDestroyTime(1.0f)
+                          ->setSoundType(SoundType::WOOD)
+                          ->setIconName(L"dark_oak_sign")
+                          ->setNotCollectStatistics()
+                          ->sendBlockData(15)
+                          ->setNameAndDescriptionId(IDS_TILE_SIGN_DARK_OAK, IDS_DESC_SIGN));
+    }
+
     PcModContentRegisterBlocks();
 #endif
     const boost::unordered_map<ResourceLocation, Block*>& registry = blockRegistry->keySet();

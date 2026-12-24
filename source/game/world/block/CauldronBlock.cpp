@@ -13,6 +13,7 @@
 #include "game/item/Potions.hpp"
 #include "game/server/ServerPlayer.hpp"
 #include "game/world/block/BannerBlockEntity.hpp"
+#include "game/item/BannerItem.hpp"
 #include "game/client/render/ParticleType.hpp"
 #include "game/core/Direction.hpp"
 #include "game/core/IconRegister.hpp"
@@ -38,12 +39,17 @@
 #include "game/world/block/IntegerProperty.hpp"
 #include "game/world/block/TypedBoxed.hpp"
 #include "game/world/generation/MultiPlayerLevel.hpp"
+#include "game/world/block/TrapDoorBlock.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 #include <algorithm>
 
 const std::wstring CauldronBlock::TEXTURE_INNER = L"cauldron_inner";
 const std::wstring CauldronBlock::TEXTURE_BOTTOM = L"cauldron_bottom";
 const std::wstring CauldronBlock::TEXTURE_WATER = L"cauldron_water";
+const std::wstring CauldronBlock::TEXTURE_LAVA = L"lava";
 static const AABB* AABB_LEGS = AABB::newPermanent(0.0, 0.0, 0.0, 1.0, 0.3125, 1.0);
 static const AABB* AABB_WALL_NORTH = AABB::newPermanent(0.0, 0.0, 0.0, 1.0, 1.0, 0.125);
 static const AABB* AABB_WALL_SOUTH = AABB::newPermanent(0.0, 0.0, 0.875, 1.0, 1.0, 1.0);
@@ -51,6 +57,43 @@ static const AABB* AABB_WALL_EAST = AABB::newPermanent(0.875, 0.0, 0.125, 1.0, 1
 static const AABB* AABB_WALL_WEST = AABB::newPermanent(0.0, 0.0, 0.125, 0.125, 1.0, 0.875);
 AbstractProperty<int>* CauldronBlock::LEVEL = static_cast<AbstractProperty<int>*>(
     IntegerProperty::create(L"level", 0, 6));
+AbstractProperty<int>* CauldronBlock::LIQUID_TYPE = static_cast<AbstractProperty<int>*>(
+    IntegerProperty::create(L"liquid_type", 0, 1));
+
+static bool lavaCauldronsEnabled()
+{
+#ifdef MINECRAFT_PC
+    return PcUpdate114Enabled();
+#else
+    return false;
+#endif
+}
+
+int CauldronBlock::getLiquidType(const BlockState* state)
+{
+    if (!lavaCauldronsEnabled())
+        return 0;
+    return state->getValue(LIQUID_TYPE);
+}
+
+bool CauldronBlock::isCauldron(Block* block)
+{
+    return block != NULL && (block == Blocks::cauldron || block == Blocks::lava_cauldron);
+}
+
+bool CauldronBlock::hasWaterAbove(Level* level, const BlockPos& pos)
+{
+    BlockPos above = pos.above();
+    if (level->getLiquidBlock(above)->mMaterial != Material::WATER)
+        return false;
+    return dynamic_cast<TrapDoorBlock*>(level->getBlock(above)) == NULL;
+}
+
+void CauldronBlock::resetContents(boost::shared_ptr<CauldronBlockEntity> cauldron)
+{
+    cauldron->setPotionId(L"");
+    cauldron->setCustomColor(0);
+}
 
 CauldronBlock::CauldronBlock() : BaseEntityBlock(Material::METAL, MaterialColor::STONE)
 {
@@ -94,7 +137,7 @@ void CauldronBlock::entityInside(Level* level, const BlockPos& pos, const BlockS
 {
     int waterLevel = state->getValue(LEVEL);
     float waterTop = ((float)(waterLevel * 2) + 5.0f) * 0.0625f + (float)pos.y;
-    if (!level->mIsClientSide && entity->isOnFire() && 0 < waterLevel)
+    if (getLiquidType(state) != 1 && !level->mIsClientSide && entity->isOnFire() && 0 < waterLevel)
     {
         if (entity->mBoundingBox->mMinY <= (double)waterTop)
         {
@@ -161,14 +204,76 @@ bool CauldronBlock::use(Level* level, const BlockPos& pos, const BlockState* sta
         return true;
 
     int waterLevel = state->getValue(LEVEL);
+    int liquidType = getLiquidType(state);
     bool full = waterLevel >= 6;
     bool empty = waterLevel == 0;
     bool hasPotion = !empty && cauldron->getPotionId().compare(L"") != 0;
-    bool hasWater = !empty && !hasPotion;
+    bool hasWater = !empty && !hasPotion && liquidType == 0;
     bool hasClearWater = hasWater && !cauldron->mHasCustomColor;
     bool used = false;
 
+    if (lavaCauldronsEnabled() && hasWaterAbove(level, pos))
+    {
+        bool wasFullOfClearWater = full && hasClearWater;
+        resetContents(cauldron);
+        setWaterLevel(level, pos, state, 5, 0);
+        setWaterLevel(level, pos, state, 6, 0);
+        full = true;
+        if (!wasFullOfClearWater)
+            spawnCauldronEvent(level, state, pos, LevelEvent::CAULDRON_FILL_WATER);
+    }
+
     Item* item = itemInstance->getItem();
+    if (lavaCauldronsEnabled() && item == Items::lavaBucket)
+    {
+        if (hasWaterAbove(level, pos))
+            setWaterLevel(level, pos, state, 6, 0);
+        if (empty || liquidType != 0)
+        {
+            if (full)
+                return true;
+            if (!player->mAbilities.mInstabuild)
+                useInventory(player, itemInstance, not_null_ptr<ItemInstance>(new ItemInstance(Items::bucket)), 1);
+            resetContents(cauldron);
+            setWaterLevel(level, pos, state, 5, 1);
+            setWaterLevel(level, pos, state, 6, 1);
+            spawnCauldronEvent(level, state, pos, LevelEvent::CAULDRON_FILL_LAVA);
+            return true;
+        }
+        if (!hasWater && !hasPotion)
+            return false;
+        if (hasWaterAbove(level, pos))
+            return true;
+        if (!player->mAbilities.mInstabuild)
+            useInventory(player, itemInstance, not_null_ptr<ItemInstance>(new ItemInstance(Items::bucket)), 1);
+        explodeCauldronContents(level, state, pos);
+        if (hasWaterAbove(level, pos))
+            setWaterLevel(level, pos, state, 6, 0);
+        return true;
+    }
+    if (lavaCauldronsEnabled() && item == Items::bucket)
+    {
+        if (!full || hasPotion)
+            return false;
+        if (hasWater)
+        {
+            useInventory(player, itemInstance, not_null_ptr<ItemInstance>(new ItemInstance(Items::waterBucket)), 1);
+            spawnCauldronEvent(level, state, pos, LevelEvent::CAULDRON_TAKE_WATER);
+            used = true;
+        }
+        else if (liquidType != 0)
+        {
+            useInventory(player, itemInstance, not_null_ptr<ItemInstance>(new ItemInstance(Items::lavaBucket)), 1);
+            spawnCauldronEvent(level, state, pos, LevelEvent::CAULDRON_TAKE_LAVA);
+            used = true;
+        }
+        resetContents(cauldron);
+        setWaterLevel(level, pos, state, 0, 0);
+        if (hasWaterAbove(level, pos))
+            setWaterLevel(level, pos, state, 6, 0);
+        return used;
+    }
+
     if (item == Items::waterBucket)
     {
         if (hasWater || empty)
@@ -189,7 +294,7 @@ bool CauldronBlock::use(Level* level, const BlockPos& pos, const BlockState* sta
                 return true;
             }
         }
-        else if (hasPotion)
+        else if (hasPotion || liquidType != 0)
         {
             if (!player->mAbilities.mInstabuild)
                 useInventory(player, itemInstance, not_null_ptr<ItemInstance>(new ItemInstance(Items::bucket)), 1);
@@ -211,6 +316,8 @@ bool CauldronBlock::use(Level* level, const BlockPos& pos, const BlockState* sta
     }
     else if (item == Items::glassBottle && waterLevel >= 2)
     {
+        if (!hasWater && !hasPotion && liquidType != 0)
+            return true;
         if (hasWater)
         {
             not_null_ptr<ItemInstance> waterPotion(new ItemInstance(Items::potion));
@@ -272,7 +379,7 @@ bool CauldronBlock::use(Level* level, const BlockPos& pos, const BlockState* sta
                     used = true;
                 }
             }
-            else if (hasPotion)
+            else if (hasPotion || liquidType != 0)
             {
                 if (!player->mAbilities.mInstabuild)
                     useInventory(player, itemInstance,
@@ -378,7 +485,11 @@ bool CauldronBlock::use(Level* level, const BlockPos& pos, const BlockState* sta
             spawnCauldronEvent(level, state, pos, LevelEvent::CAULDRON_ADD_DYE);
             used = true;
         }
-        else if (item == Items::banner && BannerBlockEntity::getPatternCount(itemInstance) > 0 && !level->mIsClientSide)
+        else if (item == Items::banner && BannerBlockEntity::getPatternCount(itemInstance) > 0 && !level->mIsClientSide
+#ifdef MINECRAFT_PC
+                 && BannerItem::isPlainBanner(itemInstance)
+#endif
+                )
         {
             not_null_ptr<ItemInstance> banner = itemInstance->copy();
             banner->setCount(1);
@@ -407,9 +518,19 @@ bool CauldronBlock::use(Level* level, const BlockPos& pos, const BlockState* sta
     return used;
 }
 
-void CauldronBlock::setWaterLevel(Level* level, const BlockPos& pos, const BlockState* state, int value)
+void CauldronBlock::setWaterLevel(Level* level, const BlockPos& pos, const BlockState* state, int value,
+                                  int liquidType)
 {
-    level->setBlock(pos, state->setValue(LEVEL, Mth::clamp(value, 0, 6)), Block::UPDATE_CLIENTS, false);
+    if (!lavaCauldronsEnabled())
+    {
+        level->setBlock(pos, state->setValue(LEVEL, Mth::clamp(value, 0, 6)), Block::UPDATE_CLIENTS, false);
+        level->updateNeighbourForOutputSignal(pos, this);
+        return;
+    }
+    Block* target = liquidType == 1 ? static_cast<Block*>(Blocks::lava_cauldron) : static_cast<Block*>(Blocks::cauldron);
+    const BlockState* newState = target->defaultBlockState()->setValue(LEVEL, Mth::clamp(value, 0, 6));
+    newState = newState->setValue(LIQUID_TYPE, liquidType);
+    level->setBlock(pos, newState, Block::UPDATE_CLIENTS, false);
     level->updateNeighbourForOutputSignal(pos, this);
 }
 void CauldronBlock::handleRain(Level* level, const BlockPos& pos)
@@ -450,11 +571,15 @@ int CauldronBlock::getAnalogOutputSignal(const BlockState* state, Level*, const 
 
 const BlockState* CauldronBlock::getBlockState(int data)
 {
+    if (lavaCauldronsEnabled())
+        return defaultBlockState()->setValue(LEVEL, data % 8)->setValue(LIQUID_TYPE, data / 8);
     return defaultBlockState()->setValue(LEVEL, data);
 }
 
 int CauldronBlock::convertBlockStateToLegacyData(const BlockState* state)
 {
+    if (getLiquidType(state) == 1)
+        return state->getValue(LEVEL) + 8;
     return state->getValue(LEVEL);
 }
 
@@ -469,10 +594,11 @@ unsigned int CauldronBlock::GetInteractTooltip(const BlockTooltipDataHolder& dat
 
     boost::shared_ptr<CauldronBlockEntity> cauldron = boost::static_pointer_cast<CauldronBlockEntity>(blockEntity);
     int waterLevel = data.m_pBlockState->getValue(LEVEL);
+    int liquidType = getLiquidType(data.m_pBlockState);
     bool full = waterLevel >= 6;
     bool empty = waterLevel == 0;
     bool hasPotion = !empty && cauldron->getPotionId().compare(L"") != 0;
-    bool hasWater = !empty && !hasPotion;
+    bool hasWater = !empty && !hasPotion && liquidType == 0;
     bool hasClearWater = hasWater && !cauldron->mHasCustomColor;
     int defaultTooltip = Block::GetInteractTooltip(data);
 
@@ -492,13 +618,25 @@ unsigned int CauldronBlock::GetInteractTooltip(const BlockTooltipDataHolder& dat
             if (!full)
                 return IDS_TOOLTIPS_FILL;
         }
-        else if (hasPotion)
+        else if (hasPotion || liquidType != 0)
         {
             return IDS_TOOLTIPS_MIX;
         }
         return IDS_NONE;
+    case ItemId::LAVA_BUCKET:
+        if (!lavaCauldronsEnabled() || !data.m_bUseBlock || !data.m_bCanPlace
+            || data.m_eInteractionResult == InteractionResult::eInteractionResult_Fail
+            || defaultTooltip != IDS_TOOLTIPS_EMPTY)
+        {
+            return defaultTooltip;
+        }
+        if (empty || liquidType != 0)
+            return full ? IDS_NONE : IDS_TOOLTIPS_FILL;
+        if (hasWater || hasPotion)
+            return IDS_TOOLTIPS_MIX;
+        return IDS_NONE;
     case ItemId::BUCKET:
-        if (data.m_bUseBlock && data.m_bCanPlace && full && hasWater)
+        if (data.m_bUseBlock && data.m_bCanPlace && full && (hasWater || liquidType != 0))
             return IDS_TOOLTIPS_COLLECT;
         return IDS_NONE;
     case ItemId::FISH_BUCKET:
@@ -609,8 +747,8 @@ bool CauldronBlock::canProvideSupport(const BlockState*, const Direction* direct
 
 BlockStateDefinition* CauldronBlock::createBlockStateDefinition()
 {
-    static const Property* properties[] = {LEVEL};
-    return new BlockStateDefinition(this, properties, 1);
+    static const Property* properties[] = {LEVEL, LIQUID_TYPE};
+    return new BlockStateDefinition(this, properties, lavaCauldronsEnabled() ? 2 : 1);
 }
 
 bool CauldronBlock::isPathfindable(LevelSource*, const BlockPos&)
@@ -643,6 +781,7 @@ void CauldronBlock::registerIcons(IconRegister* icons)
     mBottomIcon = icons->registerIcon(L"cauldron_bottom");
     mIcon = icons->registerIcon(L"cauldron_side");
     mWaterIcon = icons->registerIcon(L"cauldron_water");
+    mLavaIcon = lavaCauldronsEnabled() ? icons->registerIcon(TEXTURE_LAVA) : NULL;
 }
 TextureAtlasSprite* CauldronBlock::getTexture(const std::wstring& name)
 {
@@ -652,6 +791,8 @@ TextureAtlasSprite* CauldronBlock::getTexture(const std::wstring& name)
         return static_cast<CauldronBlock*>(Blocks::cauldron)->mBottomIcon;
     if (name == TEXTURE_WATER)
         return static_cast<CauldronBlock*>(Blocks::cauldron)->mWaterIcon;
+    if (name == TEXTURE_LAVA)
+        return static_cast<CauldronBlock*>(Blocks::cauldron)->mLavaIcon;
     return NULL;
 }
 EBlockRenderShape CauldronBlock::getRenderShape(const BlockState*)
@@ -663,7 +804,7 @@ void CauldronBlock::spawnPotionParticles(Level* level, double x, double y, doubl
                                          int count)
 {
     const BlockState* state = level->getBlockState(BlockPos(x, y, z));
-    if (state->getBlock() != Blocks::cauldron)
+    if (!isCauldron(state->getBlock()))
         return;
     const double surfaceHeight = (state->getValue(LEVEL) * 2.0 + 6.0) / 16.0;
     for (int i = 0; i < count; ++i)
@@ -692,7 +833,7 @@ void CauldronBlock::spawnSplashParticles(Level* level, double x, double y, doubl
                                          int count)
 {
     const BlockState* state = level->getBlockState(BlockPos(x, y, z));
-    if (state->getBlock() != Blocks::cauldron)
+    if (!isCauldron(state->getBlock()))
         return;
     const double surfaceHeight = (state->getValue(LEVEL) * 2.0 + 3.0) / 16.0 + 0.5;
     for (int i = 0; i < count; ++i)
@@ -712,7 +853,7 @@ void CauldronBlock::spawnBubbleParticles(Level* level, double x, double y, doubl
                                          int count)
 {
     const BlockState* state = level->getBlockState(BlockPos(x, y, z));
-    if (state->getBlock() != Blocks::cauldron)
+    if (!isCauldron(state->getBlock()))
         return;
     const double surfaceHeight = (state->getValue(LEVEL) * 2.0 + 6.0) / 16.0;
     for (int i = 0; i < count; ++i)
@@ -728,7 +869,7 @@ void CauldronBlock::spawnExplosionParticles(Level* level, double x, double y, do
                                             int count)
 {
     const BlockState* state = level->getBlockState(BlockPos(x, y, z));
-    if (state->getBlock() != Blocks::cauldron)
+    if (!isCauldron(state->getBlock()))
         return;
     const double surfaceHeight = (state->getValue(LEVEL) * 2.0 + 6.0) / 16.0;
     for (int i = 0; i < count; ++i)
@@ -743,4 +884,60 @@ EPistonPushReaction CauldronBlock::getPistonPushReaction(const BlockState*)
 bool CauldronBlock::ParticlesSurviveWithin()
 {
     return true;
+}
+
+void CauldronBlock::spawnLavaParticles(Level* level, double x, double y, double z, Random* random, int count)
+{
+    const BlockState* state = level->getBlockState(BlockPos(x, y, z));
+    if (!isCauldron(state->getBlock()))
+        return;
+    for (int i = 0; i < count; ++i)
+    {
+        double particleX = (random->nextDouble() - 0.35) * 0.35 + (x + 0.5);
+        double particleZ = (random->nextDouble() - 0.35) * 0.35 + (z + 0.5);
+        level->addParticle(PARTICLE_LAVA, particleX, y + 0.35, particleZ, 0.0, 0.0, 0.0, arrayWithLength<int>());
+    }
+}
+
+void CauldronBlock::onPlace(Level* level, const BlockPos& pos, const BlockState* state)
+{
+    if (!lavaCauldronsEnabled())
+    {
+        BaseEntityBlock::onPlace(level, pos, state);
+        return;
+    }
+    if (hasWaterAbove(level, pos))
+    {
+        setWaterLevel(level, pos, state, 6, 0);
+        spawnCauldronEvent(level, state, pos, LevelEvent::CAULDRON_FILL_WATER);
+    }
+}
+
+void CauldronBlock::neighborChanged(const BlockState* state, Level* level, const BlockPos& pos, Block* block,
+                                    const BlockPos& fromPos)
+{
+    if (!lavaCauldronsEnabled())
+    {
+        BaseEntityBlock::neighborChanged(state, level, pos, block, fromPos);
+        return;
+    }
+    if (!hasWaterAbove(level, pos))
+        return;
+    boost::shared_ptr<BlockEntity> blockEntity = level->getBlockEntity(pos);
+    if (blockEntity == NULL || !eTYPE_DERIVED_FROM(BlockEntityType::CAULDRON, blockEntity->GetType()))
+        return;
+    boost::shared_ptr<CauldronBlockEntity> cauldron = boost::static_pointer_cast<CauldronBlockEntity>(blockEntity);
+
+    int waterLevel = state->getValue(LEVEL);
+    int liquidType = getLiquidType(state);
+    bool hasClearWater = waterLevel != 0 && liquidType == 0 && cauldron->getPotionId().compare(L"") == 0
+                         && !cauldron->mHasCustomColor;
+    if (liquidType == 0 && !hasClearWater)
+    {
+        resetContents(cauldron);
+        setWaterLevel(level, pos, state, 5, 0);
+        setWaterLevel(level, pos, state, 6, 0);
+    }
+    if (waterLevel < 6 || !hasClearWater)
+        spawnCauldronEvent(level, state, pos, LevelEvent::CAULDRON_FILL_WATER);
 }

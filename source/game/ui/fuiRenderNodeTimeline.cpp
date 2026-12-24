@@ -221,7 +221,11 @@ bool fuiRenderNodeTimeline::depthComparison(const fuiRenderNode* first, const fu
 
 void fuiRenderNodeTimeline::depthSort()
 {
+#ifdef MINECRAFT_PC
+    std::stable_sort(m_children.begin(), m_children.end(), depthComparison);
+#else
     std::sort(m_children.begin(), m_children.end(), depthComparison);
+#endif
 }
 
 void fuiRenderNodeTimeline::handleConstruction()

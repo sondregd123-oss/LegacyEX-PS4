@@ -1,3 +1,6 @@
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/ui/AnvilMenu.hpp"
 #include "game/core/SharedConstants.hpp"
 #include "game/core/StringIds.hpp"
@@ -21,6 +24,8 @@
 #include "game/world/block/BlockState.hpp"
 #include "game/world/generation/Player.hpp"
 #include "game/core/StringUtils.hpp"
+#include "game/core/GenericStats.hpp"
+#include "game/world/block/ShulkerBoxBlockItem.hpp"
 
 AnvilMenu::AnvilMenu(boost::shared_ptr<Inventory> inventory, Level* level, const BlockPos& position,
                      boost::shared_ptr<Player> player)
@@ -306,6 +311,11 @@ not_null_ptr<ItemInstance> AnvilMenu::quickMoveStack(boost::shared_ptr<Player> p
             else
                 player->OnTakeFromAnvil(clicked);
             slot->onQuickCraft(stack, clicked);
+#ifdef MINECRAFT_PC
+            if (PcUpdate114Enabled() && dynamic_cast<ShulkerBoxBlockItem*>(clicked->getItem()) != NULL
+                && clicked->hasCustomHoverName())
+                player->awardStat(GenericStats::organizationalWizard(), GenericStats::param_organizationalWizard());
+#endif
         }
         else if (index == 0 || index == 1)
         {

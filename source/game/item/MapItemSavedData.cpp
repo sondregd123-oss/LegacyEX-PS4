@@ -21,6 +21,9 @@
 #include "game/world/LevelData.hpp"
 #include "game/world/block/BlockPos.hpp"
 #include "game/world/generation/Player.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 static const int STRONGHOLD_DECORATION_ID = -1;
 
@@ -33,6 +36,10 @@ MapItemSavedData::MapItemSavedData(const std::wstring& id) : SavedData(id)
     mTrackingPosition = true;
     mColors = arrayWithLength<unsigned char>(16384, true);
     mLastUpdateTime = 0;
+#ifdef MINECRAFT_PC
+    mLocked = false;
+    mLockIndex = 0;
+#endif
 }
 
 MapItemSavedData::~MapItemSavedData()
@@ -356,6 +363,12 @@ void MapItemSavedData::load(CompoundTag* tag)
         mTrackingPosition = tag->getBoolean(L"trackingPosition");
     }
     mUnlimitedTracking = tag->getBoolean(L"unlimitedTracking");
+#ifdef MINECRAFT_PC
+    if (tag->contains(L"locked"))
+        mLocked = tag->getBoolean(L"locked");
+    if (tag->contains(L"lockIndex"))
+        mLockIndex = (short)tag->getInt(L"lockIndex");
+#endif
     int width = tag->getShort(L"width");
     int height = tag->getShort(L"height");
     if (width == 128 && height == 128)
@@ -391,6 +404,13 @@ CompoundTag* MapItemSavedData::save(CompoundTag* tag)
     tag->putByteArray(L"colors", colors);
     tag->putBoolean(L"trackingPosition", mTrackingPosition);
     tag->putBoolean(L"unlimitedTracking", mUnlimitedTracking);
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        tag->putBoolean(L"locked", mLocked);
+        tag->putShort(L"lockIndex", mLockIndex);
+    }
+#endif
     return tag;
 }
 
@@ -494,16 +514,25 @@ boost::shared_ptr<Packet> MapItemSavedData::HoldingPlayer::nextUpdatePacket(not_
     if (mDirty)
     {
         mDirty = false;
+#ifdef MINECRAFT_PC
+        boost::shared_ptr<ClientboundMapItemDataPacket> dirtyPacket(new ClientboundMapItemDataPacket(
+            item->getAuxValue(), mMapData->mScale, mMapData->mTrackingPosition, decorations, mMapData->mColors, mMinX,
+            mMinY, mMaxX + 1 - mMinX, mMaxY + 1 - mMinY));
+        dirtyPacket->setLocked(mMapData->mLocked, mMapData->mLockIndex);
+        return dirtyPacket;
+#else
         return boost::shared_ptr<Packet>(new ClientboundMapItemDataPacket(
             item->getAuxValue(), mMapData->mScale, mMapData->mTrackingPosition, decorations, mMapData->mColors, mMinX,
             mMinY, mMaxX + 1 - mMinX, mMaxY + 1 - mMinY));
+#endif
     }
 #ifdef MINECRAFT_PC
     ++mTick;
     {
-        boost::shared_ptr<Packet> packet(new ClientboundMapItemDataPacket(item->getAuxValue(), mMapData->mScale,
-                                                                          mMapData->mTrackingPosition, decorations,
-                                                                          mMapData->mColors, 0, 0, 0, 0));
+        boost::shared_ptr<ClientboundMapItemDataPacket> packet(new ClientboundMapItemDataPacket(
+            item->getAuxValue(), mMapData->mScale, mMapData->mTrackingPosition, decorations, mMapData->mColors, 0, 0,
+            0, 0));
+        packet->setLocked(mMapData->mLocked, mMapData->mLockIndex);
         return packet;
     }
 #else

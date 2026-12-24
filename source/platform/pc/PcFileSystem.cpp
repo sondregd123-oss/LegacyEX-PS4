@@ -2,6 +2,7 @@
 
 #include "platform/pc/PcMods.hpp"
 #include "platform/pc/PcOs.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 
 #include "game/core/CriticalSection.hpp"
 #include "platform/wiiu/C4JStorage.hpp"
@@ -40,7 +41,11 @@ std::string& SaveRoot()
 {
     static std::string* s_saveRoot = 0;
     if (s_saveRoot == 0)
+#ifdef PC_TEST_BUILD
+        s_saveRoot = new std::string("Windows64/save-114");
+#else
         s_saveRoot = new std::string("Windows64/save");
+#endif
     return *s_saveRoot;
 }
 
@@ -246,6 +251,10 @@ bool PcPrepareSaveRoot()
     }
 
     bool migrate = stat(legacy, &info) == 0;
+#ifdef PC_TEST_BUILD
+    migrate = false;
+    errno = ENOENT;
+#endif
     if ((migrate && !S_ISDIR(info.st_mode)) || (!migrate && errno != ENOENT))
     {
         fprintf(stderr, "[pc] cannot migrate save/: %s\n", migrate ? "not a directory" : strerror(errno));
@@ -322,6 +331,9 @@ std::string PcResolvePath(const char* gamePath)
         std::string modded = PcModsFindContent(relative);
         if (!modded.empty())
             return modded;
+        std::string update = PcUpdate114FindContent(relative);
+        if (!update.empty())
+            return update;
     }
     return MatchCaseInsensitively(path);
 }

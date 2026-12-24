@@ -1,5 +1,8 @@
 #include "game/world/biome/SavannaBiome.hpp"
 #include "game/core/EntityType.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 #include "game/util/Random.hpp"
 #include "game/world/Level.hpp"
@@ -20,6 +23,10 @@ SavannaBiome::SavannaBiome(EBiomeIDs biomeId, BiomeProperties* properties)
     {
         mCreatures.push_back(new MobSpawnerData(8, EntityType::LLAMA, 4, 4));
     }
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        mMonsters.push_back(new MobSpawnerData(100, EntityType::PILLAGER_PATROL, 2, 5));
+#endif
 
     mDecorator->treesPerChunk = 1;
     mDecorator->flowersPerChunk = 4;

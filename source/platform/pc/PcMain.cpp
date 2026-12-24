@@ -3,9 +3,11 @@
 #include "platform/pc/PcContent.hpp"
 #include "platform/pc/PcCrashHandler.hpp"
 #include "platform/pc/PcDebugOverlay.hpp"
+#include "platform/pc/PcGlProbe.hpp"
 #include "platform/pc/PcDisplay.hpp"
 #include "platform/pc/PcInput.hpp"
 #include "platform/pc/PcMods.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 #include "platform/pc/PcNativeMods.hpp"
 #include "platform/pc/PcSettings.hpp"
 #include "platform/pc/PcShaderPacks.hpp"
@@ -16,9 +18,11 @@
 #include "platform/pc/PcChat.hpp"
 #include "platform/pc/PcMultiplayerMenu.hpp"
 #include "platform/pc/PcLanTransport.hpp"
+#include "platform/pc/PcRebornLink.hpp"
 #include "platform/pc/PcMusicTest.hpp"
 #include "platform/pc/PcDebug.hpp"
 #include "platform/pc/PcOnlineConnection.hpp"
+#include "platform/pc/PcServerProperties.hpp"
 #include "platform/pc/PcOs.hpp"
 #include "platform/pc/PcPaths.hpp"
 #include "platform/pc/PcProfiler.hpp"
@@ -110,6 +114,8 @@ struct ScriptedKey
     bool pressed;
 };
 
+const int SCRIPTED_EXTRA_PADS = 3;
+
 struct ScriptedPad
 {
     unsigned int buttons;
@@ -153,6 +159,7 @@ struct LaunchOptions
     std::string screenshot;
     std::vector<ScriptedKey> keys;
     std::vector<ScriptedPad> pads;
+    std::vector<ScriptedPad> extraPads[SCRIPTED_EXTRA_PADS];
     std::vector<ScriptedCursor> cursors;
     std::vector<ScriptedShot> shots;
     std::vector<ScriptedText> texts;
@@ -171,7 +178,7 @@ const KeyName kKeyNames[] = {{"space", 0x20, false},  {"enter", 0x0D, false},   
                              {"left", 0x25, false},   {"up", 0x26, false},       {"right", 0x27, false},
                              {"down", 0x28, false},   {"f5", 0x74, false},       {"f1", 0x70, false}, {"f2", 0x71, false},       {"f6", 0x75, false},       {"f7", 0x76, false},       {"f8", 0x77, false},       {"f3", 0x72, false},
                              {"control", 0x11, false}, {"pageup", 0x21, false}, {"pagedown", 0x22, false}, {"mouse1", 0, true},
-                             {"mouse2", 1, true},     {"wheelup", 0, false, 1},  {"wheeldown", 0, false, -1},
+                             {"mouse2", 1, true},     {"mouse3", 2, true},     {"wheelup", 0, false, 1},  {"wheeldown", 0, false, -1},
                              {"home", 0x24, false},   {"end", 0x23, false},      {"delete", 0x2E, false}};
 
 bool ParseScriptedKey(const char* s, ScriptedKey* key)
@@ -210,6 +217,11 @@ bool ParseScriptedKey(const char* s, ScriptedKey* key)
     return false;
 }
 
+const unsigned int kScriptedStickUp = 1u << 20;
+const unsigned int kScriptedStickDown = 1u << 21;
+const unsigned int kScriptedStickLeft = 1u << 22;
+const unsigned int kScriptedStickRight = 1u << 23;
+
 bool ParseScriptedPad(const char* s, ScriptedPad* pad)
 {
     static const struct
@@ -221,7 +233,9 @@ bool ParseScriptedPad(const char* s, ScriptedPad* pad)
                      {"lb", ePcOsGamepad_LeftShoulder}, {"rb", ePcOsGamepad_RightShoulder},
                      {"start", ePcOsGamepad_Start}, {"back", ePcOsGamepad_Back},
                      {"up", ePcOsGamepad_Up},       {"down", ePcOsGamepad_Down},
-                     {"left", ePcOsGamepad_Left},   {"right", ePcOsGamepad_Right}};
+                     {"left", ePcOsGamepad_Left},   {"right", ePcOsGamepad_Right},
+                     {"lsup", kScriptedStickUp},    {"lsdown", kScriptedStickDown},
+                     {"lsleft", kScriptedStickLeft}, {"lsright", kScriptedStickRight}};
     char name[32];
     if (sscanf(s, "%31[^:]:%lf:%lf", name, &pad->start, &pad->end) != 3)
         return false;
@@ -247,6 +261,19 @@ void RunScriptedInput(LaunchOptions& opts, double t)
                 buttons |= opts.pads[i].buttons;
         }
         PcInputSetScriptedPad(buttons);
+    }
+    for (int extra = 0; extra < SCRIPTED_EXTRA_PADS; ++extra)
+    {
+        const std::vector<ScriptedPad>& presses = opts.extraPads[extra];
+        if (presses.empty())
+            continue;
+        unsigned int buttons = 0;
+        for (unsigned int i = 0; i < presses.size(); ++i)
+        {
+            if (t >= presses[i].start && t < presses[i].end)
+                buttons |= presses[i].buttons;
+        }
+        PcInputSetScriptedExtraPad(extra + 2, buttons);
     }
     for (unsigned int i = 0; i < opts.texts.size(); ++i)
     {
@@ -447,6 +474,8 @@ bool ParseArguments(int argc, char** argv, LaunchOptions* opts)
             PcSetDedicatedServer(true);
             PcRequestHost();
         }
+        else if (strcmp(argv[i], "--reborn-port") == 0 && i + 1 < argc)
+            PcRebornSetPort(atoi(argv[++i]));
         else if (strcmp(argv[i], "--game-port") == 0 && i + 1 < argc)
             PcNetworkSession::SetGamePort(atoi(argv[++i]));
         else if (strcmp(argv[i], "--save-minutes") == 0 && i + 1 < argc)
@@ -463,17 +492,47 @@ bool ParseArguments(int argc, char** argv, LaunchOptions* opts)
             PcShaderPacksRequestPack(argv[++i]);
         else if (strcmp(argv[i], "--server-distance") == 0 && i + 1 < argc)
             opts->serverDistance = atoi(argv[++i]);
+        else if (strcmp(argv[i], "--max-players") == 0 && i + 1 < argc)
+            PcSetMaxPlayers(atoi(argv[++i]));
+        else if (strcmp(argv[i], "--immediate-respawn") == 0)
+            PcRequestImmediateRespawn();
+        else if (strcmp(argv[i], "--level-type") == 0 && i + 1 < argc)
+        {
+            if (!PcRequestLevelType(argv[++i]))
+                fprintf(stderr, "--level-type must be a level type name such as amplified\n");
+        }
         else if (strcmp(argv[i], "--world-size") == 0 && i + 1 < argc)
         {
             if (!PcRequestWorldSize(argv[++i]))
                 fprintf(stderr, "--world-size must be classic, small, medium, large or massive\n");
         }
+        else if (strcmp(argv[i], "--increase-world-size") == 0 && i + 1 < argc)
+        {
+            if (!PcRequestIncreaseWorldSize(argv[++i]))
+                fprintf(stderr, "--increase-world-size must be classic, small, medium, large or massive\n");
+        }
+        else if (strcmp(argv[i], "--overwrite-world-edges") == 0)
+            PcRequestOverwriteWorldEdges();
+        else if (strcmp(argv[i], "--native-structures") == 0)
+            PcRequestNativeStructures();
+        else if (strcmp(argv[i], "--sword-blocking") == 0 && i + 1 < argc)
+        {
+            const char* value = argv[++i];
+            if (strcmp(value, "on") == 0 || strcmp(value, "off") == 0)
+                PcRequestSwordBlocking(strcmp(value, "on") == 0);
+            else
+                fprintf(stderr, "--sword-blocking must be on or off\n");
+        }
         else if (strcmp(argv[i], "--accept-eula") == 0)
             PcAcceptEula();
+        else if (strcmp(argv[i], "--no-world-report") == 0)
+            PcRequestNoWorldReport();
         else if (strcmp(argv[i], "--reset-nether") == 0)
             PcRequestResetNether();
         else if (strcmp(argv[i], "--reset-end") == 0)
             PcRequestResetEnd();
+        else if (strcmp(argv[i], "--gl-probes") == 0)
+            PcSetGlProbes(true);
         else if (strcmp(argv[i], "--hidden") == 0)
             PcSetDisplayMode(ePcDisplay_Hidden);
         else if (strcmp(argv[i], "--no-lan") == 0)
@@ -499,6 +558,15 @@ bool ParseArguments(int argc, char** argv, LaunchOptions* opts)
             if (!ParseScriptedPad(argv[++i], &pad))
                 return false;
             opts->pads.push_back(pad);
+        }
+        else if ((strcmp(argv[i], "--pad2") == 0 || strcmp(argv[i], "--pad3") == 0 || strcmp(argv[i], "--pad4") == 0)
+                 && i + 1 < argc)
+        {
+            const int player = argv[i][5] - '0';
+            ScriptedPad pad;
+            if (!ParseScriptedPad(argv[++i], &pad))
+                return false;
+            opts->extraPads[player - 2].push_back(pad);
         }
         else if (strcmp(argv[i], "--cursor") == 0 && i + 1 < argc)
         {
@@ -534,6 +602,10 @@ bool ParseArguments(int argc, char** argv, LaunchOptions* opts)
             PcSetAudioMuted(true);
         else if (strcmp(argv[i], "--mic-file") == 0 && i + 1 < argc)
             PcVoiceSetFileInput(argv[++i]);
+#ifdef PC_PS4
+        else if (strcmp(argv[i], "--test-crash") == 0 && i + 1 < argc)
+            PcPs4TestCrash(argv[++i]);
+#endif
         else if (strcmp(argv[i], "--test-hang") == 0 && i + 1 < argc)
             testHangAt = atof(argv[++i]);
         else if (strcmp(argv[i], "--mic-test") == 0)
@@ -601,6 +673,25 @@ bool ParseArguments(int argc, char** argv, LaunchOptions* opts)
     if (!launcherIp.empty())
         PcRequestJoin(launcherPort.empty() ? launcherIp : launcherIp + ":" + launcherPort);
     return true;
+}
+
+const char kServerPropertiesFile[] = "server.properties";
+const char* const kServerArguments[] = {"--headless",         "--dedicated", "--accept-eula", "--no-world-report",
+                                        "--save",             "save",        "--identity",    "identity"};
+
+bool BuildServerArguments(int argc, char** argv, std::vector<std::string>* arguments)
+{
+    bool created = false;
+    arguments->push_back(argv[0]);
+    for (size_t index = 0; index < sizeof(kServerArguments) / sizeof(kServerArguments[0]); ++index)
+        arguments->push_back(kServerArguments[index]);
+    PcServerPropertiesLoad(kServerPropertiesFile, arguments, &created);
+    for (int index = 1; index < argc; ++index)
+    {
+        if (strcmp(argv[index], "--server") != 0)
+            arguments->push_back(argv[index]);
+    }
+    return !created;
 }
 
 void CreateMainThreadStorage()
@@ -782,6 +873,8 @@ void ApplyGameKeys(Minecraft* mc, int pad)
     int slot = PcInputConsumeHotbarKey();
     if (slot >= 0)
         p->mInventory->m_selected = slot;
+    if (PcInputConsumeSwapHandsKey())
+        p->PcSwapHands();
 
     if (PcInputConsumeDebugCameraKey() && PcDebugMode())
         gConsoleUIController.NavigateToScene(pad, EUIScene_DebugSetCamera, NULL, EUILayer_Scene, EUIGroup_PlayerDefault);
@@ -821,6 +914,7 @@ void ApplyMouseLook(Minecraft* minecraft)
     float y = 0.0f;
     PcInputConsumeMouseDelta(&x, &y);
     int pad = gProfile->GetPrimaryPad();
+    PcInputSetInWorld(gApp.GetGameStarted() != 0 && minecraft->mLevel != 0);
     bool active = gApp.GetGameStarted() != 0 && minecraft->mLevel != 0 && minecraft->mLocalPlayers[pad] != 0
                   && minecraft->mGameModes[pad] != 0 && !gConsoleUIController.GetMenuDisplayed(pad)
                   && gApp.IsAppPaused() == 0;
@@ -882,6 +976,14 @@ void RunFrame(Minecraft* minecraft)
         gConsoleUIController.PcHoverPointer(pad < 0 ? 0 : static_cast<unsigned int>(pad), static_cast<int>(hoverX),
                                             static_cast<int>(hoverY));
     }
+    if (PcInputWheelWarpDue())
+    {
+        int pad = gProfile->GetPrimaryPad();
+        int fx = 0;
+        int fy = 0;
+        if (gConsoleUIController.PcFocusedPoint(pad < 0 ? 0 : (unsigned int)pad, &fx, &fy))
+            PcInputWarpMenuCursor(fx, fy);
+    }
     if (gApp.GetGameStarted() != 0)
     {
         PIXBeginNamedEvent(0.0f, "Minecraft run_middle");
@@ -900,7 +1002,8 @@ void RunFrame(Minecraft* minecraft)
             minecraft->tickAllConnections();
     }
 
-    minecraft->mSoundEngine->playMusicTick();
+    if (PcGetDisplayMode() != ePcDisplay_Headless)
+        minecraft->mSoundEngine->playMusicTick();
     gApp.GetCommerceInstance()->tick();
     InfoBarManager::StartTimingCategory(InfoBarManager::eTimingCagegory_UITick);
     PIXBeginNamedEvent(0.0f, "UI tick");
@@ -987,24 +1090,52 @@ int main(int argc, char** argv)
 #endif
     bool terminal = false;
     bool dedicated = false;
+#ifdef PC_SERVER_PROGRAM
+    bool server = true;
+#else
+    bool server = false;
+#endif
+    for (int i = 1; i + 1 < argc; ++i)
+    {
+        if (strcmp(argv[i], "--gl-probe") == 0)
+            return PcGlProbeChild(argv[i + 1]);
+    }
     for (int i = 1; i < argc; ++i)
     {
         terminal = terminal || strcmp(argv[i], "--terminal") == 0;
         dedicated = dedicated || strcmp(argv[i], "--dedicated") == 0;
+        server = server || strcmp(argv[i], "--server") == 0;
     }
 #ifdef _WIN32
     PcStartupLog("main: started");
 #endif
-    PcOsPrepareOutput(terminal, dedicated);
+    PcOsPrepareOutput(terminal, dedicated || server);
 #ifdef _WIN32
     PcStartupLog("main: output ready");
 #endif
     PcInstallCrashHandler();
     PcOsUsePreciseTimers();
+    std::vector<std::string> serverArguments;
+    std::vector<char*> serverArgv;
+    if (server)
+    {
+        if (!BuildServerArguments(argc, argv, &serverArguments))
+        {
+            printf("[pc] server: INITIALIZED SUCCESSFULLY. Open %s in a text editor to choose the server's name and the new world's seed, size, type and game mode, then start the server again\nStarting it again without changes uses the default options\n"
+                   "[pc] server: (You can close this now. Read the instructions above and run it again to actually start it)\n",
+                   kServerPropertiesFile);
+            fflush(stdout);
+            return 0;
+        }
+        for (size_t index = 0; index < serverArguments.size(); ++index)
+            serverArgv.push_back(&serverArguments[index][0]);
+        argc = static_cast<int>(serverArgv.size());
+        argv = &serverArgv[0];
+    }
     LaunchOptions options;
     if (!ParseArguments(argc, argv, &options))
     {
-        printf("usage: %s [--content DIR] [--save DIR] [--mods DIR | --no-mods] [--no-native-mods] [--name NAME] [--identity DIR] [--world NAME [--seed N] [--host]]"
+        printf("usage: %s [--server] [--content DIR] [--save DIR] [--mods DIR | --no-mods] [--no-native-mods] [--name NAME] [--identity DIR] [--world NAME [--seed N] [--host]]"
                " [--join [HOST]] [--leave SECONDS] [--log-input] [--accept-eula] [--seconds N] [--hidden | --headless] [--screenshot FILE]"
                " [--profile [MS]] [--profile-gpu] [--audio-capture FILE] [--mic-file WAV] [--mic-test] [--voice-chat]\n",
                argv[0]);
@@ -1021,8 +1152,9 @@ int main(int argc, char** argv)
         return 1;
     }
     PcModsLoad();
+    PcUpdate114Load();
     PcContentInitialise();
-    if (!options.connectAddress.empty())
+    if (!options.connectAddress.empty() || server)
         PcOnlineConnectionSetAddress(options.connectAddress);
     else
         PcOnlineConnectionAddress();
@@ -1126,6 +1258,7 @@ int main(int argc, char** argv)
             PcOsSleepMilliseconds(16);
             PIXEndNamedEvent();
         }
+        PcSettingsSetFrameHold(minecraft->mLevel == 0 || !PcInputWindowFocused());
         PcSettingsLimitFrame();
         if (PcInputLogging())
         {

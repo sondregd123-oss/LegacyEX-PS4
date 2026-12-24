@@ -40,6 +40,9 @@ private:
     ChunkPos* mCachedChunk;
 #ifdef MINECRAFT_PC
     void PlaceGridFortresses();
+    void placeGridFortressesForSize(int worldSize, int hellScale, int earlierNetherWidth);
+    bool isRegionFortressChunk(int chunkX, int chunkZ);
+    void logRegionFortresses();
     std::vector<ChunkPos*> mGridChunks;
 #endif
 };

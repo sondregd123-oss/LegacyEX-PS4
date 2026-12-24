@@ -21,11 +21,31 @@
 #include "game/world/block/TypedBoxed.hpp"
 #include "game/world/block/WallSignBlock.hpp"
 #include "game/world/generation/Player.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 SignItem::SignItem()
 {
     mMaxStackSize = 16;
+#ifdef MINECRAFT_PC
+    mWoodType = 0;
+#endif
 }
+
+#ifdef MINECRAFT_PC
+SignItem::SignItem(int woodType)
+{
+    mMaxStackSize = 16;
+    mWoodType = woodType;
+    mSignBlocks[0] = std::make_pair(Blocks::standing_sign, Blocks::wall_sign);
+    mSignBlocks[1] = std::make_pair(Blocks::standing_sign_spruce, Blocks::wall_sign_spruce);
+    mSignBlocks[2] = std::make_pair(Blocks::standing_sign_birch, Blocks::wall_sign_birch);
+    mSignBlocks[3] = std::make_pair(Blocks::standing_sign_jungle, Blocks::wall_sign_jungle);
+    mSignBlocks[4] = std::make_pair(Blocks::standing_sign_acacia, Blocks::wall_sign_acacia);
+    mSignBlocks[5] = std::make_pair(Blocks::standing_sign_dark_oak, Blocks::wall_sign_dark_oak);
+}
+#endif
 
 InteractionResult::EInteractionResult SignItem::useOn(boost::shared_ptr<Player> player, Level* level,
                                                       const BlockPos& pos, InteractionHand::EInteractionHand hand,
@@ -72,16 +92,25 @@ InteractionResult::EInteractionResult SignItem::useOn(boost::shared_ptr<Player> 
             signPos = signPos.below();
         }
 
+        Block* standingSign = Blocks::standing_sign;
+        Block* wallSign = Blocks::wall_sign;
+#ifdef MINECRAFT_PC
+        if (PcUpdate114Enabled())
+        {
+            standingSign = mSignBlocks.at(mWoodType).first;
+            wallSign = mSignBlocks.at(mWoodType).second;
+        }
+#endif
         if (direction == Direction::UP)
         {
             int rotation = Mth::absFloor((double)((player->mYRot + 180.0f) * 16.0f / 360.0f) + 0.5) & 15;
             level->setBlock(signPos,
-                            Blocks::standing_sign->defaultBlockState()->setValue(StandingSignBlock::ROTATION, rotation),
+                            standingSign->defaultBlockState()->setValue(StandingSignBlock::ROTATION, rotation),
                             Block::UPDATE_ALL | Block::UPDATE_IMMEDIATE, false);
         }
         else
         {
-            level->setBlock(signPos, Blocks::wall_sign->defaultBlockState()->setValue(WallSignBlock::FACING, direction),
+            level->setBlock(signPos, wallSign->defaultBlockState()->setValue(WallSignBlock::FACING, direction),
                             Block::UPDATE_ALL | Block::UPDATE_IMMEDIATE, false);
         }
 
@@ -91,6 +120,9 @@ InteractionResult::EInteractionResult SignItem::useOn(boost::shared_ptr<Player> 
 
         if (blockEntity && eTYPE_DERIVED_FROM(BlockEntityType::SIGN, blockEntity->GetType()))
         {
+#ifdef MINECRAFT_PC
+            boost::static_pointer_cast<SignBlockEntity>(blockEntity)->mWoodType = mWoodType;
+#endif
             if (BlockItem::updateCustomBlockEntityTag(level, player, signPos, itemInstance))
             {
                 player->openTextEdit(boost::dynamic_pointer_cast<SignBlockEntity>(blockEntity));

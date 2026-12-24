@@ -1,3 +1,6 @@
+#ifdef PC_PS4
+#include "platform/pc/PcPs4.hpp"
+#endif
 #include "platform/wiiu/C4JThreadImpl.hpp"
 
 #include "platform/pc/PcCrashHandler.hpp"
@@ -124,6 +127,10 @@ void* C4JThreadImpl::entryPoint(void* arg)
     LeaveCriticalSection(&threadSection);
     PcOsSetCurrentThreadName(t->m_name + 5);
     PcCrashHandlerPrepareThread();
+#ifdef PC_PS4
+    char crashStack[32768];
+    PcPs4UseCrashStack(crashStack, sizeof(crashStack));
+#endif
     t->m_exitCode = t->m_entry(t->m_argument);
     if (t->m_deleteOnExit)
     {

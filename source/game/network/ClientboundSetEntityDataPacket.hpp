@@ -43,6 +43,9 @@ private:
     std::vector<DataItem*>* unpackedData;
     int id;
     int entityType;
+#ifdef MINECRAFT_PC
+    bool mPcLiving;
+#endif
 };
 
 #endif

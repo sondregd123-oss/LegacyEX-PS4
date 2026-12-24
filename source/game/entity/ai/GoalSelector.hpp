@@ -31,6 +31,9 @@ public:
     ~GoalSelector();
     void addGoal(int priority, Goal* goal, bool ownsGoal);
     void removeGoal(Goal* goal);
+#ifdef MINECRAFT_PC
+    void stopAllGoals();
+#endif
     bool isControlFlagDisabled(int controlFlag);
     bool canCoExist(InternalGoal* goal, InternalGoal* otherGoal);
     bool canUseInSystem(InternalGoal* goal);

@@ -55,7 +55,7 @@ struct OpenScope
 bool profilerOn;
 bool syncGpuOn;
 unsigned long long slowFrameNs;
-unsigned char registryLock[kPcOsLockBytes];
+alignas(void*) unsigned char registryLock[kPcOsLockBytes];
 std::vector<ThreadStats*>* allThreads;
 unsigned long long frameStart;
 unsigned long long frameNumber;
@@ -65,7 +65,7 @@ unsigned long long windowTotal;
 unsigned long long windowMax;
 unsigned long long windowSlow;
 
-unsigned char outputLock[kPcOsLockBytes];
+alignas(void*) unsigned char outputLock[kPcOsLockBytes];
 std::string* pendingOutput;
 
 __thread OpenScope scopeStack[MAX_DEPTH];

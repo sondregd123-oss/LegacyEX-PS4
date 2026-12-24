@@ -17,8 +17,12 @@ public:
     virtual void handleReload();
     virtual void handlePress(int controlId, int childId);
 
+    static const int HOW_TO_PLAY_MENU_ENTRIES = 35;
+
 private:
-    static unsigned int m_buttonLabels[33];
+    void addButtons();
+
+    static unsigned int m_buttonLabels[HOW_TO_PLAY_MENU_ENTRIES];
 
     UIControl_ButtonList m_buttonList;
     int m_selectedItem;

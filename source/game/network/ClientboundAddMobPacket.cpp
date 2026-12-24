@@ -1,3 +1,6 @@
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcWire.hpp"
+#endif
 #include "game/network/ClientboundAddMobPacket.hpp"
 
 #include "game/core/DataInputStream.hpp"
@@ -9,7 +12,6 @@
 #include "game/entity/mob/SynchedEntityData.hpp"
 #include "game/network/Packet.hpp"
 #include "game/network/PacketListener.hpp"
-
 
 ClientboundAddMobPacket::ClientboundAddMobPacket()
 {
@@ -134,14 +136,19 @@ void ClientboundAddMobPacket::read(DataInputStream* input)
     uuid = input->readUTF();
     type = input->readVarInt();
 #ifdef MINECRAFT_PC
-    x = input->readInt();
-    y = input->readInt();
-    z = input->readInt();
-#else
-    x = input->readShort();
-    y = input->readShort();
-    z = input->readShort();
+    if (!PcWireConsole())
+    {
+        x = input->readInt();
+        y = input->readInt();
+        z = input->readInt();
+    }
+    else
 #endif
+    {
+        x = input->readShort();
+        y = input->readShort();
+        z = input->readShort();
+    }
     yRot = input->readByte();
     xRot = input->readByte();
     yHeadRot = input->readByte();
@@ -178,14 +185,19 @@ void ClientboundAddMobPacket::write(DataOutputStream* output)
     output->writeUTF(uuid);
     output->writeVarInt(type);
 #ifdef MINECRAFT_PC
-    output->writeInt(x);
-    output->writeInt(y);
-    output->writeInt(z);
-#else
-    output->writeShort(x);
-    output->writeShort(y);
-    output->writeShort(z);
+    if (!PcWireConsole())
+    {
+        output->writeInt(x);
+        output->writeInt(y);
+        output->writeInt(z);
+    }
+    else
 #endif
+    {
+        output->writeShort((short)x);
+        output->writeShort((short)y);
+        output->writeShort((short)z);
+    }
     output->writeByte(yRot);
     output->writeByte(xRot);
     output->writeByte(yHeadRot);
@@ -199,7 +211,13 @@ void ClientboundAddMobPacket::write(DataOutputStream* output)
         output->writeInt(*it);
     }
 
+#ifdef MINECRAFT_PC
+    SynchedEntityData::PcSetLivingOwner(true);
+#endif
     entityData->packAll(output);
+#ifdef MINECRAFT_PC
+    SynchedEntityData::PcSetLivingOwner(false);
+#endif
     output->writeCompressedNbt(additionalContructionDataTag);
 }
 

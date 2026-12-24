@@ -18,6 +18,11 @@ public:
     static const SoundType* LADDER;
     static const SoundType* ANVIL;
     static const SoundType* SLIME;
+    static const SoundType* LANTERN;
+    static const SoundType* SWEET_BERRY_BUSH;
+    static const SoundType* BAMBOO;
+    static const SoundType* BAMBOO_SAPLING;
+    static const SoundType* SCAFFOLDING;
 
     static void StaticCtor();
 

@@ -2,6 +2,7 @@
 #define GAME_UI_UISCENE_WRITABLEBOOKMENU_HPP
 
 #include <string>
+#include <boost/shared_ptr.hpp>
 
 #include "game/ui/UIScene.hpp"
 #include "game/ui/UIControl_Button.hpp"
@@ -11,6 +12,8 @@
 #include "game/core/CMinecraftApp.hpp"
 
 class ItemInstance;
+class LecternBlockEntity;
+class LecternMenu;
 class ListTag;
 class UILayer;
 
@@ -68,6 +71,9 @@ public:
     virtual void setCurrentPageText(std::wstring& text);
     virtual std::wstring getCurrentPageText();
     void RetrieveTitleText();
+#ifdef MINECRAFT_PC
+    void TurnLecternPage(int button);
+#endif
 
 private:
     static const int MAX_PAGES = 50;
@@ -100,6 +106,10 @@ private:
     UIControl_Touch m_bookTouch;
     UIControl_Touch m_leftTouch;
     UIControl_Touch m_rightTouch;
+#ifdef MINECRAFT_PC
+    boost::shared_ptr<LecternBlockEntity> m_lectern;
+    LecternMenu* m_lecternMenu;
+#endif
 };
 
 #endif

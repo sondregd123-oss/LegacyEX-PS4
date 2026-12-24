@@ -54,6 +54,11 @@ public:
     void applyEatTransform(float, const HumanoidArm*, not_null_ptr<ItemInstance>);
     void applyItemArmAttackTransform(const HumanoidArm*, float);
     void applyItemArmTransform(const HumanoidArm*, float);
+#ifdef MINECRAFT_PC
+    void renderCrossbowTransform(boost::shared_ptr<LocalPlayer> player, float partialTick,
+                                 InteractionHand::EInteractionHand hand, float swingProgress,
+                                 not_null_ptr<ItemInstance> item, float equipProgress, const HumanoidArm* arm);
+#endif
     void renderArmWithItem(boost::shared_ptr<LocalPlayer>, float, float, InteractionHand::EInteractionHand, float,
                            not_null_ptr<ItemInstance>, float);
     void render(float);

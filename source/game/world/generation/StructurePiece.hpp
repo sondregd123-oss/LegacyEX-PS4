@@ -13,6 +13,9 @@ class DataInputStream;
 class DataOutputStream;
 class Direction;
 class DoorBlock;
+#ifdef MINECRAFT_PC
+class LevelChunk;
+#endif
 class Level;
 class Mirror;
 class Random;
@@ -87,7 +90,9 @@ enum EStructurePiece
     eStructurePiece_WoodlandMansionPiece = 62,
     eStructurePiece_BuriedTreasurePiece = 63,
     eStructurePiece_ShipwreckPiece = 64,
-    eStructurePiece_OceanRuin = 65
+    eStructurePiece_OceanRuin = 65,
+    eStructurePiece_JigsawVillagePiece = 66,
+    eStructurePiece_PillagerOutpostPiece = 67
 };
 
 class StructurePiece
@@ -120,8 +125,15 @@ public:
     virtual void readAdditionalSaveData(DataInputStream* input, StructureManager* structureManager) = 0;
     virtual void addChildren(StructurePiece* startPiece, std::vector<StructurePiece*>* pieces, Random& random);
     virtual bool postProcess(Level* level, Random& random, BoundingBox* box) = 0;
+#ifdef MINECRAFT_PC
+    virtual void spawnEntities(Level* level, Random& random, BoundingBox* box) {}
+    virtual void addSpawnAreas(LevelChunk* chunk) {}
+#endif
 
     virtual BoundingBox* getBoundingBox();
+#ifdef MINECRAFT_PC
+    virtual int getInsideYOffset() { return 0; }
+#endif
     virtual BlockPos* getLocatorPosition();
 
     virtual void placeBlock(Level* level, const BlockState* state, int x, int y, int z, BoundingBox* box);

@@ -17,6 +17,10 @@ public:
                   wchar_t craftingMenuTab);
     BannerPattern(unsigned int id, const std::wstring& hashname, ItemInstance* patternItem, int* displayName,
                   wchar_t craftingMenuTab);
+#ifdef MINECRAFT_PC
+    BannerPattern(unsigned int id, unsigned int atlasIndex, const std::wstring& hashname, int* displayName,
+                  wchar_t craftingMenuTab, std::vector<const BannerPattern*>& list, ItemInstance* patternItem = NULL);
+#endif
 
     int getDisplayName(int index) const;
     static BannerPattern* byHash(const std::wstring& hashname);
@@ -28,9 +32,15 @@ public:
     bool hasPatternItem() const;
     ItemInstance* getPatternItem() const;
     unsigned int getAtlasIndex() const;
+#ifdef MINECRAFT_PC
+    unsigned int getId() const;
+#endif
     unsigned short getCraftingMenuTab() const;
 
     static std::vector<const BannerPattern*> PATTERNS;
+#ifdef MINECRAFT_PC
+    static std::vector<const BannerPattern*> LOOM_PATTERNS;
+#endif
     static const BannerPattern* BASE;
     static BannerPattern* SQUARE_BOTTOM_LEFT;
     static BannerPattern* SQUARE_BOTTOM_RIGHT;
@@ -76,6 +86,9 @@ private:
     std::wstring patterns[3];
     ItemInstance* patternItem;
     unsigned int atlasIndex;
+#ifdef MINECRAFT_PC
+    unsigned int id;
+#endif
     unsigned short craftingMenuTab;
     int* displayName;
 };

@@ -43,6 +43,8 @@ class ServerLevelListener;
 class ServerPlayer;
 class ServerScoreboard;
 class VillageSiege;
+class VillageManager;
+class WanderingTraderSpawner;
 struct PlayerUID;
 
 struct TickNextTickDataKeyCompare
@@ -132,6 +134,9 @@ public:
     virtual void updateSleepingPlayerList();
     virtual Scoreboard* GetScoreboard();
     virtual BlockPos* findNearestMapFeature(const std::wstring& feature, const BlockPos& pos, bool findUnexplored);
+#ifdef MINECRAFT_PC
+    virtual bool isPosInFeature(const std::wstring& feature, const BlockPos& pos);
+#endif
     virtual bool newPrimedTntAllowed();
     virtual bool newFallingBlockAllowed();
     virtual bool explodeNextEnderCrystal();
@@ -182,6 +187,9 @@ public:
                        double y, double z, int count, double xDist, double yDist, double zDist, double maxSpeed,
                        arrayWithLength<int> params);
     boost::shared_ptr<Entity> getEntityByUUID(const std::wstring& uuid);
+    VillageManager* getVillageManager();
+    WanderingTraderSpawner* getTraderSpawner();
+    void createVillageManager();
     bool isEntityIdInUse(int id);
     boost::shared_ptr<Player> getPlayer(const PlayerUID& uid) const;
     void queueSendBlockUpdate(int x, int y, int z, const BlockState* oldState, const BlockState* newState);
@@ -213,6 +221,8 @@ private:
     PortalForcer* portalForcer;
     NaturalMobSpawner* mobSpawner;
     VillageSiege* villageSiege;
+    WanderingTraderSpawner* traderSpawner;
+    boost::shared_ptr<VillageManager> villageManager;
     int emptyTime;
     bool somePlayerSleeping;
 

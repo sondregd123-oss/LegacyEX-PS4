@@ -24,6 +24,14 @@
 #include "game/world/Level.hpp"
 #include "game/core/Node.hpp"
 
+#ifdef MINECRAFT_PC
+namespace
+{
+const int CAMPFIRE_ID = 361;
+const int SWEET_BERRY_BUSH_ID = 363;
+}
+#endif
+
 WalkNodeEvaluator::WalkNodeEvaluator(Entity* entity)
 {
     mRailAtStart = false;
@@ -82,9 +90,18 @@ Node* WalkNodeEvaluator::getStart()
     else
     {
         MutableBlockPos pos(Mth::floor(mMob->mX), Mth::floor(mMob->mY), Mth::floor(mMob->mZ));
+#ifdef MINECRAFT_PC
+        const BlockPos mobBlock(Mth::floor(mMob->mX), Mth::floor(mMob->mY), Mth::floor(mMob->mZ));
+        while ((getBlockState(mEntity->mTickCache, mLevelSource, pos)->getMaterial() == Material::AIR
+                || getBlockState(mEntity->mTickCache, mLevelSource, pos)
+                       ->getBlock()
+                       ->isPathfindable(mLevelSource, mobBlock, pos))
+               && pos.y > 0)
+#else
         while ((getBlockState(mEntity->mTickCache, mLevelSource, pos)->getMaterial() == Material::AIR
                 || getBlockState(mEntity->mTickCache, mLevelSource, pos)->getBlock()->isPathfindable(mLevelSource, pos))
                && pos.y > 0)
+#endif
             pos.setY(pos.y - 1);
         y = pos.above().y;
     }
@@ -265,6 +282,11 @@ const BlockPathTypes* WalkNodeEvaluator::getBlockPathTypeRaw(LevelSource* levelS
         return BlockPathTypes::DAMAGE_FIRE;
     if (block == Blocks::cactus)
         return BlockPathTypes::DAMAGE_CACTUS;
+#ifdef MINECRAFT_PC
+    if (block != NULL && (block == Blocks::sweet_berry_bush || block == Blocks::campfire)
+        && (mMob == NULL || !mMob->canBreak(block)))
+        return BlockPathTypes::DAMAGE_OTHER;
+#endif
     if (block->mIsDoor)
     {
         const bool open = DoorBlock::isOpen(levelSource, pos);
@@ -300,6 +322,11 @@ const BlockPathTypes* WalkNodeEvaluator::checkNeighbourBlocks(LevelSource* level
                 pathType = BlockPathTypes::DANGER_CACTUS;
             else if (blockId == BlockId::FIRE)
                 pathType = BlockPathTypes::DANGER_FIRE;
+#ifdef MINECRAFT_PC
+            else if ((blockId == CAMPFIRE_ID || blockId == SWEET_BERRY_BUSH_ID)
+                     && (mMob == NULL || !mMob->canBreak(Block::byId(blockId))))
+                pathType = BlockPathTypes::DANGER_OTHER;
+#endif
         }
     return pathType;
 }
@@ -317,8 +344,16 @@ const BlockPathTypes* WalkNodeEvaluator::getBlockPathType(LevelSource* levelSour
             result = BlockPathTypes::WALKABLE;
         if (below == BlockPathTypes::DAMAGE_FIRE || blockIdBelow == BlockId::MAGMA)
             result = BlockPathTypes::DAMAGE_FIRE;
+#ifdef MINECRAFT_PC
+        else if (blockIdBelow == CAMPFIRE_ID)
+            result = BlockPathTypes::DAMAGE_FIRE;
+#endif
         else if (below == BlockPathTypes::DAMAGE_CACTUS)
             result = BlockPathTypes::DAMAGE_CACTUS;
+#ifdef MINECRAFT_PC
+        else if (below == BlockPathTypes::DAMAGE_OTHER)
+            result = BlockPathTypes::DAMAGE_OTHER;
+#endif
     }
     return checkNeighbourBlocks(levelSource, x, y, z, result);
 }

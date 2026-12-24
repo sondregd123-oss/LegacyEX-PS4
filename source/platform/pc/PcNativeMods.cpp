@@ -27,7 +27,6 @@
 #include <vector>
 
 #include <vpad/input.h>
-
 #ifdef _WIN32
 #include <windows.h>
 
@@ -311,33 +310,25 @@ std::wstring WidenUtf8(const char* s)
         out.resize(len - 1);
     }
 #else
-    // UTF-8 to the build's wchar_t (UTF-16 with -fshort-wchar); bad bytes become U+FFFD.
     const unsigned char* p = reinterpret_cast<const unsigned char*>(s);
     while (*p != 0)
     {
-        unsigned int c = *p++;
-        int extra = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : c >= 0xC0 ? 1 : 0;
-        if (c >= 0x80 && extra == 0)
-            c = 0xFFFD;
-        else if (extra != 0)
-            c &= 0x3F >> extra;
-        for (; extra > 0; --extra)
+        unsigned int cp = *p++;
+        int more = cp >= 0xF0 ? 3 : cp >= 0xE0 ? 2 : cp >= 0xC0 ? 1 : 0;
+        if (more > 0)
+            cp &= 0x3F >> more;
+        for (; more > 0 && (*p & 0xC0) == 0x80; --more)
+            cp = (cp << 6) | (*p++ & 0x3F);
+        if (cp >= 0x10000)
         {
-            if ((*p & 0xC0) != 0x80)
-            {
-                c = 0xFFFD;
-                break;
-            }
-            c = (c << 6) | (*p++ & 0x3F);
-        }
-        if (c >= 0x10000 && sizeof(wchar_t) == 2)
-        {
-            c -= 0x10000;
-            out += static_cast<wchar_t>(0xD800 + (c >> 10));
-            out += static_cast<wchar_t>(0xDC00 + (c & 0x3FF));
+            cp -= 0x10000;
+            out.push_back(static_cast<wchar_t>(0xD800 + ((cp >> 10) & 0x3FF)));
+            out.push_back(static_cast<wchar_t>(0xDC00 + (cp & 0x3FF)));
         }
         else
-            out += static_cast<wchar_t>(c);
+        {
+            out.push_back(static_cast<wchar_t>(cp));
+        }
     }
 #endif
     return out;

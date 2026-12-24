@@ -28,6 +28,11 @@
 #include "game/world/block/FurnaceBlockEntity.hpp"
 #include "game/world/block/HorizontalDirectionalBlock.hpp"
 #include "game/world/block/Material.hpp"
+#ifdef MINECRAFT_PC
+#include "game/core/Minecraft.hpp"
+#include "game/minigame/EMiniGameId.hpp"
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 DirectionProperty* FurnaceBlock::FACING = NULL;
 
@@ -38,6 +43,9 @@ FurnaceBlock::FurnaceBlock(bool lit) : BaseEntityBlock(Material::STONE)
     DerivedInit();
     registerDefaultState(mStateDefinition->any());
     mLit = lit;
+#ifdef MINECRAFT_PC
+    mCrackleSound = SoundEvents::FURNACE_FIRE_CRACKLE;
+#endif
 }
 
 boost::shared_ptr<BlockEntity> FurnaceBlock::newBlockEntity(Level* level, int)
@@ -95,8 +103,13 @@ void FurnaceBlock::animateTick(const BlockState* state, Level* level, const Bloc
     const double side = random->nextDouble() * 0.6 - 0.3;
     if (random->nextDouble() < 0.1)
     {
+#ifdef MINECRAFT_PC
+        level->playLocalSound(pos.x + 0.5, pos.y, pos.z + 0.5, mCrackleSound, SoundSource::eSoundSource_Blocks, 1.0f,
+                              1.0f, false, 16.0f);
+#else
         level->playLocalSound(pos.x + 0.5, pos.y, pos.z + 0.5, SoundEvents::FURNACE_FIRE_CRACKLE,
                               SoundSource::eSoundSource_Blocks, 1.0f, 1.0f, false, 16.0f);
+#endif
     }
     switch (facing->get3DDataValue())
     {
@@ -146,6 +159,29 @@ void FurnaceBlock::setLit(bool lit, Level* level, const BlockPos& pos)
     const BlockState* state = level->getBlockState(pos);
     boost::shared_ptr<BlockEntity> blockEntity = level->getBlockEntity(pos);
     sKeepInventory = true;
+#ifdef MINECRAFT_PC
+    Block* unlitBlock = Blocks::furnace;
+    Block* litBlock = Blocks::lit_furnace;
+    if (PcUpdate114Enabled() && blockEntity != NULL)
+    {
+        Block* block = blockEntity->getBlock();
+        if (block == Blocks::smoker || block == Blocks::lit_smoker)
+        {
+            unlitBlock = Blocks::smoker;
+            litBlock = Blocks::lit_smoker;
+        }
+        else if (block == Blocks::blast_furnace || block == Blocks::lit_blast_furnace)
+        {
+            unlitBlock = Blocks::blast_furnace;
+            litBlock = Blocks::lit_blast_furnace;
+        }
+    }
+    Block* newBlock = lit ? litBlock : unlitBlock;
+    level->setBlock(pos, newBlock->defaultBlockState()->setValue(FACING, state->getValue(FACING)), Block::UPDATE_ALL,
+                    false);
+    level->setBlock(pos, newBlock->defaultBlockState()->setValue(FACING, state->getValue(FACING)), Block::UPDATE_ALL,
+                    false);
+#else
     if (lit)
     {
         level->setBlock(pos, Blocks::lit_furnace->defaultBlockState()->setValue(FACING, state->getValue(FACING)),
@@ -160,6 +196,7 @@ void FurnaceBlock::setLit(bool lit, Level* level, const BlockPos& pos)
         level->setBlock(pos, Blocks::furnace->defaultBlockState()->setValue(FACING, state->getValue(FACING)),
                         Block::UPDATE_ALL, false);
     }
+#endif
     sKeepInventory = false;
     if (blockEntity != NULL)
     {
@@ -276,6 +313,15 @@ TextureAtlasSprite* FurnaceBlock::getTexture(const Direction* direction, const B
         return mTopIcon;
     return direction != state->getValue(FACING) ? mIcon : mFrontIcon;
 }
+
+#ifdef MINECRAFT_PC
+EPistonPushReaction FurnaceBlock::getPistonPushReaction(const BlockState* state)
+{
+    if (PcUpdate114Enabled() && !Minecraft::InMiniGame(eMiniGameId_Any, false))
+        return PISTON_PUSH_NORMAL;
+    return BaseEntityBlock::getPistonPushReaction(state);
+}
+#endif
 
 void FurnaceBlock::registerIcons(IconRegister* iconRegister)
 {

@@ -1,4 +1,7 @@
 #include "game/world/block/ShulkerBoxBlockEntity.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/core/LockCode.hpp"
 #include "game/network/ClientboundContainerOpenPacket.hpp"
 #include "game/core/EntityType.hpp"
@@ -424,6 +427,10 @@ void ShulkerBoxBlockEntity::setItems(NonNullList<not_null_ptr<ItemInstance> > it
 
 const DyeColor* ShulkerBoxBlockEntity::getColor()
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        return mColor;
+#endif
     if (mColor == NULL)
         mColor = ShulkerBoxBlock::getColorFromBlock(getBlock());
     return mColor;

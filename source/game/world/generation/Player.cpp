@@ -38,11 +38,16 @@
 #include "game/core/GameRules.hpp"
 #include "game/core/FoodConstants.hpp"
 #include "game/core/GenericStats.hpp"
+#include "game/world/generation/LargeFeature.hpp"
 #include "game/world/block/BlockPos.hpp"
 #include "game/world/block/BlockState.hpp"
 #include "game/world/block/Blocks.hpp"
 #include "game/world/block/TypedBoxed.hpp"
 #include "game/world/block/BedBlock.hpp"
+#include "game/world/block/BedBlockEntity.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/world/chunk/ChunkSource.hpp"
 #include "game/core/Direction.hpp"
 #include "game/entity/mob/Monster.hpp"
@@ -95,6 +100,7 @@
 #include "game/item/BowItem.hpp"
 #include "game/item/FishingRodItem.hpp"
 #include "game/item/Items.hpp"
+#include "game/item/ShieldItem.hpp"
 #include "game/item/Item.hpp"
 #include "game/item/ArmorItem.hpp"
 #include "game/world/block/BlockId.hpp"
@@ -142,6 +148,8 @@ bool Player::PreventsMeFromSleeping::apply(boost::shared_ptr<Entity> entity) con
 Player::Player(Level* level, const std::wstring& name) : LivingEntity(level), mAbilities()
 {
     _init();
+    mShieldHitTime = 0;
+    mWasShieldHit = false;
     mName = name;
     MemSect(11);
     mInventoryMenu = new InventoryMenu(mInventory, !level->mIsClientSide, this);
@@ -735,7 +743,6 @@ void Player::setPlayerGamePrivilege(uint32_t& privileges, EPlayerGamePrivileges 
     privileges &= ~(1u << privilege);
 }
 
-
 void Player::setPlayerGamePrivilege(EPlayerGamePrivileges privilege, uint32_t enabled)
 {
     setPlayerGamePrivilege(mGamePrivileges, privilege, enabled);
@@ -810,11 +817,19 @@ void Player::stopSpinAttack()
     updatePlayerSize();
 }
 
+#ifdef MINECRAFT_PC
+void Player::makeStuckInWeb(float multiplier)
+{
+    if (!mAbilities.mFlying)
+        Entity::makeStuckInWeb(multiplier);
+}
+#else
 void Player::makeStuckInWeb()
 {
     if (!mAbilities.mFlying)
         Entity::makeStuckInWeb();
 }
+#endif
 
 void Player::respawn()
 {
@@ -951,8 +966,62 @@ void Player::UpdateSize()
     SetNormalSize();
 }
 
-void Player::hurtCurrentlyUsedShield(float)
+void Player::hurtCurrentlyUsedShield(float damage)
 {
+    if (getShieldItem()->getItem() != Items::shield)
+        return;
+
+    getShieldItem()->hurtAndBreak(1 + Mth::floor(damage), boost::static_pointer_cast<LivingEntity>(shared_from_this()));
+    if (!getShieldItem()->isEmpty())
+        return;
+
+    if (getOffhandItem()->getItem() == Items::shield)
+        setItemSlot(EquipmentSlot::OFFHAND, ItemInstance::EMPTY);
+    else if (getMainHandItem()->getItem() == Items::shield)
+        setItemSlot(EquipmentSlot::MAINHAND, ItemInstance::EMPTY);
+    playSound(SoundEvents::SHIELD_BREAK, 0.8f, 0.8f + mLevel->mRandom->nextFloat() * 0.4f);
+}
+
+not_null_ptr<ItemInstance> Player::getShieldItem()
+{
+    if (getOffhandItem()->getItem() == Items::shield)
+        return getOffhandItem();
+    if (getMainHandItem()->getItem() == Items::shield)
+        return getMainHandItem();
+    return ItemInstance::EMPTY;
+}
+
+bool Player::isBlocking()
+{
+#ifdef MINECRAFT_PC
+    if (!PcShieldsEnabled())
+        return LivingEntity::isBlocking();
+#endif
+    if (!isShieldRaised())
+        return false;
+    not_null_ptr<ItemInstance> shield = getShieldItem();
+    if (shield == ItemInstance::EMPTY
+        || shield->getItem()->getUseAnimation(not_null_ptr<const ItemInstance>(mUseItem)) != UseAnim_block)
+        return false;
+    if (isUsingItem() || !(isSneaking() || isPassenger()))
+        return false;
+    return mLevel->getGameTime() - shield->getShieldDownTime() > 4;
+}
+
+bool Player::isDamageSourceBlocked(const DamageSource* source)
+{
+#ifdef MINECRAFT_PC
+    if (!PcShieldsEnabled())
+        return LivingEntity::isDamageSourceBlocked(source);
+#endif
+    if (source->isBypassArmor() || !isBlocking() || !ShieldItem::canBlock(source))
+        return false;
+    Vec3* sourcePos = source->getSourcePosition();
+    if (sourcePos == NULL)
+        return true;
+    Vec3* view = getViewVector(1.0f);
+    Vec3* fromSource = sourcePos->vectorTo(Vec3::newTemp(mX, mY, mZ))->normalize();
+    return Vec3::newTemp(fromSource->x, 0.0, fromSource->z)->dot(view) < 0.0;
 }
 
 void Player::disableShield(bool)
@@ -999,7 +1068,8 @@ int Player::startBlockInteraction(InteractionObject&)
     return 0;
 }
 
-void Player::openItemInstanceGui(not_null_ptr<ItemInstance>, InteractionHand::EInteractionHand)
+void Player::openItemInstanceGui(not_null_ptr<ItemInstance>, InteractionHand::EInteractionHand,
+                                 boost::shared_ptr<LecternBlockEntity>)
 {
 }
 
@@ -2222,6 +2292,16 @@ void Player::tick()
     if (!gApp.IsAppPaused())
         CheckTimerAchievements();
 
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        if (mLevel->isPosInFeature(LargeFeature::SHIPWRECK, BlockPos(getPos(0.0f))))
+            awardStat(GenericStats::ahoy(), GenericStats::param_noArgs());
+        if (mLevel->isPosInFeature(LargeFeature::RUIN, BlockPos(getPos(0.0f))))
+            awardStat(GenericStats::atlantis(), GenericStats::param_noArgs());
+    }
+#endif
+
     mWasFallFlying = isFallFlying();
     isSpectator();
     if (mLevel->mIsClientSide)
@@ -2276,6 +2356,13 @@ void Player::tick()
     tickArmor();
     mField0x738->tick();
     updatePlayerSize();
+
+    bool shieldHit = isShieldHit();
+    if (isShieldLowered() || !isShieldRaised())
+        mShieldHitTime = 0;
+    else if (shieldHit && !mWasShieldHit)
+        mShieldHitTime = mLevel->getGameTime();
+    mWasShieldHit = shieldHit;
 
     const MiniGameDef* miniGame = Minecraft::GetInstance()->GetMiniGame();
     if (!mLevel->mIsClientSide || !Minecraft::InMiniGame(eMiniGameId_Any, true)
@@ -2615,7 +2702,7 @@ void Player::readAdditionalSaveData(CompoundTag* tag)
 void Player::addAdditonalSaveData(CompoundTag* tag)
 {
     LivingEntity::addAdditonalSaveData(tag);
-    tag->putInt(SharedConstants::DATA_VERSION_TAG, 922);
+    tag->putInt(SharedConstants::DATA_VERSION_TAG, SharedConstants::getDataVersion());
 
     tag->put(L"Inventory", mInventory->save(new ListTag()));
     tag->putInt(L"SelectedItemSlot", mInventory->m_selected);
@@ -2829,15 +2916,6 @@ bool Player::hurt(const DamageSource* source, float damage)
     }
 
     return LivingEntity::hurt(source, damage);
-}
-
-void Player::blockUsingShield(const boost::shared_ptr<LivingEntity>& attacker)
-{
-    LivingEntity::blockUsingShield(attacker);
-    if (dynamic_cast<AxeItem*>(attacker->getMainHandItem()->getItem()) != NULL)
-    {
-        disableShield(true);
-    }
 }
 
 void Player::actuallyHurt(const DamageSource* source, float damage)
@@ -3245,6 +3323,15 @@ void Player::stopSleepInBed(bool resetTimer, bool updateLevel, bool setSpawn)
             TypedBoxed<bool> vacant(false);
             mLevel->setBlock(*mBedPosition, state->setBoxedValue(BedBlock::OCCUPIED, &vacant), Block::UPDATE_INVISIBLE,
                              false);
+#ifdef MINECRAFT_PC
+            if (PcUpdate114Enabled())
+            {
+                boost::shared_ptr<BedBlockEntity> bed = boost::dynamic_pointer_cast<BedBlockEntity>(
+                    mLevel->getBlockEntity(*mBedPosition));
+                if (bed != NULL)
+                    bed->releasePet(mLevel, resetTimer);
+            }
+#endif
             BlockPos* standUpPos = BedBlock::findStandUpPosition(mLevel, *mBedPosition, 0);
             if (standUpPos == NULL)
                 standUpPos = new BlockPos(mBedPosition->above());
@@ -3357,6 +3444,15 @@ void Player::killed(boost::shared_ptr<LivingEntity> entity)
 
     awardStat(GenericStats::killEnemy(), GenericStats::param_noArgs());
     not_null_ptr<ItemInstance> helmet = getItemSlot(EquipmentSlot::HEAD);
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        if (entity->GetType() == EntityType::PILLAGER && entity->getSharedFlag(Entity::FLAG_CAPTAIN))
+            awardStat(GenericStats::iveGotABadFeelingAboutThis(), GenericStats::param_noArgs());
+        else if (entity->GetType() == EntityType::RAVAGER)
+            awardStat(GenericStats::killTheBeast(), GenericStats::param_noArgs());
+    }
+#endif
     switch (entity->GetType())
     {
     case EntityType::CREEPER:
@@ -3492,6 +3588,12 @@ TextureAtlasSprite* Player::getItemInHandIcon(not_null_ptr<ItemInstance> item, i
         if (ticksHeld > 0)
             return static_cast<BowItem*>(Items::bow)->getDrawnIcon(0);
     }
+#ifdef MINECRAFT_PC
+    else if (Items::crossbow != NULL && item->getItem() == Items::crossbow && isUsingItem())
+    {
+        return LivingEntity::getItemInHandIcon(getUseItem(), frame);
+    }
+#endif
     return icon;
 }
 
@@ -4082,3 +4184,21 @@ void Player::attack(boost::shared_ptr<Entity> entity)
 
     causeFoodExhaustion((float)FoodConstants::ExhaustionAttack());
 }
+
+#ifdef MINECRAFT_PC
+const int OFFHAND_SLOT = 40;
+
+bool PcOffhandTakes(Player* player, not_null_ptr<ItemInstance> item)
+{
+    AbstractContainerMenu* menu = player->mInventoryMenu;
+    if (menu == NULL)
+        return false;
+    for (unsigned int i = 0; i < menu->m_slots.size(); i++)
+    {
+        Slot* slot = menu->m_slots[i];
+        if (slot != NULL && slot->mContainer == player->mInventory && slot->mSlot == OFFHAND_SLOT)
+            return slot->mayPlace(item);
+    }
+    return false;
+}
+#endif

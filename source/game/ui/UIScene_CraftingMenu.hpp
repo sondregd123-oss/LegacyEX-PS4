@@ -126,6 +126,8 @@ private:
     int m_touchScrollY;
     int m_lastPanelDisplay;
 #ifdef MINECRAFT_PC
+    UIControl_SlotList m_craftingInput;
+    bool m_hasCraftingInput;
     int m_pcPressControl;
     int m_pcPressHorizontal;
     int m_pcPressVertical;

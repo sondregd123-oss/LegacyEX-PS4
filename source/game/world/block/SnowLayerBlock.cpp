@@ -18,6 +18,10 @@
 #include "game/world/block/IntegerProperty.hpp"
 #include "game/world/block/Material.hpp"
 #include "game/world/block/TypedBoxed.hpp"
+#ifdef MINECRAFT_PC
+#include "game/world/block/SnowLayerFallingBlockEntity.hpp"
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 AbstractProperty<int>* SnowLayerBlock::LAYERS = static_cast<AbstractProperty<int>*>(
     IntegerProperty::create(L"layers", 1, 8));
@@ -247,3 +251,15 @@ const BlockState* SnowLayerBlock::buildSnowBlock(Level* level, const BlockPos& p
     }
     return Blocks::snow_layer->defaultBlockState()->setValue(LAYERS, layers);
 }
+
+#ifdef MINECRAFT_PC
+boost::shared_ptr<FallingBlockEntity> SnowLayerBlock::createFallingEntity(Level* level, const BlockPos& pos)
+{
+    if (!PcUpdate114Enabled())
+    {
+        return FallingBlock::createFallingEntity(level, pos);
+    }
+    return boost::shared_ptr<FallingBlockEntity>(new SnowLayerFallingBlockEntity(
+        level, (double)pos.x + 0.5, (double)pos.y, (double)pos.z + 0.5, level->getBlockState(pos)));
+}
+#endif

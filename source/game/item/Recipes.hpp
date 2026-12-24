@@ -37,6 +37,10 @@ public:
         eRecipeCategory_Fireworks,
         eRecipeCategory_Dyeing,
         eRecipeCategory_Reserved,
+#ifdef MINECRAFT_PC
+        eRecipeCategory_Cartography = eRecipeCategory_Reserved,
+        eRecipeCategory_Loom,
+#endif
         eRecipeCategory_Count
     };
 

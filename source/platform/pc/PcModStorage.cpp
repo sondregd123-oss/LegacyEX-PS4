@@ -81,7 +81,7 @@ std::wstring FromUtf8(const char* s)
         }
         for (; more > 0 && (*p & 0xC0) == 0x80; more--)
             c = (c << 6) | (*p++ & 0x3F);
-        w += (wchar_t)c;
+        w += c > 0xFFFF ? L'?' : (wchar_t)c;
     }
     return w;
 }

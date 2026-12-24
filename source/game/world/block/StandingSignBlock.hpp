@@ -18,6 +18,9 @@ class StandingSignBlock : public SignBlock
 {
 public:
     StandingSignBlock();
+#ifdef MINECRAFT_PC
+    explicit StandingSignBlock(int woodType);
+#endif
 
     virtual void neighborChanged(const BlockState* state, Level* level, const BlockPos& pos, Block* block,
                                  const BlockPos& fromPos);

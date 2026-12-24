@@ -33,6 +33,9 @@
 #include "game/item/Item.hpp"
 #include "game/ui/UIScene_CreativeMenu.hpp"
 #include "game/core/StringFormat.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 namespace
 {
@@ -40,6 +43,9 @@ namespace
 const int OCEAN_MONUMENT_MIN_SEPARATION = 5;
 const int SHIPWRECK_MIN_SEPARATION = 5;
 const int WOODLAND_MANSION_MIN_SEPARATION = 6;
+#ifdef MINECRAFT_PC
+const int PILLAGER_OUTPOST_MIN_SEPARATION = 6;
+#endif
 
 }
 
@@ -120,7 +126,11 @@ std::wstring SuperflatMenu::NumericalLabelBehaviour::GetLabel(int value)
 
 SuperflatMenu::Param::Param(bool terminal, bool parent, int name, int desc, int minimum, int maximum,
                             MappingFactory* factory, SliderLabelBehaviour* behaviour)
-    : mTerminal(terminal),
+    :
+#ifdef MINECRAFT_PC
+      mUpdate114(false),
+#endif
+      mTerminal(terminal),
       mParent(parent),
       mName(name),
       mDesc(desc),
@@ -143,6 +153,10 @@ int SuperflatMenu::Param::getName() const
 
 bool SuperflatMenu::Param::isTerminal() const
 {
+#ifdef MINECRAFT_PC
+    if (mUpdate114 && !PcUpdate114Enabled())
+        return true;
+#endif
     return mTerminal;
 }
 
@@ -190,6 +204,15 @@ SuperflatMenu::Param SuperflatMenu::Param::Terminal()
 {
     return Param(true, false, 0, 0, 0, 0, NULL, NULL);
 }
+
+#ifdef MINECRAFT_PC
+SuperflatMenu::Param SuperflatMenu::Param::Update114(const Param& param)
+{
+    Param result = param;
+    result.mUpdate114 = true;
+    return result;
+}
+#endif
 
 SuperflatMenu::Mapping::Mapping(int control, UIControl_MultiList* list) : mControl(control), mList(list), mChildren()
 {
@@ -496,6 +519,37 @@ void SuperflatMenu::MapWoodlandMansion::read(FlatGeneratorInfo& info)
     mSub2.setPosition(separation * 100 / (spacing * 5));
     setChecked(info.hasWoodlandMansion());
 }
+
+#ifdef MINECRAFT_PC
+SuperflatMenu::MapPillagerOutposts::MapPillagerOutposts(int control, UIControl_MultiList* list)
+    : Mapping(control, list),
+      mSub(this),
+      mSub2(this)
+{
+}
+void SuperflatMenu::MapPillagerOutposts::write(FlatGeneratorInfo& info)
+{
+    if (isChecked())
+    {
+        const int separation = mSub2.getPosition();
+        const std::pair<int, int> values = getSpacingAndSeparationFromPercentage(mSub.getPosition(), separation,
+                                                                                 PILLAGER_OUTPOST_MIN_SEPARATION);
+        info.setPillagerOutposts(values.first, values.second);
+    }
+    else
+    {
+        info.setPillagerOutposts(false);
+    }
+}
+void SuperflatMenu::MapPillagerOutposts::read(FlatGeneratorInfo& info)
+{
+    int spacing = info.getPillagerOutpostSpacing();
+    int separation = info.getPillagerOutpostSeparation();
+    mSub.setPosition(spacing);
+    mSub2.setPosition(separation * 100 / (spacing * 5));
+    setChecked(info.hasPillagerOutposts());
+}
+#endif
 
 std::wstring SuperflatMenu::BiomeInfo::getName() const
 {
@@ -971,6 +1025,10 @@ template SuperflatMenu::Mapping* SuperflatMenu::Mapping::make<SuperflatMenu::Map
 template SuperflatMenu::Mapping* SuperflatMenu::Mapping::make<SuperflatMenu::MapOceanMonument>(int,
                                                                                                UIControl_MultiList*);
 template SuperflatMenu::Mapping* SuperflatMenu::Mapping::make<SuperflatMenu::MapShipwrecks>(int, UIControl_MultiList*);
+#ifdef MINECRAFT_PC
+template SuperflatMenu::Mapping* SuperflatMenu::Mapping::make<SuperflatMenu::MapPillagerOutposts>(int,
+                                                                                               UIControl_MultiList*);
+#endif
 template SuperflatMenu::Mapping* SuperflatMenu::Mapping::make<SuperflatMenu::MapWoodlandMansion>(int,
                                                                                                  UIControl_MultiList*);
 
@@ -991,6 +1049,10 @@ SuperflatMenu::Param::MappingFactory makeOceanMonument = &SuperflatMenu::Mapping
 SuperflatMenu::Param::MappingFactory makeShipwrecks = &SuperflatMenu::Mapping::make<SuperflatMenu::MapShipwrecks>;
 SuperflatMenu::Param::MappingFactory makeWoodlandMansion =
     &SuperflatMenu::Mapping::make<SuperflatMenu::MapWoodlandMansion>;
+#ifdef MINECRAFT_PC
+SuperflatMenu::Param::MappingFactory makePillagerOutposts =
+    &SuperflatMenu::Mapping::make<SuperflatMenu::MapPillagerOutposts>;
+#endif
 
 int villageSizeLabels[] = {IDS_SMALL, IDS_LARGE, -1};
 
@@ -1032,6 +1094,13 @@ SuperflatMenu::Param SuperflatMenu::params[SuperflatMenu::PARAM_COUNT] = {
     Param::Parent(&makeDecorations, IDS_PARAM_DECORATION, IDS_PARAM_DESC_DECORATION),
     Param::Parent(&makeLake, IDS_PARAM_LAKES, IDS_PARAM_DESC_LAKES),
     Param::Parent(&makeLavaLake, IDS_PARAM_LAVA_LAKES, IDS_PARAM_DESC_LAVA_LAKES),
+#ifdef MINECRAFT_PC
+    Param::Update114(Param::Parent(&makePillagerOutposts, IDS_PARAM_PILLAGER_OUTPOSTS, IDS_PARAM_DESC_PILLAGER_OUTPOSTS)),
+    Param::Update114(Param::Child(new NumericalLabelBehaviour(IDS_PARAM_VILLAGE_DISTANCE, L"%im", 16, 32, 100),
+                                  IDS_PARAM_DESC_PILLAGER_OUTPOSTS_SPACING)),
+    Param::Update114(Param::Child(new NumericalLabelBehaviour(IDS_PARAM_SEPERATION, L"%i%%", 5, 5, 15),
+                                  IDS_PARAM_DESC_PILLAGER_OUTPOSTS_SEPERATION)),
+#endif
     Param::Terminal(),
 };
 

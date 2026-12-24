@@ -5,6 +5,7 @@
 #include "platform/pc/PcTextKeyboard.hpp"
 #include "platform/pc/PcDisplay.hpp"
 #include "platform/pc/PcKeyBindings.hpp"
+#include "platform/pc/PcSettings.hpp"
 #include "platform/wiiu/CInput.hpp"
 #include "platform/wiiu/CProfile.hpp"
 
@@ -150,6 +151,7 @@ bool s_pointerValid = false;
 int s_hotbarRequest = -1;
 int s_containerHotbarKey = -1;
 int s_containerWheel = 0;
+int chatWheel = 0;
 bool s_debugCameraRequest = false;
 bool s_debugFillAreaRequest = false;
 bool s_debugSchematicRequest = false;
@@ -158,8 +160,79 @@ bool s_chatOpen = false;
 std::vector<int> modPresses;
 bool s_screenshotRequest = false;
 bool hideHudRequest = false;
+bool containerCarrying = false;
+bool containerHeldBack[ePcOsMouseButton_Count];
+int containerDown[ePcOsMouseButton_Count];
+bool containerUp[ePcOsMouseButton_Count];
+int containerClick = -1;
+bool containerClickShift = false;
+int containerDropKey = 0;
+bool containerSwapKey = false;
+bool swapHandsRequest = false;
 std::vector<int> s_scriptKeys;
 bool s_hoverPending = false;
+int wheelWarpFrames = 0;
+bool s_placeMenuPointer = false;
+const unsigned long long kMenuCursorHiddenNanoseconds = 100000000ULL;
+unsigned long long s_menuCursorHiddenUntil = 0;
+
+struct CursorWarp
+{
+    int x;
+    int y;
+    unsigned long long time;
+};
+const int kCursorWarpCount = 64;
+const unsigned long long kCursorWarpNanoseconds = 500000000ULL;
+CursorWarp s_cursorWarps[kCursorWarpCount];
+bool s_navigationHeld = false;
+
+bool s_mouseMotionSeen = false;
+
+bool LogPointer()
+{
+    static int logPointer = -1;
+    if (logPointer < 0)
+    {
+        const char* value = getenv("PC_LOG_POINTER");
+        logPointer = (value != NULL && value[0] == '1') ? 1 : 0;
+    }
+    return logPointer == 1 || s_logInput;
+}
+unsigned long long s_lastMouseMotion = 0;
+const unsigned long long kMouseMotionNanoseconds = 250000000ULL;
+
+bool MouseReallyMoved()
+{
+    if (!s_mouseMotionSeen)
+        return true;
+    unsigned long long now = PcOsMonotonicNanoseconds();
+    return now - s_lastMouseMotion < kMouseMotionNanoseconds;
+}
+int s_cursorWarpNext = 0;
+
+void RememberCursorWarp(int x, int y)
+{
+    CursorWarp& warp = s_cursorWarps[s_cursorWarpNext];
+    warp.x = x;
+    warp.y = y;
+    warp.time = PcOsMonotonicNanoseconds();
+    s_cursorWarpNext = (s_cursorWarpNext + 1) % kCursorWarpCount;
+}
+
+bool IsCursorWarpEcho(int x, int y)
+{
+    const unsigned long long now = PcOsMonotonicNanoseconds();
+    for (int index = 0; index < kCursorWarpCount; ++index)
+    {
+        const CursorWarp& warp = s_cursorWarps[index];
+        if (warp.time == 0 || now - warp.time > kCursorWarpNanoseconds)
+            continue;
+        if (x >= warp.x - 1 && x <= warp.x + 1 && y >= warp.y - 1 && y <= warp.y + 1)
+            return true;
+    }
+    return false;
+}
 PcInputModPad s_modPad;
 bool s_modPointer = false;
 float s_modPointerX = 0.0f;
@@ -172,6 +245,9 @@ PcGlyphSet s_lastDevice = ePcGlyphSet_PS4;
 PcGlyphSet s_lastDevice = ePcGlyphSet_Keyboard;
 #endif
 unsigned int s_scriptedPad = 0;
+const unsigned int SCRIPTED_EXTRA_PAD_ID = 0xFFFFFF00u;
+unsigned int s_scriptedExtraPads[kPadSlots] = {};
+
 PcGlyphSet s_forcedGlyphs = ePcGlyphSet_Auto;
 bool s_nintendoButtons = false;
 bool s_glideKeys = false;
@@ -181,8 +257,28 @@ bool s_glideGameKeys = false;
 bool s_backgroundInput = false;
 unsigned int s_slotIds[kPadSlots];
 PcOsGamepadState s_slotStates[kPadSlots];
+bool s_splitKeyboard = false;
+bool s_inWorld = false;
+int s_glyphPlayer = -1;
+
+bool IsScriptedExtraPad(int slot)
+{
+    return slot > kGamePadSlot && s_slotIds[slot] == SCRIPTED_EXTRA_PAD_ID + static_cast<unsigned int>(slot);
+}
 uint32_t s_proPreviousHold[kPadSlots];
 KPADConnectCallback s_connectCallbacks[kPadSlots - 1];
+
+int MenuControllerSlot()
+{
+    if (!s_splitKeyboard || s_inWorld)
+        return -1;
+    for (int slot = kGamePadSlot + 1; slot < kPadSlots; ++slot)
+    {
+        if (s_slotIds[slot] != 0 && !IsScriptedExtraPad(slot))
+            return slot;
+    }
+    return -1;
+}
 
 struct PadButtons
 {
@@ -259,21 +355,35 @@ PcGlyphSet GlyphSetForKind(PcOsGamepadKind kind)
     }
 }
 
+void ReleaseControllers()
+{
+    for (int slot = 0; slot < kPadSlots; ++slot)
+    {
+        if (s_slotIds[slot] == 0 || IsScriptedExtraPad(slot))
+            continue;
+        printf("[pc] pad: %s leaves %s\n", s_slotStates[slot].name, SlotName(slot));
+        fflush(stdout);
+        s_slotIds[slot] = 0;
+        memset(&s_slotStates[slot], 0, sizeof(s_slotStates[slot]));
+        if (slot != kGamePadSlot)
+            NotifyProConnection(slot, false);
+    }
+}
+
 void PollGamepads()
 {
     PcOsGamepadState states[kPcOsGamepadMax];
     size_t count = PcOsGamepadPoll(states, kPcOsGamepadMax);
-    if (s_focused || s_backgroundInput)
+    if (PcGetDisplayMode() != ePcDisplay_Window)
+        count = 0;
+    if (PcSettingsSplitKeyboard() != s_splitKeyboard)
     {
-        for (size_t index = 0; index < count; ++index)
-        {
-            if (GamepadActive(states[index]))
-                s_lastDevice = GlyphSetForKind(states[index].kind);
-        }
+        s_splitKeyboard = PcSettingsSplitKeyboard();
+        ReleaseControllers();
     }
     for (int slot = 0; slot < kPadSlots; ++slot)
     {
-        if (s_slotIds[slot] == 0)
+        if (s_slotIds[slot] == 0 || IsScriptedExtraPad(slot))
             continue;
         bool present = false;
         for (size_t index = 0; index < count && !present; ++index)
@@ -297,7 +407,8 @@ void PollGamepads()
         }
         if (slot < 0)
         {
-            for (int candidate = 0; candidate < kPadSlots && slot < 0; ++candidate)
+            const int firstSlot = s_splitKeyboard ? kGamePadSlot + 1 : kGamePadSlot;
+            for (int candidate = firstSlot; candidate < kPadSlots && slot < 0; ++candidate)
             {
                 if (s_slotIds[candidate] == 0)
                     slot = candidate;
@@ -320,6 +431,13 @@ void PollGamepads()
             state.leftX = state.leftY = state.rightX = state.rightY = 0.0f;
             state.leftTrigger = state.rightTrigger = 0.0f;
         }
+    }
+    for (int slot = 0; slot < kPadSlots; ++slot)
+    {
+        if (s_slotIds[slot] == 0 || IsScriptedExtraPad(slot) || !GamepadActive(s_slotStates[slot]))
+            continue;
+        if (slot == kGamePadSlot || !s_inWorld)
+            s_lastDevice = GlyphSetForKind(s_slotStates[slot].kind);
     }
 }
 
@@ -443,6 +561,15 @@ void CodePressed(int code, InputContext context)
     }
     if (code == PcKeyBinding(ePcKey_Screenshot))
         s_screenshotRequest = true;
+    if (context == eInputContext_Container)
+    {
+        if (code == PcKeyBinding(ePcKey_Drop))
+            containerDropKey = s_keys[kKeyControl] ? 2 : 1;
+        if (code == PcKeyBinding(ePcKey_SwapHands))
+            containerSwapKey = true;
+    }
+    if (code == PcKeyBinding(ePcKey_SwapHands) && s_inGame && context == eInputContext_Game && !s_chatOpen && !s_textEntry)
+        swapHandsRequest = true;
     if (code == PcKeyBinding(ePcKey_HideHud) && s_inGame && context == eInputContext_Game && !s_chatOpen && !s_textEntry)
         hideHudRequest = true;
     if (s_inGame && context == eInputContext_Game && !s_chatOpen && !s_textEntry)
@@ -619,8 +746,28 @@ void PcInputHandleEvent(const PcOsWindowEvent& event)
 {
     if (event.type == ePcOsWindowEvent_Key || event.type == ePcOsWindowEvent_MouseButton
         || event.type == ePcOsWindowEvent_MouseWheel
-        || (event.type == ePcOsWindowEvent_MouseMove && (!event.down || event.x * event.x + event.y * event.y > 4)))
+        || (event.type == ePcOsWindowEvent_MouseMove && event.down && event.x * event.x + event.y * event.y > 4))
         s_lastDevice = ePcGlyphSet_Keyboard;
+    if (event.type == ePcOsWindowEvent_MouseMove && !event.down
+        && (!s_cursorKnown || event.x != s_cursorX || event.y != s_cursorY) && !IsCursorWarpEcho(event.x, event.y)
+        && MouseReallyMoved())
+        s_lastDevice = ePcGlyphSet_Keyboard;
+    if (event.type == ePcOsWindowEvent_MouseMotion && LogPointer())
+    {
+        printf("[pc] pointer: %llu ms raw mouse motion\n", PcOsMonotonicNanoseconds() / 1000000ULL);
+        fflush(stdout);
+    }
+    if (event.type == ePcOsWindowEvent_MouseMotion)
+    {
+        s_mouseMotionSeen = true;
+        s_lastMouseMotion = PcOsMonotonicNanoseconds();
+        s_lastDevice = ePcGlyphSet_Keyboard;
+        if (s_cursorKnown)
+        {
+            s_mousePointer = true;
+            s_hoverPending = true;
+        }
+    }
     if (s_logInput && (event.type == ePcOsWindowEvent_Key || event.type == ePcOsWindowEvent_MouseButton))
     {
         printf("[pc] input: %s %d %s at %llu ms, frame %llu\n",
@@ -722,20 +869,43 @@ void PcInputHandleEvent(const PcOsWindowEvent& event)
                 s_mouseContext[event.key] = static_cast<unsigned char>(CurrentContext());
                 s_mouseTapped[event.key] = true;
                 CodePressed(kPcKeyMouseFirst + event.key, CurrentContext());
+                containerHeldBack[event.key] = false;
+                if (CurrentContext() == eInputContext_Container)
+                {
+                    if (containerCarrying && (event.key == ePcOsMouseButton_Left || event.key == ePcOsMouseButton_Right))
+                        containerHeldBack[event.key] = true;
+                    containerDown[event.key] = containerHeldBack[event.key] ? 2 : 1;
+                }
             }
+            if (!event.down && s_mouseButtons[event.key] && s_mouseContext[event.key] == eInputContext_Container)
+                containerUp[event.key] = true;
             s_mouseButtons[event.key] = event.down;
             if (!s_captured)
                 s_mousePointer = true;
         }
         break;
     case ePcOsWindowEvent_MouseMove:
+        if (!event.down && LogPointer())
+        {
+            printf("[pc] pointer: %llu ms mouse message %d,%d (game's own move %d, mouse moved %d, last known %d,%d, "
+                   "mouse has pointer %d, stick held %d)\n",
+                   PcOsMonotonicNanoseconds() / 1000000ULL, event.x, event.y, IsCursorWarpEcho(event.x, event.y),
+                   MouseReallyMoved(), s_cursorX, s_cursorY, s_mousePointer, s_navigationHeld);
+            fflush(stdout);
+        }
         if (!event.down)
         {
+            if (IsCursorWarpEcho(event.x, event.y))
+                break;
+            const bool moved = (!s_cursorKnown || event.x != s_cursorX || event.y != s_cursorY) && MouseReallyMoved();
             s_cursorX = event.x;
             s_cursorY = event.y;
             s_cursorKnown = true;
-            s_mousePointer = true;
-            s_hoverPending = true;
+            if (moved)
+            {
+                s_mousePointer = true;
+                s_hoverPending = true;
+            }
         }
         else if (s_captured)
         {
@@ -752,7 +922,9 @@ void PcInputHandleEvent(const PcOsWindowEvent& event)
         }
         break;
     case ePcOsWindowEvent_MouseWheel:
-        if (CurrentContext() == eInputContext_Game)
+        if (s_chatOpen)
+            chatWheel += event.delta > 0 ? 1 : -1;
+        else if (CurrentContext() == eInputContext_Game)
         {
             s_hotbarWheel += event.delta > 0 ? 1 : -1;
             PcInputNoteHotbarWheel(event.delta > 0 ? 0 : 1);
@@ -766,6 +938,11 @@ void PcInputHandleEvent(const PcOsWindowEvent& event)
         s_focused = event.down;
         if (!event.down)
         {
+            for (int button = 0; button < ePcOsMouseButton_Count; button++)
+            {
+                if (s_mouseButtons[button] && s_mouseContext[button] == eInputContext_Container)
+                    containerUp[button] = true;
+            }
             memset(s_keys, 0, sizeof(s_keys));
             memset(s_mouseButtons, 0, sizeof(s_mouseButtons));
             memset(s_keyTapped, 0, sizeof(s_keyTapped));
@@ -784,15 +961,29 @@ void PcInputFillGamePad(VPADStatus* status)
     PollGamepads();
     ApplyModPointer();
     memset(status, 0, sizeof(VPADStatus));
-    const PcOsGamepadState& pad = s_slotStates[kGamePadSlot];
-    uint32_t hold = s_slotIds[kGamePadSlot] != 0 ? MapButtons(pad, kGamePadButtons) : 0;
+    PcOsGamepadState pad = s_slotStates[kGamePadSlot];
+    bool padPresent = s_slotIds[kGamePadSlot] != 0;
+    if (MenuControllerSlot() >= 0)
+    {
+        pad = s_slotStates[MenuControllerSlot()];
+        padPresent = true;
+    }
+    if ((s_scriptedPad & (1u << 20)) != 0)
+        pad.leftY = 1.0f;
+    if ((s_scriptedPad & (1u << 21)) != 0)
+        pad.leftY = -1.0f;
+    if ((s_scriptedPad & (1u << 22)) != 0)
+        pad.leftX = -1.0f;
+    if ((s_scriptedPad & (1u << 23)) != 0)
+        pad.leftX = 1.0f;
+    uint32_t hold = padPresent ? MapButtons(pad, kGamePadButtons) : 0;
     hold |= s_modPointer && CurrentContext() != eInputContext_Game ? s_modPad.hold & ~(VPAD_BUTTON_ZL | VPAD_BUTTON_ZR)
                                                                    : s_modPad.hold;
     if (s_scriptedPad != 0)
     {
         PcOsGamepadState scripted;
         memset(&scripted, 0, sizeof(scripted));
-        scripted.buttons = s_scriptedPad;
+        scripted.buttons = s_scriptedPad & 0xffff;
         hold |= MapButtons(scripted, kGamePadButtons);
         s_lastDevice = ePcGlyphSet_XboxOne;
     }
@@ -851,7 +1042,8 @@ void PcInputFillGamePad(VPADStatus* status)
         if (BindingActive(ePcKey_TakeEverything, eInputContext_Container))
             hold |= VPAD_BUTTON_L;
     }
-    if (context != eInputContext_Game && NavigationInput(pad))
+    s_navigationHeld = NavigationInput(pad);
+    if (context != eInputContext_Game && s_navigationHeld)
         s_mousePointer = false;
 
     const bool left = (s_mouseButtons[ePcOsMouseButton_Left] || s_mouseTapped[ePcOsMouseButton_Left])
@@ -865,9 +1057,13 @@ void PcInputFillGamePad(VPADStatus* status)
     switch (context)
     {
     case eInputContext_Container:
-        if (left)
+        if (left && !containerHeldBack[ePcOsMouseButton_Left])
             hold |= s_keys[kKeyShift] ? VPAD_BUTTON_X : VPAD_BUTTON_A;
-        if (right)
+        if (right && !containerHeldBack[ePcOsMouseButton_Right])
+            hold |= VPAD_BUTTON_Y;
+        if (containerClick == 0)
+            hold |= containerClickShift ? VPAD_BUTTON_X : VPAD_BUTTON_A;
+        if (containerClick == 1)
             hold |= VPAD_BUTTON_Y;
         break;
     case eInputContext_Menu:
@@ -888,15 +1084,18 @@ void PcInputFillGamePad(VPADStatus* status)
     default:
         break;
     }
+    containerClick = -1;
     if (s_wheelSteps > 0 && !(s_previousHold & wheelUp))
     {
         hold |= wheelUp;
         --s_wheelSteps;
+        wheelWarpFrames = 3;
     }
     else if (s_wheelSteps < 0 && !(s_previousHold & wheelDown))
     {
         hold |= wheelDown;
         ++s_wheelSteps;
+        wheelWarpFrames = 3;
     }
 
     s_heldAfterTextEntry &= hold;
@@ -959,7 +1158,15 @@ bool PcInputFillProController(int channel, KPADStatus* status)
         status->error = KPAD_ERROR_NO_SAMPLES;
         return false;
     }
-    const PcOsGamepadState& pad = s_slotStates[slot];
+    if (IsScriptedExtraPad(slot))
+        s_slotStates[slot].buttons = s_scriptedExtraPads[slot];
+    PcOsGamepadState pad = s_slotStates[slot];
+    if (s_splitKeyboard && !s_inWorld && !IsScriptedExtraPad(slot))
+    {
+        pad.buttons = 0;
+        pad.leftX = pad.leftY = pad.rightX = pad.rightY = 0.0f;
+        pad.leftTrigger = pad.rightTrigger = 0.0f;
+    }
     uint32_t hold = MapButtons(pad, kProButtons);
     s_proHeldAfterTextEntry[slot] &= hold;
     hold &= ~s_proHeldAfterTextEntry[slot];
@@ -996,10 +1203,17 @@ void PcInputSetBackgroundInput(bool background)
     s_backgroundInput = background;
 }
 
+bool PcInputWindowFocused()
+{
+    return s_focused;
+}
+
 void PcInputSetInGame(bool inGame)
 {
     if (!inGame)
         s_hotbarWheel = 0;
+    if (s_inGame && !inGame)
+        s_placeMenuPointer = true;
     s_inGame = inGame;
     const bool window = PcGetDisplayMode() == ePcDisplay_Window;
     const bool capture = inGame && s_focused && window;
@@ -1016,14 +1230,96 @@ bool PcInputMenuPointer(float* x, float* y)
     return s_pointerValid;
 }
 
+void PcInputPlaceMenuPointer(float x, float y)
+{
+    if (s_scriptedCursor || s_modPointer || PcGetDisplayMode() != ePcDisplay_Window || !s_focused)
+        return;
+    if (s_inGame || s_captured)
+        return;
+    if (s_mousePointer && !s_placeMenuPointer)
+        return;
+    if (s_navigationHeld && !s_placeMenuPointer)
+        return;
+    float left;
+    float top;
+    float frameWidth;
+    float frameHeight;
+    if (!LogicalFrame(&left, &top, &frameWidth, &frameHeight))
+        return;
+    s_placeMenuPointer = false;
+    const int cursorX = static_cast<int>(left + x * frameWidth / kLogicalWidth + 0.5f);
+    const int cursorY = static_cast<int>(top + y * frameHeight / kLogicalHeight + 0.5f);
+    if (s_cursorKnown && cursorX == s_cursorX && cursorY == s_cursorY)
+        return;
+    RememberCursorWarp(cursorX, cursorY);
+    int placedX = cursorX;
+    int placedY = cursorY;
+    PcOsWindowSetCursorPosition(cursorX, cursorY, &placedX, &placedY);
+    if (LogPointer())
+    {
+        printf("[pc] pointer: %llu ms game moves the cursor to %d,%d, now at %d,%d\n",
+               PcOsMonotonicNanoseconds() / 1000000ULL, cursorX, cursorY, placedX, placedY);
+        fflush(stdout);
+    }
+    if (placedX != cursorX || placedY != cursorY)
+        RememberCursorWarp(placedX, placedY);
+    s_cursorX = placedX;
+    s_cursorY = placedY;
+    s_cursorKnown = true;
+}
+
+bool PcInputWheelWarpDue()
+{
+    if (wheelWarpFrames == 0)
+        return false;
+    wheelWarpFrames--;
+    return wheelWarpFrames == 0;
+}
+
+void PcInputWarpMenuCursor(int x, int y)
+{
+    if (s_scriptedCursor || s_modPointer || PcGetDisplayMode() != ePcDisplay_Window || !s_focused)
+        return;
+    if (s_inGame || s_captured || CurrentContext() != eInputContext_Menu || !s_mousePointer)
+        return;
+    float left, top, frameW, frameH;
+    if (!LogicalFrame(&left, &top, &frameW, &frameH))
+        return;
+    int cx = (int)(left + x * frameW / kLogicalWidth + 0.5f);
+    int cy = (int)(top + y * frameH / kLogicalHeight + 0.5f);
+    if (s_cursorKnown && cx == s_cursorX && cy == s_cursorY)
+        return;
+    RememberCursorWarp(cx, cy);
+    int placedX = cx;
+    int placedY = cy;
+    PcOsWindowSetCursorPosition(cx, cy, &placedX, &placedY);
+    if (placedX != cx || placedY != cy)
+        RememberCursorWarp(placedX, placedY);
+    s_cursorX = placedX;
+    s_cursorY = placedY;
+    s_cursorKnown = true;
+}
+
 bool PcInputMenuPointerActive()
 {
     return !s_inGame && s_mousePointer && s_pointerValid;
 }
 
+bool PcInputMenuMouse(float* x, float* y)
+{
+    return !s_inGame && !s_captured && s_mousePointer && CursorToLogical(x, y);
+}
+
+void PcInputHideMenuCursor()
+{
+    s_menuCursorHiddenUntil = PcOsMonotonicNanoseconds() + kMenuCursorHiddenNanoseconds;
+}
+
 bool PcInputMenuCursor(int* windowX, int* windowY)
 {
     if (s_captured || !s_mousePointer || CurrentContext() != eInputContext_Menu)
+        return false;
+    if (PcOsMonotonicNanoseconds() < s_menuCursorHiddenUntil)
         return false;
     if (!s_scriptedCursor)
     {
@@ -1048,13 +1344,55 @@ bool PcInputConsumeHover(float* x, float* y)
 {
     bool pending = s_hoverPending;
     s_hoverPending = false;
+    if (wheelWarpFrames > 0)
+        return false;
     return pending && CurrentContext() == eInputContext_Menu && s_mousePointer
            && !s_mouseButtons[ePcOsMouseButton_Left] && CursorToLogical(x, y);
 }
 
+int PlaceOfPlayer(int player)
+{
+    int pad = player;
+    if (player < 0 || g_pInputInstance == 0 || !g_pInputInstance->RemapIpad(pad))
+        return -1;
+    return pad >= 0 && pad < kPadSlots ? pad : -1;
+}
+
+PcGlyphSet PcInputGlyphSetOfPlayer(int player)
+{
+    if (s_forcedGlyphs != ePcGlyphSet_Auto)
+        return s_forcedGlyphs;
+    const int place = PlaceOfPlayer(player);
+    if (place > kGamePadSlot && s_slotIds[place] != 0 && s_inWorld)
+        return GlyphSetForKind(s_slotStates[place].kind);
+    return s_lastDevice;
+}
+
 PcGlyphSet PcInputGlyphSet()
 {
-    return s_forcedGlyphs != ePcGlyphSet_Auto ? s_forcedGlyphs : s_lastDevice;
+    return PcInputGlyphSetOfPlayer(s_glyphPlayer);
+}
+
+void PcInputSetGlyphPlayer(int player)
+{
+    s_glyphPlayer = player;
+}
+
+void PcInputSetInWorld(bool inWorld)
+{
+    if (inWorld == s_inWorld)
+        return;
+    s_inWorld = inWorld;
+    if (!s_splitKeyboard)
+        return;
+    s_heldAfterTextEntry = 0xffffffffu;
+    for (int slot = 0; slot < kPadSlots; ++slot)
+    {
+        if (s_slotIds[slot] != 0)
+            s_proHeldAfterTextEntry[slot] = 0xffffffffu;
+    }
+    if (inWorld)
+        s_lastDevice = ePcGlyphSet_Keyboard;
 }
 
 int PcInputGlyphContext()
@@ -1137,6 +1475,14 @@ bool PcInputConsumeChatFromPad()
 void PcInputSetChatOpen(bool open)
 {
     s_chatOpen = open;
+    chatWheel = 0;
+}
+
+int PcInputConsumeChatWheel()
+{
+    int steps = chatWheel;
+    chatWheel = 0;
+    return steps;
 }
 
 bool PcInputConsumeDebugCameraKey()
@@ -1184,6 +1530,67 @@ int PcInputConsumeContainerWheel()
 bool PcInputContainerLeftHeld()
 {
     return s_mouseButtons[ePcOsMouseButton_Left] && s_mouseContext[ePcOsMouseButton_Left] == eInputContext_Container;
+}
+
+void PcInputSetContainerCarrying(bool carrying)
+{
+    containerCarrying = carrying;
+}
+
+int PcInputConsumeContainerMouseDown(int button)
+{
+    int down = containerDown[button];
+    containerDown[button] = 0;
+    return down;
+}
+
+bool PcInputConsumeContainerMouseUp(int button)
+{
+    bool up = containerUp[button];
+    containerUp[button] = false;
+    return up;
+}
+
+bool PcInputContainerButtonHeld(int button)
+{
+    return s_mouseButtons[button] && s_mouseContext[button] == eInputContext_Container;
+}
+
+void PcInputContainerClick(int button, bool shift)
+{
+    containerClick = button;
+    containerClickShift = shift;
+}
+
+int PcInputConsumeContainerDropKey()
+{
+    int key = containerDropKey;
+    containerDropKey = 0;
+    return key;
+}
+
+bool PcInputConsumeContainerSwapKey()
+{
+    bool pressed = containerSwapKey;
+    containerSwapKey = false;
+    return pressed;
+}
+
+bool PcInputContainerSwapKeyHeld()
+{
+    return CodeHeldIn(PcKeyBinding(ePcKey_SwapHands), eInputContext_Container);
+}
+
+bool PcInputConsumeSwapHandsKey()
+{
+    bool pressed = swapHandsRequest;
+    swapHandsRequest = false;
+    return pressed;
+}
+
+bool PcInputDropStackHeld()
+{
+    return s_keys[kKeyControl] && PcKeyBinding(ePcKey_Drop) != kKeyControl && PcInputBindingHeld(ePcKey_Drop);
 }
 
 int PcInputConsumeHotbarKey()
@@ -1370,6 +1777,22 @@ void PcInputSetModPad(const PcInputModPad& pad)
         s_chatRequest = u't';
     s_modChat = pad.chat;
     s_modPad = pad;
+}
+
+void PcInputSetScriptedExtraPad(int player, unsigned int buttons)
+{
+    const int slot = player - 1;
+    if (slot <= kGamePadSlot || slot >= kPadSlots)
+        return;
+    s_scriptedExtraPads[slot] = buttons;
+    if (buttons == 0 || s_slotIds[slot] != 0)
+        return;
+    s_slotIds[slot] = SCRIPTED_EXTRA_PAD_ID + static_cast<unsigned int>(slot);
+    memset(&s_slotStates[slot], 0, sizeof(s_slotStates[slot]));
+    s_proPreviousHold[slot] = 0;
+    printf("[pc] pad: scripted controller connected as %s\n", SlotName(slot));
+    fflush(stdout);
+    NotifyProConnection(slot, true);
 }
 
 void PcInputSetScriptedPad(unsigned int buttons)

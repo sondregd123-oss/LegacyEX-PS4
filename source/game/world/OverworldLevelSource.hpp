@@ -12,6 +12,9 @@
 #include "game/world/biome/Biome.hpp"
 #include "game/world/biome/arrayWithLength.hpp"
 #include "game/world/chunk/ChunkGenerator.hpp"
+#ifdef MINECRAFT_PC
+#include "game/world/WorldSize.hpp"
+#endif
 
 class BlockPos;
 class BlockState;
@@ -28,6 +31,7 @@ class MobCategory;
 class OceanMonumentFeature;
 class OceanRuinFeature;
 class PerlinNoise;
+class PillagerOutpostFeature;
 class PerlinSimplexNoise;
 class RandomScatteredLargeFeature;
 class ShipwreckFeature;
@@ -45,6 +49,9 @@ public:
     virtual ~OverworldLevelSource();
 
     float getHeightFalloff(int x, int z, int* distance);
+#ifdef MINECRAFT_PC
+    static int getDistanceToBorder(int x, int z, int xzSize);
+#endif
     void getHeights(int x, int y, int z, arrayWithLength<Biome*>& biomes, arrayWithLength<double>& heights);
     virtual void prepareHeights(int chunkX, int chunkZ, ChunkPrimer* primer);
     void buildSurfaces(int chunkX, int chunkZ, ChunkPrimer* primer, arrayWithLength<Biome*> biomes);
@@ -95,6 +102,8 @@ private:
     OceanRuinFeature* mOceanRuin;
 #ifdef MINECRAFT_PC
     PcModFeatures* mModStructures;
+    PillagerOutpostFeature* mPillagerOutpost;
+    int mMoatWidths[eWorldSize_Count];
 #endif
 };
 

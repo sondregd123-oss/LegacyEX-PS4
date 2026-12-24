@@ -71,6 +71,11 @@
 #include "game/world/generation/BonusChestFeature.hpp"
 #include "game/world/generation/PlayerList.hpp"
 #include "game/world/generation/VillageSiege.hpp"
+#include "game/server/WanderingTraderSpawner.hpp"
+#include "game/world/generation/VillageManager.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/world/generation/Villages.hpp"
 #include "platform/wiiu/C4JEventArrayImpl.hpp"
 #include "platform/wiiu/C4JThreadImpl.hpp"
@@ -149,6 +154,7 @@ ServerLevel::ServerLevel(MinecraftServer* server, boost::shared_ptr<LevelStorage
     mobSpawner = new NaturalMobSpawner(mChunkCacheSize, this);
     portalForcer = new PortalForcer(this);
     villageSiege = new VillageSiege(this);
+    traderSpawner = new WanderingTraderSpawner(this);
     updateSkyBrightness();
     prepareWeather();
     primedTntCheckDelay = 0;
@@ -159,6 +165,7 @@ ServerLevel::~ServerLevel()
     delete portalForcer;
     delete mobSpawner;
     delete villageSiege;
+    delete traderSpawner;
     EnterCriticalSection(&queuedSendBlockUpdateMutex);
     for (std::vector<QueuedSendBlockData*>::iterator it = queuedSendBlockUpdates.begin();
          it != queuedSendBlockUpdates.end(); ++it)
@@ -380,19 +387,31 @@ ChunkSource* ServerLevel::createChunkSource()
 Level* ServerLevel::postConstruct()
 {
     mSavedDataStorage = new SavedDataStorage(mLevelStorage.get());
-    std::wstring id = Villages::getFileId(mDimension);
-    boost::shared_ptr<Villages> villages = boost::static_pointer_cast<Villages>(
-        mSavedDataStorage->get(typeid(Villages), id));
-    if (!villages)
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
     {
         mVillages = boost::shared_ptr<Villages>(new Villages(this));
-        mSavedDataStorage->set(id, mVillages);
     }
     else
+#endif
     {
-        mVillages = villages;
-        mVillages->setLevel(this);
+        std::wstring id = Villages::getFileId(mDimension);
+        boost::shared_ptr<Villages> villages = boost::static_pointer_cast<Villages>(
+            mSavedDataStorage->get(typeid(Villages), id));
+        if (!villages)
+        {
+            mVillages = boost::shared_ptr<Villages>(new Villages(this));
+            mSavedDataStorage->set(id, mVillages);
+        }
+        else
+        {
+            mVillages = villages;
+            mVillages->setLevel(this);
+        }
     }
+#ifdef MINECRAFT_PC
+    createVillageManager();
+#endif
     serverScoreboard = new ServerScoreboard(server);
     mLootTables = new LootTables();
     return this;
@@ -563,8 +582,19 @@ void ServerLevel::tick()
     chunkMap->tick();
 
     PIXBeginNamedEvent(0.0f, "Tick villages");
-    mVillages->tick();
-    villageSiege->tick();
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        if (villageManager)
+            villageManager->tick();
+        traderSpawner->tick();
+    }
+    else
+#endif
+    {
+        mVillages->tick();
+        villageSiege->tick();
+    }
     PIXEndNamedEvent();
 
     PIXBeginNamedEvent(0.0f, "Tick portal forcer");
@@ -1621,6 +1651,32 @@ void ServerLevel::sendParticles(boost::shared_ptr<ServerPlayer> player, const Pa
     sendParticles(player, longDistance, packet);
 }
 
+VillageManager* ServerLevel::getVillageManager()
+{
+    return villageManager.get();
+}
+
+WanderingTraderSpawner* ServerLevel::getTraderSpawner()
+{
+    return traderSpawner;
+}
+
+void ServerLevel::createVillageManager()
+{
+#ifdef MINECRAFT_PC
+    if (!PcUpdate114Enabled())
+        return;
+    std::wstring id = VillageManager::getFileId(mDimension);
+    villageManager = boost::static_pointer_cast<VillageManager>(mSavedDataStorage->get(typeid(VillageManager), id));
+    if (!villageManager)
+    {
+        villageManager = boost::shared_ptr<VillageManager>(new VillageManager(id));
+        mSavedDataStorage->set(id, villageManager);
+    }
+    villageManager->setLevel(this);
+#endif
+}
+
 boost::shared_ptr<Entity> ServerLevel::getEntityByUUID(const std::wstring& uuid)
 {
     boost::unordered_map<std::wstring, boost::shared_ptr<Entity> >::iterator it = entitiesByUuid.find(uuid);
@@ -1638,6 +1694,13 @@ BlockPos* ServerLevel::findNearestMapFeature(const std::wstring& feature, const 
 {
     return getChunkSource()->findNearestMapFeature(this, feature, pos, findUnexplored);
 }
+
+#ifdef MINECRAFT_PC
+bool ServerLevel::isPosInFeature(const std::wstring& feature, const BlockPos& pos)
+{
+    return getChunkSource()->isPosInFeature(this, feature, pos);
+}
+#endif
 
 boost::shared_ptr<Player> ServerLevel::getPlayer(const PlayerUID& uid) const
 {

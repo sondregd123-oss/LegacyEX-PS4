@@ -5,7 +5,7 @@
 Source code of the PC version for LegacyEX, which is a TU80+ (PS4 1.95 / Java 1.14) PC Port of Minecraft Legacy Edition by 4J Studios. Keep in mind this page is for developers to look at and is not the official download
 (To keep this LEGAL, no game files are included and you need your Wii U Edition files to access this open-source project)
 
-This PC Port starts in TU75 mode (check the Notes section for more information) 
+This PC Port starts in TU75 mode (check the Notes section for more information)
 
 ## What you need on Windows
 
@@ -77,7 +77,7 @@ Simulation Distance can be changed from 5 to 16
 
 Render Scale can also be lowered (this barely does anything)
 
-World Sizes can be changed from Classic up to Large
+World Sizes can be changed from Classic up to Massive
 
 Split-screen works
 
@@ -115,7 +115,7 @@ Upgraded game to 64-bit
 
 New "Massive" World Size (10,240 x 10,240) mostly for big SMP servers
 
-Normal Worlds can now support over 8 players (24 total)
+Normal Worlds can now support over 8 players (64 total)
 
 Higher mob caps for breeding, spawn eggs, villagers, wolves, etc.
 

@@ -3,8 +3,15 @@
 
 #include "game/entity/mob/MobCategory.hpp"
 #include "game/world/block/Material.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
+#ifdef MINECRAFT_PC
+static const int NUM_MOB_CATEGORIES = 19;
+#else
 static const int NUM_MOB_CATEGORIES = 18;
+#endif
 
 struct MobSpawnLimits
 {
@@ -32,7 +39,8 @@ static MobSpawnLimits SPAWN_LIMITS[NUM_MOB_CATEGORIES] = {{0x40ULL, 50, 0, 20},
                                                           {EntityType::ARMOR_STAND, 16, 0, 0},
                                                           {EntityType::ENDER_CRYSTAL, 64, 0, 0},
                                                           {EntityType::DOLPHIN, 15, 5, 5},
-                                                          {EntityType::PHANTOM, 5, 0, 0}};
+                                                          {EntityType::PHANTOM, 5, 0, 0},
+                                                          {EntityType::PILLAGER, 35, 0, 0}};
 #else
 static MobSpawnLimits SPAWN_LIMITS[NUM_MOB_CATEGORIES] = {{0x40ULL, 50, 0, 20},
                                                           {EntityType::CREATURE_CATEGORY, 50, 20, 20},
@@ -72,6 +80,9 @@ MobCategory* MobCategory::ARMOR_STAND;
 MobCategory* MobCategory::ENDER_CRYSTAL;
 MobCategory* MobCategory::DOLPHIN;
 MobCategory* MobCategory::PHANTOM;
+#ifdef MINECRAFT_PC
+MobCategory* MobCategory::PILLAGER;
+#endif
 
 int MobCategory::TOTAL_MAX_INSTANCES;
 
@@ -155,7 +166,14 @@ void MobCategory::staticCtor()
     PHANTOM = new MobCategory(5, Material::AIR, false, false, EntityType::PHANTOM, true);
     CATEGORIES.data[17] = PHANTOM;
 
-    for (int i = 0; i < NUM_MOB_CATEGORIES; i++)
+#ifdef MINECRAFT_PC
+    PILLAGER = new MobCategory(25, Material::AIR, false, false, EntityType::PILLAGER, true);
+    CATEGORIES.data[18] = PILLAGER;
+    if (!PcUpdate114Enabled())
+        CATEGORIES.length = 18;
+#endif
+
+    for (unsigned int i = 0; i < CATEGORIES.length; i++)
     {
         TOTAL_MAX_INSTANCES += CATEGORIES.data[i]->getMaxInstancesPerLevelWithSpawnEgg();
     }
@@ -189,6 +207,12 @@ MobCategory* MobCategory::getCategory(unsigned long long enumBaseClass)
         return DOLPHIN;
     case EntityType::PHANTOM:
         return PHANTOM;
+#ifdef MINECRAFT_PC
+    case EntityType::PILLAGER:
+        if (PcUpdate114Enabled())
+            return PILLAGER;
+        break;
+#endif
     default:
         break;
     }

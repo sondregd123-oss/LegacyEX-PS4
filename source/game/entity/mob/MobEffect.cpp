@@ -28,6 +28,7 @@
 
 #ifdef MINECRAFT_PC
 #include "platform/pc/PcModHooks.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 #endif
 
 MappedRegistry<ResourceLocation, MobEffect*>* MobEffect::mobEffectRegistry =
@@ -254,6 +255,19 @@ void MobEffect::staticCtor()
                                            ->setIcon(EMobEffectIcon_SlowFalling)
                                            ->setBeneficial());
 #ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        mobEffectRegistry->registerMapping(++effectCount, ResourceLocation(L"minecraft", L"bad_omen"),
+                                           (new MobEffect(false, eMinecraftColour_Effect_BadOmen))
+                                               ->setDescriptionId(IDS_EFFECT_BADOMEN)
+                                               ->setIcon(EMobEffectIcon_BadOmen));
+
+        mobEffectRegistry->registerMapping(++effectCount, ResourceLocation(L"minecraft", L"village_hero"),
+                                           (new MobEffect(false, eMinecraftColour_Effect_VillageHero))
+                                               ->setDescriptionId(IDS_EFFECT_VILLAGEHERO)
+                                               ->setIcon(EMobEffectIcon_HeroOfTheVillage)
+                                               ->setBeneficial());
+    }
     int modTop = PcModHooksAddEffects();
     if (modTop > (int)effectCount)
         effectCount = modTop;

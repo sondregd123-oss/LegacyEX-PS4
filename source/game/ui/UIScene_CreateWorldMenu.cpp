@@ -1,5 +1,8 @@
 #include "game/ui/UIScene_CreateWorldMenu.hpp"
 #include "game/core/StringIds.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 #include <cstring>
 #include <cwchar>
@@ -48,6 +51,13 @@ UIScene_CreateWorldMenu::UIScene_CreateWorldMenu(int sceneType, void* data, UILa
     m_difficultySlider.init(UIString(difficultyLabel), 2, 0, 3,
                             GameSettings::GetGameSettings(m_playerId, eGameSetting_Difficulty), false, 10, 1);
     m_launchData.mNewWorld = true;
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        m_launchData.mWorldSize = 4;
+        m_launchData.mBiomeScale = 1;
+    }
+#endif
     bool initialChecked = m_launchData.mOnlineGame;
     m_onlineGameCheckBox.SetEnable(true);
     if (!gProfile->IsSignedInLive(m_playerId))

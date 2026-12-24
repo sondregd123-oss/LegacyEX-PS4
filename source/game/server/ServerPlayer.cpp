@@ -1,4 +1,5 @@
 #include "game/server/ServerPlayer.hpp"
+#include "game/world/block/LecternBlockEntity.hpp"
 #include "game/core/StringIds.hpp"
 #include "game/core/EntityType.hpp"
 #include "game/core/GameMode.hpp"
@@ -79,6 +80,12 @@
 #include "game/core/ModifiableAttributeInstance.hpp"
 #include "game/core/PIXNamedEvents.hpp"
 #include "game/entity/mob/MobEffects.hpp"
+#include "game/world/generation/VillageManager.hpp"
+#ifdef MINECRAFT_PC
+#include "game/server/ServerBossEvent.hpp"
+#include "game/world/generation/Raid.hpp"
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/entity/mob/MobEffectInstance.hpp"
 #include "game/core/DataWalker.hpp"
 #include "game/data/CompoundTag.hpp"
@@ -143,6 +150,12 @@ ServerPlayer::ServerPlayer(MinecraftServer* server, ServerLevel* level, const st
       mState(0),
       mChunkRequestTime(0),
       mLevitationSourceY(NULL),
+      mLastShieldDownTime(0),
+#ifdef MINECRAFT_PC
+      mRaidBar(NULL),
+      mRaidBarShown(false),
+      mRaidBarCountsRaiders(false),
+#endif
       mLastRecordedHealth(std::numeric_limits<float>::min()),
       mLastRecordedFood(std::numeric_limits<int>::min()),
       mLastRecordedAir(std::numeric_limits<int>::min()),
@@ -220,6 +233,10 @@ ServerPlayer::ServerPlayer(MinecraftServer* server, ServerLevel* level, const st
     mMaxUpStep = 1.0f;
     moveTo(spawn, 0.0f, 0.0f);
     mField0x738 = new ServerItemCooldowns(this);
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        mRaidBar = new ServerBossEvent(IDS_RAID, L"", BossEvent::RED, BossEvent::NOTCHED_10);
+#endif
 }
 
 ServerPlayer::~ServerPlayer()
@@ -227,6 +244,9 @@ ServerPlayer::~ServerPlayer()
     delete mFallStartPosition;
     delete mGameMode;
     delete mLevitationSourceY;
+#ifdef MINECRAFT_PC
+    delete mRaidBar;
+#endif
 }
 
 void ServerPlayer::sendMessage(ClientboundChatPacket::EChatPacketMessage message, int32_t* intParams,
@@ -305,6 +325,10 @@ int ServerPlayer::getFlagIndexForChunk(const ChunkPos& chunkPos, int dimension)
 void ServerPlayer::disconnect()
 {
     mDisconnected = true;
+#ifdef MINECRAFT_PC
+    if (mRaidBar != NULL)
+        resetRaidBar();
+#endif
     ejectPassengers();
     if (mSleeping != 0)
     {
@@ -825,6 +849,27 @@ void ServerPlayer::addAdditonalSaveData(CompoundTag* tag)
             rootVehicle->saveAsPassenger(entityTag);
             rootTag->putString(std::wstring(L"Attach"), vehicle->getUUID());
             rootTag->put(std::wstring(L"Entity"), entityTag);
+#ifdef MINECRAFT_PC
+            if (PcUpdate114Enabled())
+            {
+                std::vector<boost::weak_ptr<Entity> >* seats = vehicle->getPassengers();
+                for (size_t i = 0; i < seats->size(); ++i)
+                {
+                    boost::shared_ptr<Entity> passenger = seats->at(i).lock();
+                    if (passenger == NULL || passenger->GetType() == EntityType::SERVER_PLAYER)
+                    {
+                        continue;
+                    }
+                    if (passenger->getRootVehicle() != rootVehicle)
+                    {
+                        continue;
+                    }
+                    CompoundTag* passengerTag = new CompoundTag();
+                    passenger->saveAsPassenger(passengerTag);
+                    rootTag->put(std::wstring(L"Passenger"), passengerTag);
+                }
+            }
+#endif
             tag->put(std::wstring(L"RootVehicle"), rootTag);
         }
     }
@@ -918,7 +963,131 @@ void ServerPlayer::tick()
     {
         awardStat(GenericStats::greatViewFromUpHere(), GenericStats::param_greatViewFromUpHere(0));
     }
+
+#ifdef MINECRAFT_PC
+    if (!PcShieldsEnabled())
+    {
+        if (PcUpdate114Enabled() && isShieldRaised())
+            mEntityData->set(DATA_SHIELD_RAISED_ID, false, true);
+    }
+    else
+#endif
+    {
+        if (isShieldHit())
+            setShieldHit(false);
+
+        not_null_ptr<ItemInstance> shield = getShieldItem();
+        if (shield != ItemInstance::EMPTY)
+        {
+            long long downTime = shield->getShieldDownTime();
+            bool moved = downTime != mLastShieldDownTime;
+            if (moved != isShieldLowered())
+                mEntityData->set(DATA_SHIELD_LOWERED_ID, moved, true);
+            if (moved)
+                mLastShieldDownTime = downTime;
+        }
+
+        bool raise = false;
+        if (!isUsingItem() && !mSwinging)
+        {
+            bool sneakRaise = isSneaking() && !isInScaffolding() && !isAboveScaffolding();
+            raise = (sneakRaise || isPassenger()) && !isSwimming();
+        }
+        if (!isShieldRaised() && raise && !isShieldLowered())
+            mEntityData->set(DATA_SHIELD_LOWERED_ID, true, true);
+        if (isShieldRaised() != raise)
+            mEntityData->set(DATA_SHIELD_RAISED_ID, raise, true);
+    }
+
+    if (MobEffects::BAD_OMEN != NULL && hasEffect(MobEffects::BAD_OMEN))
+    {
+        ServerLevel* level = dynamic_cast<ServerLevel*>(mLevel);
+        VillageManager* villages = level != NULL ? level->getVillageManager() : NULL;
+        if (villages != NULL)
+        {
+            boost::shared_ptr<VillageDwelling> village = villages->getClosestVillage(BlockPos(getPos(0.0f)), 0);
+            if (village != NULL)
+            {
+                removeEffect(MobEffects::BAD_OMEN);
+                village->tryCreateRaid();
+#ifdef MINECRAFT_PC
+                awardStat(GenericStats::wereBeingAttacked(), GenericStats::param_noArgs());
+#endif
+            }
+        }
+    }
+
+#ifdef MINECRAFT_PC
+    if (mRaidBar != NULL && isAlive())
+        tickRaidBar();
+#endif
 }
+
+#ifdef MINECRAFT_PC
+void ServerPlayer::tickRaidBar()
+{
+    ServerLevel* level = dynamic_cast<ServerLevel*>(mLevel);
+    VillageManager* villages = level != NULL ? level->getVillageManager() : NULL;
+    if (villages == NULL)
+        return;
+    boost::shared_ptr<ServerPlayer> self = boost::static_pointer_cast<ServerPlayer>(shared_from_this());
+
+    boost::shared_ptr<VillageDwelling> raided = villages->getClosestRaidedVillage(BlockPos(getPos(0.0f)));
+    if (raided != NULL)
+    {
+        if (raided != mRaidBarVillage.lock())
+        {
+            resetRaidBar();
+            mRaidBarVillage = raided;
+        }
+        const AABB& bounds = raided->mBounds;
+        BlockPos centre(Mth::floor((bounds.mMinX + bounds.mMaxX) * 0.5), Mth::floor((bounds.mMinY + bounds.mMaxY) * 0.5),
+                        Mth::floor((bounds.mMinZ + bounds.mMaxZ) * 0.5));
+        if (!level->hasChunkAt(centre))
+            resetRaidBar();
+        mRaidBar->addPlayer(self, 0);
+    }
+
+    boost::shared_ptr<VillageDwelling> village = mRaidBarVillage.lock();
+    if (village == NULL)
+        return;
+    Raid* raid = village->getRaid();
+    if (raid == NULL)
+    {
+        if (mRaidBarShown)
+            resetRaidBar();
+        return;
+    }
+    if (!village->getRaidBounds().contains(mX, mY, mZ))
+    {
+        resetRaidBar();
+        return;
+    }
+    if (!mRaidBarShown)
+    {
+        mRaidBarShown = true;
+        mRaidBar->setVisible(true);
+    }
+    if (raid->getState() == Raid::STATE_WAVE_IN_PROGRESS)
+        mRaidBarCountsRaiders = true;
+    else if (raid->getState() == Raid::STATE_PREPARING)
+        mRaidBarCountsRaiders = false;
+    mRaidBar->setNameValue(-1);
+    int raiders = raid->getRaiderCount();
+    if (raiders <= 2 && mRaidBarCountsRaiders)
+        mRaidBar->setNameValue(raiders);
+    mRaidBar->setPercent(raid->getProgress());
+}
+
+void ServerPlayer::resetRaidBar()
+{
+    mRaidBar->setVisible(false);
+    mRaidBarShown = false;
+    mRaidBar->setPercent(0.0f);
+    mRaidBarVillage.reset();
+    mRaidBar->removeAllPlayers();
+}
+#endif
 
 void ServerPlayer::die(const DamageSource* source)
 {
@@ -1419,7 +1588,12 @@ void ServerPlayer::openTextEdit(boost::shared_ptr<SignBlockEntity> sign)
         }
     }
 
+#ifdef MINECRAFT_PC
+    mConnection->send(
+        boost::shared_ptr<Packet>(new ClientboundOpenSignEditorPacket(sign->getBlockPos(), sign->mWoodType)));
+#else
     mConnection->send(boost::shared_ptr<Packet>(new ClientboundOpenSignEditorPacket(sign->getBlockPos())));
+#endif
 }
 
 int ServerPlayer::startBlockInteraction(InteractionObject& interaction)
@@ -1579,8 +1753,16 @@ int ServerPlayer::openHorseInventory(boost::shared_ptr<AbstractHorse> horse, boo
     return 1;
 }
 
-void ServerPlayer::openItemInstanceGui(not_null_ptr<ItemInstance> item, InteractionHand::EInteractionHand hand)
+void ServerPlayer::openItemInstanceGui(not_null_ptr<ItemInstance> item, InteractionHand::EInteractionHand hand,
+                                       boost::shared_ptr<LecternBlockEntity> lectern)
 {
+#ifdef MINECRAFT_PC
+    if (lectern != NULL)
+    {
+        openLecternBook(item, hand, lectern);
+        return;
+    }
+#endif
     if (item->getItem() != Items::writtenBook)
         return;
 
@@ -1590,6 +1772,32 @@ void ServerPlayer::openItemInstanceGui(not_null_ptr<ItemInstance> item, Interact
     mConnection->send(
         boost::shared_ptr<Packet>(new ClientboundCustomPayloadPacket(std::wstring(L"MC|BOpen"), bytes.toByteArray())));
 }
+
+#ifdef MINECRAFT_PC
+void ServerPlayer::openLecternBook(not_null_ptr<ItemInstance> item, InteractionHand::EInteractionHand hand,
+                                   boost::shared_ptr<LecternBlockEntity> lectern)
+{
+    Item* book = item->getItem();
+    if (book != Items::writtenBook && book != Items::writableBook)
+        return;
+    if (mContainerMenu != mInventoryMenu)
+        closeContainer();
+    nextContainerCounter();
+
+    ByteArrayOutputStream bytes;
+    DataOutputStream output(&bytes);
+    output.writeInt(static_cast<int>(hand));
+    output.writeInt(mContainerCounter);
+    output.writeItem(item);
+    output.writeBlockPos(lectern->getBlockPos());
+    mConnection->send(
+        boost::shared_ptr<Packet>(new ClientboundCustomPayloadPacket(std::wstring(L"MC|BOpen"), bytes.toByteArray())));
+
+    mContainerMenu = lectern->createMenu(mInventory, boost::dynamic_pointer_cast<Player>(shared_from_this()));
+    mContainerMenu->m_containerId = mContainerCounter;
+    mContainerMenu->addSlotListener(this);
+}
+#endif
 
 void ServerPlayer::doCloseContainer()
 {

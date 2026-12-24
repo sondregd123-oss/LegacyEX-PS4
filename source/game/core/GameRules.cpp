@@ -38,6 +38,8 @@ bool GameRules::getBoolean(int rule)
         return true;
     case RULE_WEATHER_CYCLE:
         return gApp.GetGameHostOption(eGameHostOption_DoWeatherCycle) != 0;
+    case RULE_DO_IMMEDIATE_RESPAWN:
+        return gApp.GetGameHostOption(eGameHostOption_ImmediateRespawn) != 0;
     default:
         return false;
     }

@@ -12,6 +12,8 @@
 #include <cmath>
 
 #ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#include "game/core/HumanoidArm.hpp"
 #include "platform/pc/PcDisplay.hpp"
 #include "platform/pc/PcGlide.hpp"
 #include "platform/pc/PcGlideSections.hpp"
@@ -245,6 +247,10 @@ static bool s_pcGlideBlocked[4][2];
 #include "game/world/generation/ZombieVillager.hpp"
 #include "game/core/Creeper.hpp"
 #include "game/core/Ocelot.hpp"
+#include "game/core/Cat.hpp"
+#include "game/core/Panda.hpp"
+#include "game/core/Pillager.hpp"
+#include "game/core/WanderingTrader.hpp"
 #include "game/core/StrongholdPieces.hpp"
 #include "game/entity/mob/EnderDragon.hpp"
 #include "game/core/MinecartFurnace.hpp"
@@ -1521,7 +1527,12 @@ void Minecraft::tick(bool handleInput, bool lastTickOfFrame)
     if (mScreen == NULL && mPlayer)
     {
         if (mPlayer->getHealth() <= 0.0f && !gConsoleUIController.GetMenuDisplayed(playerIdx))
-            setScreen(NULL);
+        {
+            if (gApp.GetGameHostOption(eGameHostOption_ImmediateRespawn) != 0)
+                mPlayer->respawn();
+            else
+                setScreen(NULL);
+        }
         else
             mPlayer->isSleeping();
     }
@@ -1763,6 +1774,15 @@ void Minecraft::tick(bool handleInput, bool lastTickOfFrame)
                                                >= mTimer->ticksPerSecond * 0.25f;
                         if (mPlayer->isPassenger() || mPlayer->isSprinting() || mPlayer->isSleeping())
                             useDelayElapsed = false;
+#ifdef MINECRAFT_PC
+                        if (useDelayElapsed && PcUpdate114Enabled())
+                        {
+                            not_null_ptr<ItemInstance> item = mPlayer->getMainArm() == HumanoidArm::RIGHT
+                                                                  ? mPlayer->getMainHandItem()
+                                                                  : mPlayer->getOffhandItem();
+                            useDelayElapsed = item->isEmpty() || item->getItem()->allowsRepeatUse();
+                        }
+#endif
 
                         if (g_pInput->ButtonDown(playerIdx, EControllerActions_Use))
                         {
@@ -1890,7 +1910,14 @@ void Minecraft::tick(bool handleInput, bool lastTickOfFrame)
                     && mGameMode->isInputAllowed(EControllerActions_Drop)
                     && !gConsoleUIController.GetMenuDisplayed(playerIdx))
                 {
+#ifdef MINECRAFT_PC
+                    if (playerIdx == gProfile->GetPrimaryPad() && PcInputDropStackHeld())
+                        mPlayer->LocalPlayer::drop(true);
+                    else
+                        mPlayer->drop();
+#else
                     mPlayer->drop();
+#endif
                 }
 
                 int touchX = 0;
@@ -2286,7 +2313,11 @@ void Minecraft::run_middle()
     Vec3::resetPool();
 
     if (mLevel != NULL && gProfile->IsFullVersion() && CGameNetworkManager::sInstance.IsHost()
-        && !InMiniGame(eMiniGameId_Any, true) && !gStorage->GetSaveDisabled())
+        && !InMiniGame(eMiniGameId_Any, true) && !gStorage->GetSaveDisabled()
+#ifdef MINECRAFT_PC
+        && gApp.GetGameHostOption(eGameHostOption_DisableSaving) == 0
+#endif
+        )
     {
         if (gApp.GetXuiAction(gProfile->GetPrimaryPad()) == eXuiAction_Idle)
         {
@@ -2463,6 +2494,21 @@ void Minecraft::run_middle()
         if (g_pInput->ButtonPressed(i, EControllerActions_Drop,
                                     GameSettings::GetInputButton(i, true, EControllerActions_Drop)))
             mLocalPlayers[i]->mButtonsDown |= 1LL << EControllerActions_Drop;
+#ifdef MINECRAFT_PC
+        if (mLocalPlayers[i]->mAbilities.mFlying || (mLocalPlayers[i]->isInWater() && !mLocalPlayers[i]->mOnGround)
+            || mLocalPlayers[i]->isAboveScaffolding() || mLocalPlayers[i]->isInScaffolding())
+        {
+            bool sneakHeld = g_pInput->ButtonDown(i, EControllerActions_Sneak);
+            if (sneakHeld)
+                mLocalPlayers[i]->mButtonsDown |= 1LL << EControllerActions_Sneak;
+            mLocalPlayers[i]->mInput->mSneakHeld = sneakHeld;
+        }
+        else if (g_pInput->ButtonPressed(i, EControllerActions_Sneak,
+                                         GameSettings::GetInputButton(i, true, EControllerActions_Sneak)))
+        {
+            mLocalPlayers[i]->mButtonsDown |= 1LL << EControllerActions_Sneak;
+        }
+#else
         if ((!mLocalPlayers[i]->mAbilities.mFlying && (!mLocalPlayers[i]->isInWater() || mLocalPlayers[i]->mOnGround))
                 ? g_pInput->ButtonPressed(i, EControllerActions_Sneak,
                                           GameSettings::GetInputButton(i, true, EControllerActions_Sneak))
@@ -2470,6 +2516,7 @@ void Minecraft::run_middle()
         {
             mLocalPlayers[i]->mButtonsDown |= 1LL << EControllerActions_Sneak;
         }
+#endif
         if (g_pInput->ButtonPressed(i, EControllerActions_ChangeCameraMode,
                                     GameSettings::GetInputButton(i, true, EControllerActions_ChangeCameraMode)))
             mLocalPlayers[i]->mButtonsDown |= 1LL << EControllerActions_ChangeCameraMode;
@@ -3038,8 +3085,10 @@ void MinecraftWorld_RunStaticCtors()
     AgableMob::staticCtor();
     Animal::staticCtor();
     Villager::staticCtor();
+    WanderingTrader::staticCtor();
     TamableAnimal::staticCtor();
     Ocelot::staticCtor();
+    Cat::staticCtor();
     Wolf::staticCtor();
 
     SynchedEntityData::defineId<int>(EntityType::ABSTRACT_HORSE, EntityType::ANIMAL, NULL);
@@ -3056,6 +3105,7 @@ void MinecraftWorld_RunStaticCtors()
     Chicken::staticCtor();
     Rabbit::staticCtor();
     PolarBear::staticCtor();
+    Panda::staticCtor();
     Turtle::staticCtor();
 
     SynchedEntityData::defineId<int>(EntityType::GOLEM, EntityType::PATHFINDER_MOB, NULL);
@@ -3075,6 +3125,7 @@ void MinecraftWorld_RunStaticCtors()
     WitherBoss::staticCtor();
     Guardian::staticCtor();
     Vex::staticCtor();
+    Pillager::staticCtor();
 
     SynchedEntityData::defineId<int>(EntityType::ABSTRACT_ILLAGER, EntityType::MONSTER, NULL);
     AbstractIllager::staticCtor();

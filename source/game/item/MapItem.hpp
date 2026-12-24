@@ -33,6 +33,14 @@ public:
     virtual boost::shared_ptr<Packet> getUpdatePacket(not_null_ptr<ItemInstance> itemInstance, Level* level,
                                                       boost::shared_ptr<Player> player);
     static void scaleMap(not_null_ptr<ItemInstance> itemInstance, Level* level, int scale);
+#ifdef MINECRAFT_PC
+    static void scaleMap(boost::shared_ptr<Player> player, not_null_ptr<ItemInstance> itemInstance, Level* level,
+                         int scale);
+    static not_null_ptr<ItemInstance> takeScaledMap(boost::shared_ptr<Player> player, Level* level,
+                                                    not_null_ptr<ItemInstance> itemInstance);
+    static not_null_ptr<ItemInstance> lockMap(boost::shared_ptr<Player> player, Level* level,
+                                              not_null_ptr<ItemInstance> itemInstance);
+#endif
     static void enableMapTracking(not_null_ptr<ItemInstance> itemInstance, Level* level);
     virtual void onCraftedBy(not_null_ptr<ItemInstance> itemInstance, Level* level, boost::shared_ptr<Player> player);
     static int getColor(const not_null_ptr<ItemInstance>& itemInstance);

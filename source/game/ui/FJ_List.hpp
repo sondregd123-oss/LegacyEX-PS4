@@ -55,7 +55,9 @@ public:
 #ifdef MINECRAFT_PC
     void PcPressSlider(int x, int y);
     void PcHoverItem(int y);
+    bool PcActiveItemY(float* y);
     void PcWrapEnds();
+    void PcShowAllItems();
 #endif
     uint32_t CanTouchFocus(int x, int y);
     void BlockTouchTrigger(bool block);

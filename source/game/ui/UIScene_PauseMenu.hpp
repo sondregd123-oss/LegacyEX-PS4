@@ -31,6 +31,9 @@ public:
     static int SaveGameDialogReturned(void* context, int pad, C4JStorage::EMessageResult result);
     static int EnableAutosaveDialogReturned(void* context, int pad, C4JStorage::EMessageResult result);
     static int DisableAutosaveDialogReturned(void* context, int pad, C4JStorage::EMessageResult result);
+#ifdef MINECRAFT_PC
+    static int SaveThenAskAutosaveDialogReturned(void* context, int pad, C4JStorage::EMessageResult result);
+#endif
     virtual void HandleDLCMountingComplete();
     virtual void HandleDLCInstalled();
     static int UnlockFullSaveReturned(void* context, int pad, C4JStorage::EMessageResult result);
@@ -63,6 +66,11 @@ private:
     int m_unusedValue;
     UIControl_MultiList m_buttonList;
     bool m_ignoreInput;
+#ifdef MINECRAFT_PC
+    bool m_saveButtonIsSaveGame;
+    bool m_trialTexturePack;
+    void UpdateSaveButtonLabel(bool immediate);
+#endif
 };
 
 #endif

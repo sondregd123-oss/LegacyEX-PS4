@@ -24,7 +24,7 @@ class Renderer : public C4JRender
 {
 public:
     static const int kMaxTextures = 4096;
-    static const int kMaxCommandBufferIds = 0x1400000;
+    static const int kMaxCommandBufferIds = 0x1800000;
     static const int kMatrixModes = 4;
     static const int kMatrixStackDepth = 16;
     static const int kTextureStages = 4;
@@ -203,6 +203,7 @@ public:
     void SetPresentSize(int width, int height);
     void RequestScreenshot(const char* path);
     void PcCheckLeftovers(const char* where);
+    bool PcBakePackLayers(int vertexShader, int pixelShader);
 
 private:
     struct Texture
@@ -215,6 +216,7 @@ private:
         unsigned int mFlags;
         bool mStorageDirty;
         bool mParametersDirty;
+        unsigned int mContentVersion;
         std::vector<std::vector<unsigned char> > mPendingLevels;
     };
 

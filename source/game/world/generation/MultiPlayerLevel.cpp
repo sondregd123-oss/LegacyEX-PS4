@@ -651,6 +651,10 @@ void MultiPlayerLevel::playLocalSound(double x, double y, double z, const SoundE
                                       SoundSource::ESoundSource source, float volume, float pitch, bool distanceDelay,
                                       float range)
 {
+#ifdef MINECRAFT_PC
+    if (sound == NULL)
+        return;
+#endif
     if (GameSettings::GetGameSettings(gProfile->GetPrimaryPad(), eGameSetting_CaveSounds) == 0
         && sound == SoundEvents::AMBIENT_CAVE)
         return;

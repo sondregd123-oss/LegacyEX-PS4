@@ -53,6 +53,11 @@
 #include "game/client/render/ModelDefinition.hpp"
 #include "game/client/render/MushroomCowRenderer.hpp"
 #include "game/client/render/OcelotRenderer.hpp"
+#include "game/client/render/CatRenderer.hpp"
+#include "game/client/render/PandaRenderer.hpp"
+#include "game/client/render/PillagerRenderer.hpp"
+#include "game/client/render/RavagerRenderer.hpp"
+#include "game/client/render/WanderingTraderRenderer.hpp"
 #include "game/client/render/PaintingRenderer.hpp"
 #include "game/client/render/ParrotRenderer.hpp"
 #include "game/client/render/PhantomRenderer.hpp"
@@ -144,6 +149,7 @@ EntityRenderDispatcher::EntityRenderDispatcher(Textures* textures, ItemRenderer*
     (*this)[EntityType::WOLF] = new WolfRenderer(this, new WolfModel(), 0.5F);
     (*this)[EntityType::CHICKEN] = new ChickenRenderer(this, new ChickenModel(), 0.3F);
     (*this)[EntityType::OCELOT] = new OcelotRenderer(this);
+    (*this)[EntityType::CAT] = new CatRenderer(this);
     (*this)[EntityType::RABBIT] = new RabbitRenderer(this);
     (*this)[EntityType::PARROT] = new ParrotRenderer(this);
     (*this)[EntityType::SILVERFISH] = new SilverfishRenderer(this);
@@ -179,8 +185,12 @@ EntityRenderDispatcher::EntityRenderDispatcher(Textures* textures, ItemRenderer*
     (*this)[EntityType::ELDER_GUARDIAN] = new ElderGuardianRenderer(this);
     (*this)[EntityType::SHULKER] = new ShulkerRenderer(this);
     (*this)[EntityType::POLAR_BEAR] = new PolarBearRenderer(this);
+    (*this)[EntityType::PANDA] = new PandaRenderer(this);
     (*this)[EntityType::EVOCATION_ILLAGER] = new EvocationIllagerRenderer(this);
     (*this)[EntityType::VINDICATION_ILLAGER] = new VindicationIllagerRenderer(this);
+    (*this)[EntityType::PILLAGER] = new PillagerRenderer(this);
+    (*this)[EntityType::RAVAGER] = new RavagerRenderer(this);
+    (*this)[EntityType::WANDERING_TRADER] = new WanderingTraderRenderer(this);
     (*this)[EntityType::VEX] = new VexRenderer(this);
     (*this)[EntityType::PHANTOM] = new PhantomRenderer(this);
     (*this)[EntityType::ILLUSION_ILLAGER] = new IllusionIllagerRenderer(this);

@@ -39,7 +39,23 @@ FJ_CreditsMenu::FJ_CreditsMenu(fuiRenderNode* renderNode) : FJ_Document(renderNo
         m_scrollAmount = 0.5f;
 
     m_logoLanguage = 0;
+#ifdef MINECRAFT_PC
+    m_normalScrollTop = m_scrollTop;
+    m_normalScrollBottom = m_scrollBottom;
+#endif
 }
+
+#ifdef MINECRAFT_PC
+void FJ_CreditsMenu::SetFadeScale(float scale)
+{
+    float stageHeight = getStage()->getStageHeight();
+    float middle = stageHeight * 0.5f;
+    m_scrollTop = (int)(middle - (middle - (float)m_normalScrollTop) * scale);
+    m_scrollBottom = (int)(middle + ((float)m_normalScrollBottom - middle) * scale);
+    if (m_scrollBottom > (int)stageHeight)
+        m_scrollBottom = (int)stageHeight;
+}
+#endif
 
 FJ_CreditsMenu::~FJ_CreditsMenu()
 {

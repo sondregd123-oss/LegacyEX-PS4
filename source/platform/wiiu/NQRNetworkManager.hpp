@@ -177,7 +177,11 @@ public:
 
         unsigned long long m_uiStationId;
         char m_szNetworkName[22];
+#ifdef MINECRAFT_PC
+        char16_t m_szMiiName[11];
+#else
         wchar_t m_szMiiName[11];
+#endif
         unsigned int m_uiSmallId : 8;
         unsigned int m_uiLocalPlayerIndex : 4;
 #ifdef MINECRAFT_PC

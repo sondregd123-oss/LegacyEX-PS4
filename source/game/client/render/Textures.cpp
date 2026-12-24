@@ -25,16 +25,31 @@
 #ifdef MINECRAFT_PC
 #include "platform/pc/PcGoldenAge.hpp"
 #include "platform/pc/PcSettings.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 #endif
 #include "game/entity/mob/ItemEntity.hpp"
 #include "game/item/Item.hpp"
 #include "game/item/ItemInstance.hpp"
 
-static int sIndexedTextures[256];
+static int sIndexedTextures[TN_UNINDEXED];
 ResourceLocation BLOCKS_LOCATION(TN_BLOCK_ATLAS);
 ResourceLocation ITEM_LOCATION(TN_ITEM_ATLAS);
 static C4JRender::eTextureFormat sTextureFormat = C4JRender::eTextureFormat_RGBA8;
 static bool sTextureMipmap = true;
+
+#ifdef MINECRAFT_PC
+static bool isUnmippedVillageTexture(const std::wstring& name)
+{
+    static const wchar_t* const PREFIXES[] = {L"mob/villager/professions/", L"mob/villager/levels/",
+                                              L"mob/villager/biomes/", L"mob/villager/villagerBase"};
+    for (unsigned int index = 0; index < sizeof(PREFIXES) / sizeof(PREFIXES[0]); ++index)
+    {
+        if (wcsncmp(name.c_str(), PREFIXES[index], wcslen(PREFIXES[index])) == 0)
+            return true;
+    }
+    return name == L"mob/wandering_trader" || name == L"mob/witch";
+}
+#endif
 
 Textures::Textures(TexturePackRepository* texturePackRepository, Options* options)
     : mOptions(options),
@@ -241,7 +256,11 @@ bool Textures::IsTUImage(_TEXTURE_NAME textureName, const std::wstring& name)
     static const wchar_t* textureNames[] = {
         L"font/Default",    L"font/Mojangles_7", L"font/Mojangles_11",
         L"armor/cloth_1",   L"armor/cloth_1_b",  L"armor/cloth_2",
-        L"armor/cloth_2_b", L"armor/turtle_1",   NULL,
+        L"armor/cloth_2_b", L"armor/turtle_1",
+        L"textures/blocks/campfire_smoke", L"item/shield/shield", L"item/bell", L"item/sign_spruce",
+        L"item/sign_birch", L"item/sign_acacia", L"item/sign_jungle", L"item/sign_darkoak", L"mob/pillager",
+        L"item/banner/banner_pattern_illager", L"mob/illager/ravager", L"mob/wandering_trader",
+        L"mob/llama/decor/trader_llama_decor", NULL,
     };
     if (textureName < TN_UNINDEXED)
     {
@@ -256,6 +275,12 @@ bool Textures::IsTUImage(_TEXTURE_NAME textureName, const std::wstring& name)
         if (name == *entry)
             return true;
     }
+    if (name.compare(0, 8, L"mob/cat/") == 0)
+        return true;
+    if (name.compare(0, 10, L"mob/panda/") == 0)
+        return true;
+    if (textureName >= TN_FIRST_114 && textureName < TN_UNINDEXED)
+        return true;
     return false;
 }
 
@@ -478,6 +503,12 @@ int Textures::loadTexture(_TEXTURE_NAME textureName, const std::wstring& name)
     {
         sTextureMipmap = false;
     }
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled() && isUnmippedVillageTexture(name))
+    {
+        sTextureMipmap = false;
+    }
+#endif
     if (wcsncmp(name.c_str(), L"armor/", 6) == 0 && name != L"armor/power")
     {
         sTextureMipmap = false;
@@ -754,6 +785,69 @@ void Textures::loadIndexedTextures()
     {
         sIndexedTextures[i] = loadTexture(static_cast<_TEXTURE_NAME>(i), textureNames[i]);
     }
+
+#ifdef MINECRAFT_PC
+    static const wchar_t* textureNames114[] = {
+        L"mob/villager/villagerBase1",
+        L"mob/villager/villagerBase2",
+        L"mob/villager/villagerBase3",
+        L"mob/villager/villagerBase4",
+        L"mob/villager/villagerBase5",
+        L"mob/villager/villagerBase6",
+        L"mob/villager/biomes/biome_taiga",
+        L"mob/villager/biomes/biome_swamp",
+        L"mob/villager/biomes/biome_snow",
+        L"mob/villager/biomes/biome_savanna",
+        L"mob/villager/biomes/biome_plains",
+        L"mob/villager/biomes/biome_jungle",
+        L"mob/villager/biomes/biome_desert",
+        L"mob/villager/professions/armorer",
+        L"mob/villager/professions/butcher",
+        L"mob/villager/professions/cartographer",
+        L"mob/villager/professions/cleric",
+        L"mob/villager/professions/farmer",
+        L"mob/villager/professions/fisherman",
+        L"mob/villager/professions/fletcher",
+        L"mob/villager/professions/leatherworker",
+        L"mob/villager/professions/librarian",
+        L"mob/villager/professions/nitwit",
+        L"mob/villager/professions/shepherd",
+        L"mob/villager/professions/stonemason",
+        L"mob/villager/professions/toolsmith",
+        L"mob/villager/professions/weaponsmith",
+        L"mob/villager/professions/unskilled",
+        L"mob/villager/levels/level_iron",
+        L"mob/villager/levels/level_gold",
+        L"mob/villager/levels/level_diamond",
+        L"mob/zombie_villager/zombie-villager",
+        L"mob/zombie_villager/biomes/biome-taiga-zombie",
+        L"mob/zombie_villager/biomes/biome-swamp-zombie",
+        L"mob/zombie_villager/biomes/biome-snow-zombie",
+        L"mob/zombie_villager/biomes/biome-savanna-zombie",
+        L"mob/zombie_villager/biomes/biome-plains-zombie",
+        L"mob/zombie_villager/biomes/biome-jungle-zombie",
+        L"mob/zombie_villager/biomes/biome-desert-zombie",
+        L"mob/zombie_villager/professions/armorer",
+        L"mob/zombie_villager/professions/butcher",
+        L"mob/zombie_villager/professions/cartographer",
+        L"mob/zombie_villager/professions/cleric",
+        L"mob/zombie_villager/professions/farmer",
+        L"mob/zombie_villager/professions/fisherman",
+        L"mob/zombie_villager/professions/fletcher",
+        L"mob/zombie_villager/professions/leatherworker",
+        L"mob/zombie_villager/professions/librarian",
+        L"mob/zombie_villager/professions/nitwit",
+        L"mob/zombie_villager/professions/shepherd",
+        L"mob/zombie_villager/professions/stonemason",
+        L"mob/zombie_villager/professions/toolsmith",
+        L"mob/zombie_villager/professions/weaponsmith",
+    };
+    for (unsigned int i = 0; i < sizeof(textureNames114) / sizeof(textureNames114[0]); ++i)
+    {
+        sIndexedTextures[TN_FIRST_114 + i] =
+            PcUpdate114Enabled() ? loadTexture(static_cast<_TEXTURE_NAME>(TN_FIRST_114 + i), textureNames114[i]) : 0;
+    }
+#endif
 }
 
 arrayWithLength<int> Textures::loadTexturePixels(BufferedImage* image, arrayWithLength<int> pixels)

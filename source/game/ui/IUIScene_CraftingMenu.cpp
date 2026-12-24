@@ -1,4 +1,5 @@
 #include "game/ui/IUIScene_CraftingMenu.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 #include "game/core/StringIds.hpp"
 
 #include <cstring>
@@ -16,6 +17,7 @@
 #include "game/core/GameSettings.hpp"
 #include "game/core/HtmlString.hpp"
 #include "game/core/L10N.hpp"
+#include "game/client/audio/SoundEngine.hpp"
 #include "game/core/Minecraft.hpp"
 #include "game/data/CompoundTag.hpp"
 #include "game/item/ArmorDyeRecipe.hpp"
@@ -48,10 +50,25 @@ namespace
 typedef std::pair<std::pair<int, CompoundTag*>, int> InventoryItemCount;
 }
 
-
 int IUIScene_CraftingMenu::m_craftingTabOrder2x2[4] = {0, 1, 2, 3};
 int IUIScene_CraftingMenu::m_craftingTabOrder3x3[4] = {0, 1, 2, 3};
 
+#ifdef MINECRAFT_PC
+int IUIScene_CraftingMenu::m_groupMap1x1[6][7] = {
+    {0, -1, -1, -1, -1, -1, -1}, {-1, -1, -1, -1, -1, -1, -1}, {0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0},       {0, 0, 0, 0, 0, 0, 0},         {0, 0, 0, 0, 0, 0, 0},
+};
+
+int IUIScene_CraftingMenu::m_groupMap2x2[6][7] = {
+    {0, 1, 2, 4, 5, 6, -1}, {0, 4, 5, -1, -1, -1, -1}, {0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0},  {0, 0, 0, 0, 0, 0, 0},     {0, 0, 0, 0, 0, 0, 0},
+};
+
+int IUIScene_CraftingMenu::m_groupMap3x3[6][7] = {
+    {0, 1, 2, 3, 4, 5, 6}, {0, 1, 2, 3, 4, 5, -1}, {0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0},  {0, 1, 2, 3, 4, 5, -1},
+};
+#else
 int IUIScene_CraftingMenu::m_groupMap2x2[5][7] = {
     {0, 1, 2, 4, 5, 6, -1}, {0, 4, 5, -1, -1, -1, -1}, {0, 0, 0, 0, 0, 0, 0},
     {0, 0, 0, 0, 0, 0, 0},  {0, 0, 0, 0, 0, 0, 0},
@@ -60,10 +77,15 @@ int IUIScene_CraftingMenu::m_groupMap2x2[5][7] = {
 int IUIScene_CraftingMenu::m_groupMap3x3[5][7] = {
     {0, 1, 2, 3, 4, 5, 6}, {0, 1, 2, 3, 4, 5, -1}, {0, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0},
 };
+#endif
 
 IUIScene_CraftingMenu::IUIScene_CraftingMenu()
 {
     m_currentTab = 0;
+#ifdef MINECRAFT_PC
+    m_showAllRecipes = true;
+    m_loom = false;
+#endif
     m_horizontalSlot = 0;
     m_verticalColumn = 1;
     for (int group = 0; group < 12; ++group)
@@ -151,6 +173,16 @@ int IUIScene_CraftingMenu::GetRecipeId(int group, int recipe)
         else
         {
             Block* block = Block::byItem(item->getItem());
+#ifdef MINECRAFT_PC
+            if (PcUpdate114Enabled())
+            {
+                if (block != NULL && dynamic_cast<ShulkerBoxBlock*>(block) != NULL)
+                    index = m_customRecipeSlots[1] + 20;
+                else if (block == Blocks::wool)
+                    index = m_customRecipeSlots[1] + m_recipeTable[m_currentGroup][0] - 20;
+            }
+            else
+#endif
             if (block != NULL && dynamic_cast<ShulkerBoxBlock*>(block) != NULL)
                 index = m_customRecipeSlots[1] + 16;
             recipeId = m_recipeTable[m_currentGroup][index + 2];
@@ -162,17 +194,30 @@ int IUIScene_CraftingMenu::GetRecipeId(int group, int recipe)
 
 bool IUIScene_CraftingMenu::isSpinnerGroup()
 {
-    return (m_currentGroup == 0 && m_currentTab == 1) || m_currentTab == 2 || m_currentTab == 3;
+    return (m_currentGroup == 0 && isBannerTab()) || m_currentTab == 2 || m_currentTab == 3;
+}
+
+bool IUIScene_CraftingMenu::isBannerTab()
+{
+#ifdef MINECRAFT_PC
+    if (m_currentTab == 5)
+        return true;
+#endif
+    return m_currentTab == 1;
 }
 
 bool IUIScene_CraftingMenu::isInventoryItem()
 {
-    return isSpinnerGroup() && m_currentTab == 1 && m_horizontalSlot == (m_craftingMode == 1 ? 1 : 0);
+#ifdef MINECRAFT_PC
+    if (isSpinnerGroup() && m_currentTab == 5)
+        return true;
+#endif
+    return isSpinnerGroup() && isBannerTab() && m_horizontalSlot == (m_craftingMode == 1 ? 1 : 0);
 }
 
 bool IUIScene_CraftingMenu::isDuplicateItem()
 {
-    return isSpinnerGroup() && m_currentTab == 1 && m_horizontalSlot == (m_craftingMode == 1 ? 2 : 1);
+    return isSpinnerGroup() && isBannerTab() && m_horizontalSlot == (m_craftingMode == 1 ? 2 : 1);
 }
 
 bool IUIScene_CraftingMenu::isCustomRecipe()
@@ -513,8 +558,16 @@ void IUIScene_CraftingMenu::DisplayCustomRecipeIngredients(int recipe)
                     {
                         Block* block = Block::byItem(m_recipeIngredients[m_customRecipeSlots[0]]->getItem());
                         blockId = Block::getId(block);
+#ifdef MINECRAFT_PC
+                        if (ShulkerBoxBlock::isColoredShulkerBoxId(blockId))
+#else
                         if (blockId >= BlockId::WHITE_SHULKER_BOX && blockId <= BlockId::BLACK_SHULKER_BOX)
+#endif
                             baseColour = static_cast<ShulkerBoxBlock*>(block)->getDyeColor()->getBlockData();
+#ifdef MINECRAFT_PC
+                        if (PcUpdate114Enabled() && block == Blocks::wool)
+                            baseColour = m_recipeIngredients[m_customRecipeSlots[0]]->getAuxValue();
+#endif
                     }
 
                     bool useBaseItem = false;
@@ -534,7 +587,12 @@ void IUIScene_CraftingMenu::DisplayCustomRecipeIngredients(int recipe)
                         dyeSlot = slot;
                     }
                     else if ((itemId >= ItemId::LEATHER_HELMET && itemId <= ItemId::LEATHER_BOOTS)
+#ifdef MINECRAFT_PC
+                             || ShulkerBoxBlock::isColoredShulkerBoxId(blockId) || blockId == 229
+                             || (blockId == 35 && PcUpdate114Enabled())
+#else
                              || (blockId >= BlockId::WHITE_SHULKER_BOX && blockId <= BlockId::BLACK_SHULKER_BOX)
+#endif
                              || itemId == ItemId::LEATHER_HORSE_ARMOR)
                     {
                         useBaseItem = true;
@@ -664,7 +722,7 @@ void IUIScene_CraftingMenu::UpdateDescriptionText(bool show)
         static_cast<Recipes::ERecipeCategory>(m_currentTab));
     if (!show)
     {
-        if (static_cast<unsigned int>(m_currentTab - 1) < 3)
+        if (static_cast<unsigned int>(m_currentTab - 1) < 3 || m_currentTab == 5)
             setDescriptionTextTop(L"");
         else
             setDescriptionText(L"");
@@ -715,14 +773,15 @@ void IUIScene_CraftingMenu::UpdateDescriptionText(bool show)
     {
         descriptionId = 0xCC953094;
     }
-    else if (descriptionId == -1 || (descriptionId == -2 && static_cast<unsigned int>(m_currentTab - 1) >= 3))
+    else if (descriptionId == -1
+             || (descriptionId == -2 && static_cast<unsigned int>(m_currentTab - 1) >= 3 && m_currentTab != 5))
     {
         setDescriptionText(L"");
         return;
     }
 
     std::wstring text = L"";
-    if (static_cast<unsigned int>(m_currentTab - 1) < 3)
+    if (static_cast<unsigned int>(m_currentTab - 1) < 3 || m_currentTab == 5)
     {
         std::vector<HtmlString>* lines = item->getTooltipLines(boost::shared_ptr<Player>(), false);
         for (int line = static_cast<int>(lines->size()) - 1; line >= 0; --line)
@@ -742,7 +801,7 @@ void IUIScene_CraftingMenu::UpdateDescriptionText(bool show)
     swprintf(header, 64, L"<font color=\"#%08x\"><P ALIGN=LEFT>", gApp.GetHTMLColour(eMinecraftColour_HTMLColor_Black));
     text = std::wstring(header).append(text) + L"</P>";
 
-    if (static_cast<unsigned int>(m_currentTab - 1) < 3)
+    if (static_cast<unsigned int>(m_currentTab - 1) < 3 || m_currentTab == 5)
         setDescriptionTextTop(text.c_str());
     else
         setDescriptionText(text.c_str());
@@ -846,6 +905,13 @@ void IUIScene_CraftingMenu::CheckRecipesAvailable()
             ingredients.available[getPad()] = false;
             continue;
         }
+#ifdef MINECRAFT_PC
+        if (recipe->isStonecutterRecipe() != (m_craftingMode == 2) || (recipe->mFlags & (m_loom ? 2 : 1)) == 0)
+        {
+            ingredients.available[getPad()] = false;
+            continue;
+        }
+#endif
         if (recipe->getGroup() != getCurrentGroup())
         {
             ingredients.available[getPad()] = false;
@@ -942,6 +1008,13 @@ void IUIScene_CraftingMenu::CheckRecipesAvailable()
             }
         }
         ingredients.available[getPad()] = available;
+#ifdef MINECRAFT_PC
+        if (!available && !m_showAllRecipes)
+        {
+            delete[] satisfied;
+            continue;
+        }
+#endif
 
         int baseItemType = recipe->mBaseItemType;
         if (isCustomRecipe())
@@ -957,7 +1030,11 @@ void IUIScene_CraftingMenu::CheckRecipesAvailable()
                 m_recipeTable[0][m_recipeTable[0][0] + 2] = index;
                 ++m_recipeTable[0][0];
             }
+#ifdef MINECRAFT_PC
+            else if (baseItemType == 58 || baseItemType == 36 || (baseItemType == 49 && PcUpdate114Enabled()))
+#else
             else if (baseItemType == 58 || baseItemType == 36)
+#endif
             {
                 m_recipeTable[1][m_recipeTable[1][0] + 2] = index;
                 ++m_recipeTable[1][0];
@@ -972,7 +1049,11 @@ void IUIScene_CraftingMenu::CheckRecipesAvailable()
                 {
                     if (m_recipeTable[group][1] != baseItemType)
                         continue;
+#ifdef MINECRAFT_PC
+                    if (m_recipeTable[group][0] <= (PcUpdate114Enabled() ? 59 : 47))
+#else
                     if (m_recipeTable[group][0] <= 47)
+#endif
                     {
                         m_recipeTable[group][m_recipeTable[group][0] + 2] = index;
                         ++m_recipeTable[group][0];
@@ -998,10 +1079,14 @@ int IUIScene_CraftingMenu::getNumSpinnerSlots()
     int slots = 0;
     if (isSpinnerGroup())
     {
-        if (m_currentTab == 1)
+        if (isBannerTab())
             slots = m_craftingMode == 1 ? 3 : 2;
         else if (m_currentTab == 2)
             slots = m_currentGroup == 0 ? 3 : 2;
+#ifdef MINECRAFT_PC
+        if (m_currentTab == 5)
+            slots = 1;
+#endif
         else if (m_currentTab == 3)
             slots = 2;
     }
@@ -1033,7 +1118,7 @@ void IUIScene_CraftingMenu::UpdateHorizontalSlots()
             unsigned int flags = 0x1f;
             if (!GameSettings::IsDebugSettingEnabled(static_cast<eDebugSetting>(14), -1)
                 && (!ingredients[GetRecipeId(slot, 0)].available[getPad()]
-                    || (m_currentTab == 1 && !canAddMoreStacks())))
+                    || (isBannerTab() && !canAddMoreStacks())))
                 flags = 0x10;
             if (item->getItem() == Items::clock || item->getItem() == Items::compass)
                 item->setAuxValue(0xff);
@@ -1042,16 +1127,20 @@ void IUIScene_CraftingMenu::UpdateHorizontalSlots()
         return;
     }
 
-    if (m_currentTab == 1)
+    if (isBannerTab())
     {
         not_null_ptr<ItemInstance> item = ItemInstance::EMPTY;
+#ifdef MINECRAFT_PC
+        if (m_craftingMode == 1 && m_currentTab != 5)
+#else
         if (m_craftingMode == 1)
+#endif
         {
             not_null_ptr<ItemInstance> result = ingredients[GetRecipeId(0, 0)].recipe->assemble(
                 boost::shared_ptr<CraftingContainer>());
             unsigned int flags = 0x1f;
             if (!GameSettings::IsDebugSettingEnabled(static_cast<eDebugSetting>(14), -1)
-                && (!ingredients[GetRecipeId(0, 0)].available[getPad()] || (m_currentTab == 1 && !canAddMoreStacks())))
+                && (!ingredients[GetRecipeId(0, 0)].available[getPad()] || (isBannerTab() && !canAddMoreStacks())))
                 flags = 0x10;
             setSpecialSlotItem(getPad(), 0, result, flags);
         }
@@ -1060,6 +1149,10 @@ void IUIScene_CraftingMenu::UpdateHorizontalSlots()
             item = m_player->mInventory->m_items[m_baseItemSlots[0]];
         setSpecialSlotItem(getPad(), m_craftingMode == 1 ? 1 : 0, item, 0x1f);
 
+#ifdef MINECRAFT_PC
+        if (m_currentTab == 5)
+            return;
+#endif
         item = ItemInstance::EMPTY;
         if (!m_duplicateItemSlots.empty())
             item = m_player->mInventory->m_items[m_duplicateItemSlots[0].first];
@@ -1109,7 +1202,7 @@ void IUIScene_CraftingMenu::UpdateVerticalSlots()
             unsigned int flags = 0x1f;
             if (!GameSettings::IsDebugSettingEnabled(static_cast<eDebugSetting>(14), -1)
                 && (!ingredients[GetRecipeId(m_horizontalSlot, m_verticalSlots[slot])].available[getPad()]
-                    || (m_currentTab == 1 && !canAddMoreStacks())))
+                    || (isBannerTab() && !canAddMoreStacks())))
                 flags = 0x10;
             if (item->getItem() == Items::clock || item->getItem() == Items::compass)
                 item->setAuxValue(0xff);
@@ -1119,7 +1212,7 @@ void IUIScene_CraftingMenu::UpdateVerticalSlots()
         return;
     }
 
-    if (m_currentTab == 1)
+    if (isBannerTab())
     {
         int inventorySlot = 0;
         int recipeSlot = 0;
@@ -1225,7 +1318,7 @@ void IUIScene_CraftingMenu::UpdateVerticalSlots()
 
 bool IUIScene_CraftingMenu::stackedCraftingAllowed()
 {
-    return m_currentTab == 1;
+    return isBannerTab();
 }
 
 void IUIScene_CraftingMenu::DisplayIngredients()
@@ -1495,7 +1588,7 @@ void IUIScene_CraftingMenu::DisplayIngredients()
             }
         }
 
-        if (m_currentTab == 1 && !isSpinnerGroup())
+        if (isBannerTab() && !isSpinnerGroup())
         {
             if (!canAddMoreStacks())
             {
@@ -1504,7 +1597,15 @@ void IUIScene_CraftingMenu::DisplayIngredients()
             }
             else
             {
+#ifdef MINECRAFT_PC
+                if (PcUpdate114Enabled())
+                    result = BannerRecipes::mAddPatternRecipe->assembleLoom(m_craftingContainer,
+                                                                            required.recipe->mBaseItemType);
+                else
+                    result = BannerRecipes::mAddPatternRecipe->assemble(m_craftingContainer);
+#else
                 result = BannerRecipes::mAddPatternRecipe->assemble(m_craftingContainer);
+#endif
             }
         }
         if (result->getItem() == Items::clock || result->getItem() == Items::compass)
@@ -1517,7 +1618,7 @@ void IUIScene_CraftingMenu::DisplayIngredients()
         setInventorySlotHighlighted(-1);
     }
 
-    if (m_currentTab == 1)
+    if (isBannerTab())
     {
         if (isInventoryItem())
         {
@@ -1592,7 +1693,7 @@ void IUIScene_CraftingMenu::UpdateTooltips()
         available = ingredients[GetRecipeId(m_horizontalSlot, verticalSlot)].available[getPad()];
     }
 
-    if (m_currentTab != 1)
+    if (!isBannerTab())
     {
         if (m_currentTab == 2 || m_currentTab == 3)
         {
@@ -1609,23 +1710,48 @@ void IUIScene_CraftingMenu::UpdateTooltips()
         }
         else
         {
+            int showRecipesTooltip = -1;
+#ifdef MINECRAFT_PC
+            if (PcUpdate114Enabled() && m_currentTab == 0)
+                showRecipesTooltip = m_showAllRecipes ? IDS_TOOLTIPS_SHOW_RECIPES_CRAFTABLE : IDS_TOOLTIPS_SHOW_RECIPES_ALL;
+#endif
+            int tabSwitch = -2;
+            int tabTooltip = IDS_TOOLTIPS_TYPE;
+            int groupTooltip = IDS_TOOLTIPS_GROUP;
+#ifdef MINECRAFT_PC
+            if (m_craftingMode == 2)
+            {
+                tabSwitch = -1;
+                tabTooltip = -1;
+                groupTooltip = -1;
+            }
+#endif
             gConsoleUIController.SetTooltips(getPad(), available ? IDS_TOOLTIPS_CREATE : -1, IDS_TOOLTIPS_EXIT,
-                                             IDS_TOOLTIPS_INFO, -1, -2, IDS_TOOLTIPS_TYPE, -2, IDS_TOOLTIPS_GROUP, -1,
-                                             -1, -1, -1, -1, -1, -1, -1, false, false);
+                                             IDS_TOOLTIPS_INFO, showRecipesTooltip, tabSwitch, tabTooltip, tabSwitch,
+                                             groupTooltip, -1, -1, -1, -1, -1, -1, -1, -1, false, false);
         }
         return;
     }
 
+    int tabSwitch = -2;
+    int tabTooltip = IDS_TOOLTIPS_TYPE;
+#ifdef MINECRAFT_PC
+    if (m_loom)
+    {
+        tabSwitch = -1;
+        tabTooltip = -1;
+    }
+#endif
     if (m_currentGroup != 0)
     {
         int craftTooltip = m_stackedRecipes.empty() ? -1 : IDS_TOOLTIPS_CREATE;
         if (available && canAddMoreStacks())
             gConsoleUIController.SetTooltips(getPad(), craftTooltip, IDS_TOOLTIPS_EXIT, IDS_TOOLTIPS_REMOVE,
-                                             IDS_TOOLTIPS_ADD, -2, IDS_TOOLTIPS_TYPE, -2, IDS_TOOLTIPS_GROUP, -1, -1,
+                                             IDS_TOOLTIPS_ADD, tabSwitch, tabTooltip, -2, IDS_TOOLTIPS_GROUP, -1, -1,
                                              -1, -1, -1, -1, -1, -1, false, false);
         else
-            gConsoleUIController.SetTooltips(getPad(), craftTooltip, IDS_TOOLTIPS_EXIT, IDS_TOOLTIPS_REMOVE, -1, -2,
-                                             IDS_TOOLTIPS_TYPE, -2, IDS_TOOLTIPS_GROUP, -1, -1, -1, -1, -1, -1, -1, -1,
+            gConsoleUIController.SetTooltips(getPad(), craftTooltip, IDS_TOOLTIPS_EXIT, IDS_TOOLTIPS_REMOVE, -1, tabSwitch,
+                                             tabTooltip, -2, IDS_TOOLTIPS_GROUP, -1, -1, -1, -1, -1, -1, -1, -1,
                                              false, false);
         return;
     }
@@ -1654,16 +1780,16 @@ void IUIScene_CraftingMenu::UpdateTooltips()
         {
             if (available && canAddMoreStacks())
             {
-                gConsoleUIController.SetTooltips(getPad(), craftTooltip, IDS_TOOLTIPS_EXIT, -1, IDS_TOOLTIPS_ADD, -2,
-                                                 IDS_TOOLTIPS_TYPE, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, false,
+                gConsoleUIController.SetTooltips(getPad(), craftTooltip, IDS_TOOLTIPS_EXIT, -1, IDS_TOOLTIPS_ADD, tabSwitch,
+                                                 tabTooltip, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, false,
                                                  false);
                 return;
             }
         }
         else if (!m_baseItemSlots.empty())
         {
-            gConsoleUIController.SetTooltips(getPad(), craftTooltip, IDS_TOOLTIPS_EXIT, -1, IDS_TOOLTIPS_SELECT, -2,
-                                             IDS_TOOLTIPS_TYPE, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, false, false);
+            gConsoleUIController.SetTooltips(getPad(), craftTooltip, IDS_TOOLTIPS_EXIT, -1, IDS_TOOLTIPS_SELECT, tabSwitch,
+                                             tabTooltip, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, false, false);
             return;
         }
     }
@@ -1672,12 +1798,12 @@ void IUIScene_CraftingMenu::UpdateTooltips()
         not_null_ptr<ItemInstance> banner = m_player->mInventory->getItem(m_duplicateItemSlots[verticalSlot].first);
         if (BannerBlockEntity::getPatternCount(banner) < 6)
         {
-            gConsoleUIController.SetTooltips(getPad(), craftTooltip, IDS_TOOLTIPS_EXIT, -1, IDS_TOOLTIPS_SELECT, -2,
-                                             IDS_TOOLTIPS_TYPE, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, false, false);
+            gConsoleUIController.SetTooltips(getPad(), craftTooltip, IDS_TOOLTIPS_EXIT, -1, IDS_TOOLTIPS_SELECT, tabSwitch,
+                                             tabTooltip, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, false, false);
             return;
         }
     }
-    gConsoleUIController.SetTooltips(getPad(), craftTooltip, IDS_TOOLTIPS_EXIT, -1, -1, -2, IDS_TOOLTIPS_TYPE, -1, -1,
+    gConsoleUIController.SetTooltips(getPad(), craftTooltip, IDS_TOOLTIPS_EXIT, -1, -1, tabSwitch, tabTooltip, -1, -1,
                                      -1, -1, -1, -1, -1, -1, -1, -1, false, false);
 }
 
@@ -1726,7 +1852,7 @@ void IUIScene_CraftingMenu::UpdateHighlight()
             }
         }
 
-        if (m_currentTab == 1 && m_currentGroup != 0)
+        if (isBannerTab() && m_currentGroup != 0)
         {
             descriptionId = BannerItem::getFirstPatternName(item);
         }
@@ -1813,13 +1939,21 @@ void IUIScene_CraftingMenu::updateAccumulatedItem()
                 }
 
                 not_null_ptr<ItemInstance> item(new ItemInstance(Item::byId(gridEntry & 0xffffff), 1, gridEntry >> 24));
-                if (m_currentTab == 1 && !m_accumulatedItem->isEmpty() && item->getItem() == Items::banner)
+                if (isBannerTab() && !m_accumulatedItem->isEmpty() && item->getItem() == Items::banner)
                     item = m_accumulatedItem;
                 m_craftingContainer->setItem(slot, item);
             }
         }
 
+#ifdef MINECRAFT_PC
+        not_null_ptr<ItemInstance> result = ItemInstance::EMPTY;
+        if (PcUpdate114Enabled())
+            result = BannerRecipes::mAddPatternRecipe->assembleLoom(m_craftingContainer, required.recipe->mBaseItemType);
+        else
+            result = BannerRecipes::mAddPatternRecipe->assemble(m_craftingContainer);
+#else
         not_null_ptr<ItemInstance> result = BannerRecipes::mAddPatternRecipe->assemble(m_craftingContainer);
+#endif
         if (!result->isEmpty())
             m_accumulatedItem = result;
         else
@@ -1836,9 +1970,66 @@ int IUIScene_CraftingMenu::getCurrentVSlotMax()
     return slotCount;
 }
 
+#ifdef MINECRAFT_PC
+void IUIScene_CraftingMenu::fitVerticalSlots()
+{
+    int slotCount = getCurrentVSlotCount();
+    if (m_compactInventory || isSpinnerGroup() || (!gRenderer->IsHiDef() && !gRenderer->IsWidescreen()))
+        m_verticalColumn = 1;
+    else if (slotCount == 2 ? m_verticalColumn == 0 : slotCount < 2)
+        m_verticalColumn = 1;
+
+    int slotMax = getCurrentVSlotMax();
+    int top = m_verticalSlots[0];
+    int middle = m_verticalSlots[1];
+    int bottom = m_verticalSlots[2];
+    int excess = top > slotMax ? top - slotMax : 0;
+    if (middle > slotMax)
+        excess = middle - slotMax;
+    if (bottom > slotMax)
+        excess = bottom - slotMax;
+    if (bottom > slotMax || middle > slotMax || top > slotMax)
+    {
+        top = top > excess ? top - excess : 0;
+        middle = middle > excess ? middle - excess : 0;
+        bottom = bottom > excess ? bottom - excess : 0;
+        m_verticalSlots[0] = top;
+        m_verticalSlots[1] = middle;
+        m_verticalSlots[2] = bottom;
+        if (top == getCurrentVSlotMax())
+        {
+            middle = 0;
+            bottom = 1;
+            m_verticalSlots[1] = 0;
+            m_verticalSlots[2] = 1;
+        }
+    }
+
+    if (slotCount < 3)
+    {
+        m_verticalSlots[0] = getCurrentVSlotMax();
+        m_verticalSlots[1] = 0;
+        m_verticalSlots[2] = 1;
+    }
+    else if (top == middle || top == bottom)
+    {
+        m_verticalSlots[0] = getCurrentVSlotMax();
+    }
+
+    refreshBaseItemSlots(ItemInstance::EMPTY);
+    UpdateHorizontalSlots();
+    UpdateVerticalSlots();
+    UpdateHighlight();
+}
+#endif
+
 const wchar_t* IUIScene_CraftingMenu::GetGroupNameText(int group)
 {
-    if (m_currentTab == 1)
+#ifdef MINECRAFT_PC
+    if (m_craftingMode == 2)
+        return L10N::GetString(IDS_TILE_STONECUTTER);
+#endif
+    if (isBannerTab())
     {
         switch (group)
         {
@@ -1911,12 +2102,16 @@ void IUIScene_CraftingMenu::refreshBaseItemSlots(not_null_ptr<ItemInstance> item
     m_duplicateItemSlots.clear();
     m_availableRecipes.clear();
 
-    if (m_currentTab == 1)
+    if (isBannerTab())
     {
         for (unsigned int slot = 0; slot < m_player->mInventory->m_items.size(); ++slot)
         {
             if (m_player->mInventory->m_items[slot]->getItem() != Items::banner)
                 continue;
+#ifdef MINECRAFT_PC
+            if (!BannerItem::isPlainBanner(m_player->mInventory->m_items[slot]))
+                continue;
+#endif
 
             if (BannerBlockEntity::getPatternCount(m_player->mInventory->m_items[slot]) < 6)
                 m_baseItemSlots.push_back(slot);
@@ -1927,6 +2122,9 @@ void IUIScene_CraftingMenu::refreshBaseItemSlots(not_null_ptr<ItemInstance> item
                 for (unsigned int other = 0; other < m_player->mInventory->m_items.size(); ++other)
                 {
                     if (other != slot && m_player->mInventory->m_items[other]->getItem() == Items::banner
+#ifdef MINECRAFT_PC
+                        && BannerItem::isPlainBanner(m_player->mInventory->m_items[other])
+#endif
                         && BannerBlockEntity::getPatternCount(m_player->mInventory->m_items[other]) < 1
                         && BannerBlockEntity::getBaseColor(m_player->mInventory->m_items[other]) == baseColor)
                     {
@@ -2101,13 +2299,19 @@ void IUIScene_CraftingMenu::refreshBaseItemSlots(not_null_ptr<ItemInstance> item
             }
             else if (m_currentGroup == 1)
             {
+                Block* block = Block::byItem(m_player->mInventory->m_items[slot]->getItem());
                 if (m_player->mInventory->m_items[slot]->getItem() == Items::bed)
                 {
                     dyeable = true;
                 }
+#ifdef MINECRAFT_PC
+                else if (PcUpdate114Enabled() && block == Blocks::wool)
+                {
+                    dyeable = true;
+                }
+#endif
                 else
                 {
-                    Block* block = Block::byItem(m_player->mInventory->m_items[slot]->getItem());
                     dyeable = block != NULL && dynamic_cast<ShulkerBoxBlock*>(block) != NULL;
                 }
             }
@@ -2161,6 +2365,28 @@ void IUIScene_CraftingMenu::refreshBaseItemSlots(not_null_ptr<ItemInstance> item
         for (std::vector<const DyeColor*>::iterator color = DyeColor::COLORS.begin(); color != DyeColor::COLORS.end();
              ++color)
         {
+#ifdef MINECRAFT_PC
+            std::vector<int> values;
+            if (PcUpdate114Enabled())
+                values = (*color)->getItemDataValues();
+            else
+                values.push_back((*color)->getItemData());
+            for (size_t value = 0; value < values.size(); ++value)
+            {
+                dye = not_null_ptr<ItemInstance>(new ItemInstance(Items::dye, 1, values[value]));
+                bool owned = false;
+                for (unsigned int slot = 0; slot < m_player->mInventory->m_items.size(); ++slot)
+                {
+                    if (m_player->mInventory->m_items[slot]->getItem() == Items::dye
+                        && m_player->mInventory->m_items[slot]->getAuxValue() == values[value])
+                    {
+                        owned = true;
+                        break;
+                    }
+                }
+                m_customRecipeIngredients.push_back(std::make_pair(dye, owned));
+            }
+#else
             dye = not_null_ptr<ItemInstance>(new ItemInstance(Items::dye, 1, (*color)->getItemData()));
             bool owned = false;
             for (unsigned int slot = 0; slot < m_player->mInventory->m_items.size(); ++slot)
@@ -2173,19 +2399,24 @@ void IUIScene_CraftingMenu::refreshBaseItemSlots(not_null_ptr<ItemInstance> item
                 }
             }
             m_customRecipeIngredients.push_back(std::make_pair(dye, owned));
+#endif
         }
     }
 }
 
 void IUIScene_CraftingMenu::UpdateTabs(bool force)
 {
-    if (m_currentTab == 1)
+    if (isBannerTab())
     {
         if (m_currentGroup == 0)
         {
             if (m_panelDisplay != 3)
                 m_savedPanelDisplay = m_panelDisplay;
             m_horizontalSlotCount = m_craftingMode == 1 ? 3 : 2;
+#ifdef MINECRAFT_PC
+            if (m_loom)
+                m_horizontalSlotCount = 1;
+#endif
             m_panelDisplay = 0;
         }
         else
@@ -2211,6 +2442,10 @@ void IUIScene_CraftingMenu::UpdateTabs(bool force)
     {
         m_panelDisplay = m_savedPanelDisplay;
         m_groupCount = m_craftingMode == 1 ? 7 : 6;
+#ifdef MINECRAFT_PC
+        if (m_craftingMode == 2)
+            m_groupCount = 0;
+#endif
         m_horizontalSlotCount = 12;
     }
 
@@ -2218,13 +2453,19 @@ void IUIScene_CraftingMenu::UpdateTabs(bool force)
     {
         showTabHighlight(m_currentGroup, false);
         m_currentGroup = 0;
-        SetCraftingMenu(m_groupCount, 4, static_cast<unsigned int>(m_currentTab - 1) < 3);
+        int verticalTabs = 4;
+#ifdef MINECRAFT_PC
+        if (m_loom || m_craftingMode == 2)
+            verticalTabs = 0;
+#endif
+        SetCraftingMenu(m_groupCount, verticalTabs,
+                        static_cast<unsigned int>(m_currentTab - 1) < 3 || m_currentTab == 5);
         showTabHighlight(m_currentGroup, true);
 
         for (int group = 0; group < m_groupCount; ++group)
         {
             not_null_ptr<ItemInstance> tabItem = ItemInstance::EMPTY;
-            if (m_currentTab == 1)
+            if (isBannerTab())
             {
                 tabItem = not_null_ptr<ItemInstance>(
                     new ItemInstance(Items::banner, 1, DyeColor::WHITE->getItemData()));
@@ -2309,7 +2550,7 @@ void IUIScene_CraftingMenu::UpdateTabs(bool force)
 
     for (int group = 0; group < m_groupCount; ++group)
     {
-        if (m_currentTab == 1)
+        if (isBannerTab())
         {
             if (m_currentGroup == 0)
                 setHTabEnabled(group, group == 0);
@@ -2441,6 +2682,10 @@ void IUIScene_CraftingMenu::CraftCurrentItem()
         m_usedIngredients.clear();
         refreshBaseItemSlots(ItemInstance::EMPTY);
         gConsoleUIController.PlayUISFX(SoundEvents::UI_CRAFT);
+#ifdef MINECRAFT_PC
+        if (m_loom)
+            Minecraft::GetInstance()->mSoundEngine->playUI(SoundEvents::UI_LOOM_TAKE_RESULT, 1.0f, 1.0f);
+#endif
         showTabHighlight(m_currentGroup, false);
         m_currentGroup = 0;
         UpdateHTab();
@@ -2462,10 +2707,23 @@ void IUIScene_CraftingMenu::CraftCurrentItem()
         if (GameSettings::IsDebugSettingEnabled(static_cast<eDebugSetting>(14), -1) || required.available[getPad()])
         {
             minecraft->mGameModes[getPad()]->handleCraftItem(recipe, m_currentTab, m_player);
+#ifdef MINECRAFT_PC
+            if (required.recipe->isStonecutterRecipe() && m_craftingMode == 2)
+                Minecraft::GetInstance()->mSoundEngine->playUI(SoundEvents::UI_STONECUTTER_TAKE_RESULT, 1.0f, 1.0f);
+            else
+                gConsoleUIController.PlayUISFX(SoundEvents::UI_CRAFT);
+            if (m_loom)
+                Minecraft::GetInstance()->mSoundEngine->playUI(SoundEvents::UI_LOOM_TAKE_RESULT, 1.0f, 1.0f);
+#else
             gConsoleUIController.PlayUISFX(SoundEvents::UI_CRAFT);
+#endif
             if (isSpinnerGroup())
                 refreshBaseItemSlots(ItemInstance::EMPTY);
             CheckRecipesAvailable();
+#ifdef MINECRAFT_PC
+            if (PcUpdate114Enabled())
+                fitVerticalSlots();
+#endif
             UpdateSlotsAndHighlight();
             return;
         }
@@ -2504,6 +2762,10 @@ void IUIScene_CraftingMenu::CraftCurrentItem()
     not_null_ptr<ItemInstance> selected = crafted->copy();
     selected->setCount(1);
     gConsoleUIController.PlayUISFX(SoundEvents::UI_CRAFT);
+#ifdef MINECRAFT_PC
+    if (m_loom)
+        Minecraft::GetInstance()->mSoundEngine->playUI(SoundEvents::UI_LOOM_TAKE_RESULT, 1.0f, 1.0f);
+#endif
     refreshBaseItemSlots(selected);
     CheckRecipesAvailable();
     UpdateSlotsAndHighlight();
@@ -2538,6 +2800,10 @@ void IUIScene_CraftingMenu::UpdateVTab()
 
 void IUIScene_CraftingMenu::NavTabUp()
 {
+#ifdef MINECRAFT_PC
+    if (m_loom || m_craftingMode == 2)
+        return;
+#endif
     if (!isCustomRecipe())
     {
         if (GetRecipeCount(m_horizontalSlot) > 0)
@@ -2560,6 +2826,10 @@ void IUIScene_CraftingMenu::NavTabUp()
 
 void IUIScene_CraftingMenu::NavTabDown()
 {
+#ifdef MINECRAFT_PC
+    if (m_loom || m_craftingMode == 2)
+        return;
+#endif
     if (!isCustomRecipe())
     {
         if (GetRecipeCount(m_horizontalSlot) > 0)
@@ -2585,6 +2855,10 @@ void IUIScene_CraftingMenu::NavTabDown()
 
 void IUIScene_CraftingMenu::ItemScrollRight()
 {
+#ifdef MINECRAFT_PC
+    if (m_loom && getCurrentGroup() == 0)
+        return;
+#endif
     int previousSlot = m_horizontalSlot;
     m_horizontalSlot++;
     if (m_horizontalSlot >= m_horizontalSlotCount)
@@ -2604,6 +2878,10 @@ void IUIScene_CraftingMenu::ItemScrollRight()
 
 void IUIScene_CraftingMenu::ItemScrollLeft()
 {
+#ifdef MINECRAFT_PC
+    if (m_loom && getCurrentGroup() == 0)
+        return;
+#endif
     if (m_horizontalSlotCount == 0)
         return;
 
@@ -2758,6 +3036,17 @@ bool IUIScene_CraftingMenu::handleKeyDown(int pad, int key, bool repeat)
         handled = true;
         break;
     case 3:
+#ifdef MINECRAFT_PC
+        if (PcUpdate114Enabled() && m_currentTab == 0)
+        {
+            m_showAllRecipes = !m_showAllRecipes;
+            gConsoleUIController.PlayUISFX(SoundEvents::UI_FOCUS);
+            UpdateVTab();
+            UpdateTooltips();
+            handled = true;
+            break;
+        }
+#endif
         if (!isCustomRecipe())
         {
             if (isDuplicateItem() && !m_duplicateItemSlots.empty())
@@ -2792,7 +3081,11 @@ bool IUIScene_CraftingMenu::handleKeyDown(int pad, int key, bool repeat)
         handled = true;
         break;
     case 10:
-        if (m_currentTab == 1 && m_baseRecipeItem->isEmpty())
+#ifdef MINECRAFT_PC
+        if (m_craftingMode == 2)
+            return true;
+#endif
+        if (isBannerTab() && m_baseRecipeItem->isEmpty())
             return true;
         showTabHighlight(m_currentGroup, false);
         if (m_currentGroup + 1 != m_groupCount)
@@ -2802,14 +3095,18 @@ bool IUIScene_CraftingMenu::handleKeyDown(int pad, int key, bool repeat)
         else
         {
             m_currentGroup = 0;
-            if (m_currentTab == 1 && !m_baseRecipeItem->isEmpty())
+            if (isBannerTab() && !m_baseRecipeItem->isEmpty())
                 m_currentGroup = 1;
         }
         UpdateHTab();
         handled = true;
         break;
     case 11:
-        if (m_currentTab == 1 && m_baseRecipeItem->isEmpty())
+#ifdef MINECRAFT_PC
+        if (m_craftingMode == 2)
+            return true;
+#endif
+        if (isBannerTab() && m_baseRecipeItem->isEmpty())
             return true;
         showTabHighlight(m_currentGroup, false);
         if (m_currentGroup == 0)
@@ -2819,7 +3116,7 @@ bool IUIScene_CraftingMenu::handleKeyDown(int pad, int key, bool repeat)
         else
         {
             --m_currentGroup;
-            if (m_currentTab == 1 && isSpinnerGroup() && !m_baseRecipeItem->isEmpty())
+            if (isBannerTab() && isSpinnerGroup() && !m_baseRecipeItem->isEmpty())
                 m_currentGroup = m_groupCount - 1;
         }
         UpdateHTab();
@@ -2860,6 +3157,16 @@ void IUIScene_CraftingMenu::Init(_CraftingPanelScreenInput* input)
     m_craftingMode = input->craftingMode;
     m_player = input->player;
     m_compactInventory = input->compactInventory;
+#ifdef MINECRAFT_PC
+    m_loom = input->loom;
+    if (m_loom)
+    {
+        m_currentTab = 5;
+        setShowCraftHSlot(1, false);
+        setShowCraftHSlot(2, false);
+        refreshBaseItemSlots(ItemInstance::EMPTY);
+    }
+#endif
     m_maintainedInventory = boost::shared_ptr<Inventory>(new Inventory(m_player.get()));
     m_maintainedInventory->replaceWith_NONRECURSIVE(m_player->mInventory);
     m_inventoryMenu = new InventoryMenu(m_maintainedInventory, false, m_player.get());
@@ -2870,6 +3177,10 @@ void IUIScene_CraftingMenu::Init(_CraftingPanelScreenInput* input)
 void IUIScene_CraftingMenu::HandleInventoryUpdated()
 {
     CheckRecipesAvailable();
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        fitVerticalSlots();
+#endif
     refreshBaseItemSlots(ItemInstance::EMPTY);
     UpdateSlotsAndHighlight();
     UpdateTooltips();
@@ -2922,8 +3233,13 @@ void IUIScene_CraftingMenu::RemoveStackedCraftRecipe()
 bool IUIScene_CraftingMenu::AddStackedCraftRecipe(bool advanceGroup)
 {
     bool added = false;
+#ifdef MINECRAFT_PC
+    if (!stackedCraftingAllowed() || (getCurrentVSlotCount() == 0 && !m_loom))
+        return false;
+#else
     if (!stackedCraftingAllowed() || getCurrentVSlotCount() == 0)
         return false;
+#endif
 
     Minecraft* minecraft = Minecraft::GetInstance();
     unsigned int verticalSlot = m_verticalSlots[m_verticalColumn];
@@ -3024,8 +3340,14 @@ bool IUIScene_CraftingMenu::AddStackedCraftRecipe(bool advanceGroup)
                 break;
             }
         }
+#ifdef MINECRAFT_PC
+        Item* item = Item::byId(required.itemIds[i]);
+        if (!counted && (item == NULL || !item->isBannerPatternItem()))
+            m_usedIngredients.push_back(std::pair<int, int>(key, required.itemCounts[i]));
+#else
         if (!counted)
             m_usedIngredients.push_back(std::pair<int, int>(key, required.itemCounts[i]));
+#endif
     }
 
     if (!isSpinnerGroup() || isInventoryItem())

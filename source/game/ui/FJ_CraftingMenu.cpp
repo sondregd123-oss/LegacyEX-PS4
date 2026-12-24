@@ -86,7 +86,11 @@ void FJ_CraftingMenu::ShowDescriptionPanel(bool show)
 void FJ_CraftingMenu::ShowSuperCraftingSlots(int count)
 {
     m_slot3Items[0]->setVisible(count == 3);
+#ifdef MINECRAFT_PC
+    m_slot3Items[1]->setVisible(count == 3 || count == 1);
+#else
     m_slot3Items[1]->setVisible(count == 3);
+#endif
     m_slot3Items[2]->setVisible(count == 3);
     m_slot2Items[0]->setVisible(count == 2);
     m_slot2Items[1]->setVisible(count == 2);
@@ -152,6 +156,16 @@ void FJ_CraftingMenu::MoveSelector(int horizontal, int vertical)
     {
         slotSelector2->setVisible(false);
         slotSelector3->setVisible(false);
+#ifdef MINECRAFT_PC
+        if (m_panelMode == 1)
+        {
+            if (getChildByName("MainPanel.Slot3_2") != NULL)
+            {
+                selector->setX(m_slot3Items[1]->getX() - Math::round((selector->getWidth() - m_selectorStep) * 0.5f));
+                selector->setY(m_slot3Items[1]->getY() - Math::round((selector->getHeight() - m_selectorStep) * 0.5f));
+            }
+        }
+#endif
         if (m_panelMode != 1)
         {
             if (m_panelMode == 2)
@@ -221,7 +235,27 @@ void FJ_CraftingMenu::InitCraftingMenu(int type)
     FJ_Label* ingredient5Desc = getChildByName("MainPanel.Ingredient5Desc")->asFJ_Label();
 
     m_craftingType = type;
-    if (type == 0)
+    int layout = type;
+#ifdef MINECRAFT_PC
+    FJ_FuiNode* craftingInput = getChildByName("MainPanel.CraftingInput");
+    if (craftingInput != NULL)
+        craftingInput->setVisible(type == 2);
+    if (type == 2 && craftingInput == NULL)
+        layout = 0;
+    if (type == 2 && craftingInput != NULL)
+    {
+        ingredientsLayout->setVisible(false);
+        ingredientsLayoutSmall->setVisible(false);
+        const float gap = static_cast<float>(static_cast<int>(craftingOutput->getX())
+                                             - static_cast<int>(craftingArrow->getX())
+                                             - static_cast<int>(craftingArrow->getWidth()));
+        craftingArrow->setX(craftingInput->getX() + craftingInput->getWidth() + gap);
+        craftingOutput->setX(craftingArrow->getX() + craftingArrow->getWidth() + gap);
+        itemName->setUseHtmlText(true);
+    }
+    else
+#endif
+    if (layout == 0)
     {
         ingredientsLayout->setVisible(false);
         ingredientsLayoutSmall->setVisible(true);

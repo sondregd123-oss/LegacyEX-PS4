@@ -389,6 +389,18 @@ ItemTransforms* ItemTransforms::getTransforms(const ItemInstance* item, LivingEn
                 ->set_firstperson_lefthand(0.0f, 90.0f, -25.0f, 1.13f, 3.2f, 1.13f, 0.68f, 0.68f, 0.68f);
         return bow;
     }
+#ifdef MINECRAFT_PC
+    case 471:
+    {
+        static ItemTransforms* crossbow =
+            (new ItemTransforms())
+                ->set_thirdperson_righthand(-90.0f, 0.0f, -45.0f, 0.0f, 0.1f, -3.0f, 0.9f, 0.9f, 0.9f)
+                ->set_thirdperson_lefthand(-90.0f, 0.0f, 45.0f, 0.0f, 0.1f, -3.0f, 0.9f, 0.9f, 0.9f)
+                ->set_firstperson_righthand(-90.0f, 0.0f, -55.0f, 1.13f, 3.2f, 1.13f, 0.68f, 0.68f, 0.68f)
+                ->set_firstperson_lefthand(-90.0f, 0.0f, 35.0f, 1.13f, 3.2f, 1.13f, 0.68f, 0.68f, 0.68f);
+        return crossbow;
+    }
+#endif
     case 397:
     {
         static ItemTransforms* skull = (new ItemTransforms())

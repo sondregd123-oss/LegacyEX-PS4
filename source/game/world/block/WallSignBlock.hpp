@@ -17,6 +17,9 @@ class WallSignBlock : public SignBlock
 {
 public:
     WallSignBlock();
+#ifdef MINECRAFT_PC
+    explicit WallSignBlock(int woodType);
+#endif
 
     static DirectionProperty* FACING;
     static void blockStaticCtor();

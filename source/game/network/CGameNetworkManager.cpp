@@ -4,6 +4,7 @@
 #endif
 #ifdef MINECRAFT_PC
 #include "platform/pc/PcDedicated.hpp"
+#include "platform/pc/PcNetworkSession.hpp"
 #include "platform/pc/PcTutorials.hpp"
 #endif
 #include "game/core/StringIds.hpp"
@@ -1600,13 +1601,18 @@ void CGameNetworkManager::CheckFriendsCanPlay(int userIndex, int& friends,
                                                        unknown);
     }
 }
+#ifdef MINECRAFT_PC
+unsigned int CGameNetworkManager::GetMaxPlayers(EMiniGameId miniGameId, unsigned int hostOptions)
+#else
 unsigned int CGameNetworkManager::GetMaxPlayers(EMiniGameId miniGameId, unsigned int)
+#endif
 {
     if (miniGameId != eMiniGameId_Any)
     {
-        MiniGameDef::GetCustomGameModeById(miniGameId, true);
 #ifdef MINECRAFT_PC
-        return GameSessionData::MAX_MINI_GAME_PLAYERS;
+        return MiniGameDef::GetCustomGameModeById(miniGameId, true)->PcMaxPlayers(hostOptions);
+#else
+        MiniGameDef::GetCustomGameModeById(miniGameId, true);
 #endif
     }
 #ifdef MINECRAFT_PC
@@ -1619,12 +1625,16 @@ int CGameNetworkManager::GetMaxPlayers(GameSessionData* data)
 {
     if (data->m_miniGameId != eMiniGameId_Any)
     {
-        MiniGameDef::GetCustomGameModeById((EMiniGameId)data->m_miniGameId, true);
 #ifdef MINECRAFT_PC
-        return GameSessionData::MAX_MINI_GAME_PLAYERS;
+        return static_cast<int>(MiniGameDef::GetCustomGameModeById((EMiniGameId)data->m_miniGameId, true)
+                                    ->PcMaxPlayers(data->m_customGameModeHostOptions));
+#else
+        MiniGameDef::GetCustomGameModeById((EMiniGameId)data->m_miniGameId, true);
 #endif
     }
 #ifdef MINECRAFT_PC
+    if (data->m_pcMaxPlayers != 0)
+        return data->m_pcMaxPlayers;
     return GameSessionData::MAX_HUMAN_PLAYERS;
 #else
     return GameSessionData::MAX_SESSION_PLAYERS;
@@ -1633,7 +1643,11 @@ int CGameNetworkManager::GetMaxPlayers(GameSessionData* data)
 unsigned int CGameNetworkManager::GetMaxPlayers()
 {
 #ifdef MINECRAFT_PC
-    unsigned int players = GameSessionData::MAX_HUMAN_PLAYERS + (PcIsDedicatedServer() ? 1 : 0);
+    unsigned int players = GameSessionData::MAX_HUMAN_PLAYERS;
+    if (IsHost())
+        players = PcMaxPlayers();
+    if (PcIsDedicatedServer() || PcNetworkSession::JoinedDedicatedServer())
+        players++;
 #else
     unsigned int players = GameSessionData::MAX_SESSION_PLAYERS;
 #endif

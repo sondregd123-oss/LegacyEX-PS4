@@ -1,4 +1,8 @@
 #include "game/network/ClientboundMapItemDataPacket.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#include "platform/pc/PcWire.hpp"
+#endif
 
 #include "game/core/DataInputStream.hpp"
 #include "game/core/DataOutputStream.hpp"
@@ -9,6 +13,10 @@ ClientboundMapItemDataPacket::ClientboundMapItemDataPacket()
     : Packet(),
       boost::enable_shared_from_this<ClientboundMapItemDataPacket>()
 {
+#ifdef MINECRAFT_PC
+    mLocked = false;
+    mLockIndex = 0;
+#endif
 }
 
 ClientboundMapItemDataPacket::ClientboundMapItemDataPacket(int mapId, unsigned char scale, bool trackingPosition,
@@ -21,6 +29,10 @@ ClientboundMapItemDataPacket::ClientboundMapItemDataPacket(int mapId, unsigned c
     mMapId = mapId;
     mScale = scale;
     mTrackingPosition = trackingPosition;
+#ifdef MINECRAFT_PC
+    mLocked = false;
+    mLockIndex = 0;
+#endif
     mDecorations = decorations;
     mStartX = startX;
     mStartY = startY;
@@ -55,6 +67,13 @@ void ClientboundMapItemDataPacket::read(DataInputStream* input)
     mMapId = input->readVarInt();
     mScale = input->readByte();
     mTrackingPosition = input->readBoolean();
+#ifdef MINECRAFT_PC
+    if (PcWire114())
+    {
+        mLocked = input->readBoolean();
+        mLockIndex = input->readVarInt();
+    }
+#endif
 
     int decorationCount = input->readVarInt();
     mDecorations = std::vector<MapDecoration>(decorationCount);
@@ -92,6 +111,13 @@ void ClientboundMapItemDataPacket::write(DataOutputStream* output)
     output->writeVarInt(mMapId);
     output->writeByte(mScale);
     output->writeBoolean(mTrackingPosition);
+#ifdef MINECRAFT_PC
+    if (PcWire114())
+    {
+        output->writeBoolean(mLocked);
+        output->writeVarInt(mLockIndex);
+    }
+#endif
     output->writeVarInt((int)mDecorations.size());
     for (std::vector<MapDecoration>::const_iterator it = mDecorations.begin(); it != mDecorations.end(); ++it)
     {
@@ -117,6 +143,14 @@ void ClientboundMapItemDataPacket::write(DataOutputStream* output)
     }
 }
 
+#ifdef MINECRAFT_PC
+void ClientboundMapItemDataPacket::setLocked(bool locked, int lockIndex)
+{
+    mLocked = locked;
+    mLockIndex = lockIndex;
+}
+#endif
+
 int ClientboundMapItemDataPacket::getMapId()
 {
     return mMapId;
@@ -126,6 +160,10 @@ void ClientboundMapItemDataPacket::applyToMap(MapItemSavedData* mapData)
 {
     mapData->mScale = mScale;
     mapData->mTrackingPosition = mTrackingPosition;
+#ifdef MINECRAFT_PC
+    mapData->mLocked = mLocked;
+    mapData->mLockIndex = (short)mLockIndex;
+#endif
     mapData->mDecorations.clear();
     for (unsigned int i = 0; i < mDecorations.size(); i++)
     {

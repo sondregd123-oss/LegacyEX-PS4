@@ -54,6 +54,9 @@ public:
         int lavaLakeChance;
         bool useLavaOceans;
         bool useBuriedTreasure;
+#ifdef MINECRAFT_PC
+        bool usePillagerOutposts;
+#endif
         int fixedBiome;
         int biomeSize;
         int riverSize;
@@ -139,6 +142,9 @@ public:
     int lavaLakeChance;
     bool useLavaOceans;
     bool useBuriedTreasure;
+#ifdef MINECRAFT_PC
+    bool usePillagerOutposts;
+#endif
     int fixedBiome;
     int biomeSize;
     int riverSize;

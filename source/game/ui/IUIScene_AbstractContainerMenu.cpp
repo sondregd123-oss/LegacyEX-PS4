@@ -13,6 +13,7 @@
 #include "game/core/GameSettings.hpp"
 #include "game/core/HtmlString.hpp"
 #include "game/core/Minecraft.hpp"
+#include "platform/wiiu/CProfile.hpp"
 #include "game/core/Slot.hpp"
 #include "game/client/audio/SoundEvents.hpp"
 #include "game/entity/mob/Mob.hpp"
@@ -63,6 +64,12 @@ static const int s_toolTipStringIds[] = {IDS_TOOLTIPS_PICKUPPLACE,
                                          IDS_TOOLTIPS_REPAIR,
                                          IDS_TOOLTIPS_TAKE_EVERYTHING,
                                          (int)IDS_TOOLTIPS_SELECT};
+
+#ifdef MINECRAFT_PC
+static void PcMouseReset();
+bool PcInputContainerButtonHeld(int button);
+bool PcInputContainerSwapKeyHeld();
+#endif
 
 IUIScene_AbstractContainerMenu::IUIScene_AbstractContainerMenu()
 {
@@ -225,6 +232,10 @@ void IUIScene_AbstractContainerMenu::Initialize(bool navigateBack, int pad, Abst
     Minecraft::GetInstance()->mLocalPlayers[pad]->mContainerMenu = menu;
     m_menu->m_uiQuickCraftActive = false;
     m_menu->m_uiQuickCraftSlots.clear();
+#ifdef MINECRAFT_PC
+    if (pad == gProfile->GetPrimaryPad())
+        PcMouseReset();
+#endif
 
     for (int button = 0; button < eToolTipButton_Count; ++button)
         m_toolTips[button] = eToolTipNone;
@@ -315,7 +326,12 @@ void IUIScene_AbstractContainerMenu::recalculateQuickCraftRemaining()
         Slot* slot = *it;
         not_null_ptr<ItemInstance> item = carried->copy();
         int existingCount = slot->getItem()->isEmpty() ? 0 : slot->getItem()->getCount();
+#ifdef MINECRAFT_PC
+        AbstractContainerMenu::getQuickCraftSlotCount(&m_menu->m_uiQuickCraftSlots, m_menu->m_pcQuickCraftType, item,
+                                                      existingCount);
+#else
         AbstractContainerMenu::getQuickCraftSlotCount(&m_menu->m_uiQuickCraftSlots, 0, item, existingCount);
+#endif
         if (item->getCount() > item->getMaxStackSize())
             item->setCount(item->getMaxStackSize());
         if (item->getCount() > slot->getMaxStackSize(item))
@@ -330,27 +346,404 @@ int PcInputConsumeContainerHotbarKey();
 int PcInputConsumeContainerWheel();
 bool PcInputContainerLeftHeld();
 unsigned long long PcOsMonotonicNanoseconds();
+void PcInputSetContainerCarrying(bool carrying);
+int PcInputConsumeContainerMouseDown(int button);
+bool PcInputConsumeContainerMouseUp(int button);
+void PcInputContainerClick(int button, bool shift);
+int PcInputConsumeContainerDropKey();
+bool PcInputConsumeContainerSwapKey();
+bool PcInputKeyHeld(int key);
+
+const int MOUSE_LEFT = 0;
+const int MOUSE_RIGHT = 1;
+const int MOUSE_MIDDLE = 2;
+const int KEY_SHIFT = 0x10;
+const int OFFHAND_SLOT = 40;
+const unsigned long long DOUBLE_CLICK_NANOSECONDS = 250000000ULL;
+const unsigned long long MOVE_ALL_NANOSECONDS = 150000000ULL;
+const unsigned long long MOVE_ALL_WAIT_NANOSECONDS = 500000000ULL;
+const int MOVE_ALL_TRIES = 3;
+
+static int dragButton = -1;
+static bool dragSpreads = false;
+static bool dragDone = false;
+static int clickSlot = -1;
+static unsigned long long clickTime = 0;
+static bool doubleClick = false;
+static not_null_ptr<ItemInstance> shiftCopy;
+static not_null_ptr<ItemInstance> hoverCopy;
+static bool moveAllAtRelease = false;
+static std::vector<int> moveAllSlots;
+static unsigned long long moveAllTime = 0;
+static int moveAllSent = -1;
+static short moveAllUid = 0;
+static int moveAllTries = 0;
+static bool ackSeen = false;
+static short ackUid = 0;
+static bool ackAccepted = false;
+
+void PcContainerAckReceived(short uid, bool accepted)
+{
+    ackSeen = true;
+    ackUid = uid;
+    ackAccepted = accepted;
+}
+
+static void PcMouseReset()
+{
+    dragButton = -1;
+    dragSpreads = false;
+    dragDone = false;
+    clickSlot = -1;
+    clickTime = 0;
+    doubleClick = false;
+    shiftCopy = not_null_ptr<ItemInstance>();
+    hoverCopy = not_null_ptr<ItemInstance>();
+    moveAllAtRelease = false;
+    moveAllSlots.clear();
+    moveAllSent = -1;
+    PcInputSetContainerCarrying(false);
+    PcInputConsumeContainerMouseDown(MOUSE_LEFT);
+    PcInputConsumeContainerMouseDown(MOUSE_RIGHT);
+    PcInputConsumeContainerMouseDown(MOUSE_MIDDLE);
+    PcInputConsumeContainerMouseUp(MOUSE_LEFT);
+    PcInputConsumeContainerMouseUp(MOUSE_RIGHT);
+    PcInputConsumeContainerDropKey();
+    PcInputConsumeContainerSwapKey();
+}
 
 static unsigned long long pointerTime[4];
 static float pointerSteps[4];
 
-static float PointerFrameScale(int pad, int* ticks)
+static int PointerSteps(int pad)
 {
     unsigned long long now = PcOsMonotonicNanoseconds();
-    float scale = 1.0f;
+    float elapsed = 1.0f;
     if (pointerTime[pad] != 0)
-        scale = (float)(now - pointerTime[pad]) / 16666667.0f;
+        elapsed = (float)(now - pointerTime[pad]) / 16666667.0f;
     pointerTime[pad] = now;
-    if (scale > 6.0f)
-        scale = 1.0f;
-    pointerSteps[pad] += scale;
-    *ticks = (int)pointerSteps[pad];
-    pointerSteps[pad] -= *ticks;
-    return scale;
+    if (elapsed > 6.0f)
+    {
+        pointerSteps[pad] = 0.0f;
+        return 1;
+    }
+    pointerSteps[pad] += elapsed;
+    int steps = (int)pointerSteps[pad];
+    pointerSteps[pad] -= steps;
+    return steps;
+}
+
+int IUIScene_AbstractContainerMenu::PcPointerSlot()
+{
+    if (m_pointerOutsideMenu || !IsSectionSlotList(m_currentSection) || m_currentSlotX < 0 || m_currentSlotY < 0)
+        return -1;
+    int index = getCurrentIndex(m_currentSection);
+    if (index < 0 || index >= (int)m_menu->m_slots.size() || m_menu->getSlot(index) == NULL)
+        return -1;
+    return index;
+}
+
+void IUIScene_AbstractContainerMenu::PcStartDrag(int button, bool spread)
+{
+    if (dragButton != -1)
+    {
+        PcStopSpread();
+        dragDone = true;
+        return;
+    }
+    dragButton = button;
+    dragDone = false;
+    dragSpreads = false;
+    if (spread && canQuickCraft() && !m_menu->m_uiQuickCraftActive)
+    {
+        m_menu->m_uiQuickCraftActive = true;
+        m_menu->m_uiQuickCraftSlots.clear();
+        m_menu->m_pcQuickCraftType = 0;
+        if (button == MOUSE_RIGHT)
+            m_menu->m_pcQuickCraftType = 1;
+        dragSpreads = true;
+    }
+}
+
+void IUIScene_AbstractContainerMenu::PcStopSpread()
+{
+    if (dragSpreads)
+    {
+        m_menu->m_uiQuickCraftActive = false;
+        m_menu->m_uiQuickCraftSlots.clear();
+        m_menu->m_pcQuickCraftType = 0;
+    }
+    dragSpreads = false;
+}
+
+void IUIScene_AbstractContainerMenu::PcQuickMoveAll(Slot* clicked)
+{
+    boost::shared_ptr<MultiplayerLocalPlayer> player = Minecraft::GetInstance()->mLocalPlayers[getPad()];
+    int columns;
+    int rows;
+    int count = GetSectionDimensions(m_currentSection, &columns, &rows);
+    int first = getSectionStartOffset(m_currentSection);
+    if (m_menu->m_containerId != 0)
+    {
+        first = 0;
+        count = (int)m_menu->m_slots.size();
+    }
+    moveAllSlots.clear();
+    moveAllSent = -1;
+    moveAllTries = 0;
+    moveAllUid = player->mContainerMenu->PcLastTransaction();
+    if (!ackSeen || ackUid != moveAllUid)
+        moveAllSent = -2;
+    for (int index = first; index < first + count && index < (int)m_menu->m_slots.size(); index++)
+    {
+        Slot* slot = m_menu->m_slots[index];
+        if (slot == NULL || slot->mContainer != clicked->mContainer || !slot->hasItem() || !slot->mayPickup(player))
+            continue;
+        if (!AbstractContainerMenu::canItemQuickReplace(slot, shiftCopy, true))
+            continue;
+        moveAllSlots.push_back(index);
+    }
+    moveAllTime = PcOsMonotonicNanoseconds();
+}
+
+Slot* IUIScene_AbstractContainerMenu::PcOffhandToSwap(int slotIndex)
+{
+    boost::shared_ptr<MultiplayerLocalPlayer> player = Minecraft::GetInstance()->mLocalPlayers[getPad()];
+    if (slotIndex < 0 || player == NULL || !player->mInventory->getCarried()->isEmpty() || !PcAllowsHotbarSwap())
+        return NULL;
+    Slot* slot = m_menu->getSlot(slotIndex);
+    Slot* offhand = NULL;
+    for (unsigned int i = 0; i < m_menu->m_slots.size(); i++)
+    {
+        Slot* other = m_menu->m_slots[i];
+        if (other != NULL && other->mContainer == player->mInventory && other->mSlot == OFFHAND_SLOT)
+            offhand = other;
+    }
+    if (offhand == NULL || offhand == slot)
+        return NULL;
+    if (!slot->hasItem() && !offhand->hasItem())
+        return NULL;
+    if (slot->hasItem() && (!slot->mayPickup(player) || !offhand->mayPlace(slot->getItem())))
+        return NULL;
+    if (offhand->hasItem() && !slot->mayPlace(offhand->getItem()))
+        return NULL;
+    return offhand;
+}
+
+void IUIScene_AbstractContainerMenu::PcSwapWithOffhand(int slotIndex)
+{
+    boost::shared_ptr<MultiplayerLocalPlayer> player = Minecraft::GetInstance()->mLocalPlayers[getPad()];
+    Slot* slot = m_menu->getSlot(slotIndex);
+    Slot* offhand = PcOffhandToSwap(slotIndex);
+    if (offhand == NULL)
+        return;
+    if (slot->hasItem())
+        slotClicked(slotIndex, 0, ClickType::eClickType_Pickup);
+    slotClicked(offhand->mIndex, 0, ClickType::eClickType_Pickup);
+    if (!player->mInventory->getCarried()->isEmpty())
+        slotClicked(slotIndex, 0, ClickType::eClickType_Pickup);
+    gConsoleUIController.PlayUISFX(SoundEvents::UI_PRESS);
+}
+
+void IUIScene_AbstractContainerMenu::PcMouseExtras()
+{
+    boost::shared_ptr<MultiplayerLocalPlayer> player = Minecraft::GetInstance()->mLocalPlayers[getPad()];
+    int leftDown = PcInputConsumeContainerMouseDown(MOUSE_LEFT);
+    int rightDown = PcInputConsumeContainerMouseDown(MOUSE_RIGHT);
+    int middleDown = PcInputConsumeContainerMouseDown(MOUSE_MIDDLE);
+    bool leftUp = PcInputConsumeContainerMouseUp(MOUSE_LEFT);
+    bool rightUp = PcInputConsumeContainerMouseUp(MOUSE_RIGHT);
+    int dropKey = PcInputConsumeContainerDropKey();
+    bool swapKey = PcInputConsumeContainerSwapKey();
+    if (player == NULL || !PcAllowsHotbarSwap())
+    {
+        PcInputSetContainerCarrying(false);
+        return;
+    }
+
+    not_null_ptr<ItemInstance> carried = player->mInventory->getCarried();
+    int slotIndex = PcPointerSlot();
+    Slot* slot = NULL;
+    if (slotIndex >= 0)
+        slot = m_menu->getSlot(slotIndex);
+    bool shift = PcInputKeyHeld(KEY_SHIFT);
+    unsigned long long now = PcOsMonotonicNanoseconds();
+
+    if (leftDown != 0 || rightDown != 0)
+    {
+        moveAllSlots.clear();
+        moveAllSent = -1;
+    }
+    bool refusedLast = false;
+    if (moveAllSent != -1)
+    {
+        if (ackSeen && ackUid == moveAllUid)
+        {
+            refusedLast = !ackAccepted;
+            if (moveAllSent >= 0 && !ackAccepted && moveAllTries < MOVE_ALL_TRIES)
+                moveAllSlots.insert(moveAllSlots.begin(), moveAllSent);
+            else if (moveAllSent >= 0)
+                moveAllTries = 0;
+            moveAllSent = -1;
+            moveAllTime = now;
+        }
+        else if (now - moveAllTime >= MOVE_ALL_WAIT_NANOSECONDS)
+        {
+            if (moveAllSent >= 0 && moveAllTries < MOVE_ALL_TRIES)
+                moveAllSlots.insert(moveAllSlots.begin(), moveAllSent);
+            else
+                moveAllTries = 0;
+            moveAllSent = -1;
+            moveAllTime = now;
+            refusedLast = true;
+        }
+    }
+    static bool waitAfterRefusal = false;
+    if (refusedLast)
+        waitAfterRefusal = true;
+    if (moveAllSent == -1 && !moveAllSlots.empty() && (!waitAfterRefusal || now - moveAllTime >= MOVE_ALL_NANOSECONDS))
+    {
+        waitAfterRefusal = false;
+        int index = moveAllSlots[0];
+        moveAllSlots.erase(moveAllSlots.begin());
+        Slot* next = m_menu->getSlot(index);
+        if (next != NULL && next->hasItem() && AbstractContainerMenu::canItemQuickReplace(next, shiftCopy, true))
+        {
+            slotClicked(next->mIndex, 0, ClickType::eClickType_QuickMove);
+            moveAllSent = index;
+            moveAllUid = player->mContainerMenu->PcLastTransaction();
+            moveAllTries++;
+            moveAllTime = now;
+        }
+        else
+            moveAllTries = 0;
+    }
+
+    if (leftDown != 0)
+    {
+        doubleClick = slotIndex >= 0 && slotIndex == clickSlot && now - clickTime < DOUBLE_CLICK_NANOSECONDS;
+        clickSlot = slotIndex;
+        clickTime = now;
+        if (leftDown == 2)
+            PcStartDrag(MOUSE_LEFT, !shift && !doubleClick);
+        if (shift && slot != NULL)
+        {
+            if (doubleClick && shiftCopy != NULL && !shiftCopy->isEmpty())
+            {
+                moveAllAtRelease = true;
+                doubleClick = false;
+                clickTime = 0;
+                if (leftDown == 2)
+                    dragDone = true;
+            }
+            else
+            {
+                shiftCopy = hoverCopy;
+            }
+        }
+    }
+    if (rightDown == 2)
+        PcStartDrag(MOUSE_RIGHT, !shift);
+    if (moveAllAtRelease && (leftUp || !PcInputContainerButtonHeld(MOUSE_LEFT)))
+    {
+        moveAllAtRelease = false;
+        if (slot != NULL && shift)
+        {
+            PcQuickMoveAll(slot);
+            gConsoleUIController.PlayUISFX(SoundEvents::UI_PRESS);
+        }
+    }
+
+    bool released = (dragButton == MOUSE_LEFT && leftUp) || (dragButton == MOUSE_RIGHT && rightUp);
+    if (dragButton != -1 && !PcInputContainerButtonHeld(dragButton))
+        released = true;
+    if (released)
+    {
+        int button = dragButton;
+        dragButton = -1;
+        int spreadSlots = 0;
+        bool onlyThisSlot = false;
+        if (dragSpreads)
+        {
+            spreadSlots = (int)m_menu->m_uiQuickCraftSlots.size();
+            onlyThisSlot = spreadSlots == 1 && slot != NULL
+                           && m_menu->m_uiQuickCraftSlots.find(slot) != m_menu->m_uiQuickCraftSlots.end();
+        }
+        if (dragDone)
+        {
+            PcStopSpread();
+        }
+        else if (button == MOUSE_LEFT && doubleClick && slot != NULL && slotIndex == clickSlot
+                 && m_menu->canTakeItemForPickAll(ItemInstance::EMPTY, slot))
+        {
+            PcStopSpread();
+            slotClicked(slotIndex, 0, ClickType::eClickType_PickupAll);
+            gConsoleUIController.PlayUISFX(SoundEvents::UI_PRESS);
+            doubleClick = false;
+            clickTime = 0;
+        }
+        else if (spreadSlots >= 2 || (spreadSlots == 1 && !onlyThisSlot))
+        {
+            int type = m_menu->m_pcQuickCraftType;
+            slotClicked(-999, AbstractContainerMenu::getQuickcraftMask(0, type), ClickType::eClickType_QuickCraft);
+            for (AbstractContainerMenu::SlotSet::iterator it = m_menu->m_uiQuickCraftSlots.begin();
+                 it != m_menu->m_uiQuickCraftSlots.end(); ++it)
+            {
+                slotClicked((*it)->mIndex, AbstractContainerMenu::getQuickcraftMask(1, type),
+                            ClickType::eClickType_QuickCraft);
+            }
+            slotClicked(-999, AbstractContainerMenu::getQuickcraftMask(2, type), ClickType::eClickType_QuickCraft);
+            PcStopSpread();
+            gConsoleUIController.PlayUISFX(SoundEvents::UI_PRESS);
+        }
+        else if (!shift)
+        {
+            PcStopSpread();
+            int action = EControllerActions_MenuA;
+            if (button == MOUSE_RIGHT)
+                action = EControllerActions_MenuX;
+            handleKeyDown(getPad(), action, false);
+        }
+        else
+        {
+            PcStopSpread();
+            PcInputContainerClick(button, shift);
+        }
+        dragDone = false;
+        if (player->mInventory->getCarried()->isEmpty())
+            clickTime = 0;
+    }
+
+    if (dropKey != 0 && slot != NULL && slot->hasItem() && carried->isEmpty() && dragButton == -1)
+    {
+        int button = 0;
+        if (dropKey == 2)
+            button = 1;
+        slotClicked(slotIndex, button, ClickType::eClickType_Throw);
+        gConsoleUIController.PlayUISFX(SoundEvents::UI_PRESS);
+    }
+
+    if (swapKey && slot != NULL && dragButton == -1)
+        PcSwapWithOffhand(slotIndex);
+
+    if (middleDown != 0 && slot != NULL && slot->hasItem() && carried->isEmpty() && player->mAbilities.mInstabuild)
+    {
+        slotClicked(slotIndex, 2, ClickType::eClickType_Clone);
+        gConsoleUIController.PlayUISFX(SoundEvents::UI_PRESS);
+    }
+
+    if (slot == NULL || !slot->hasItem())
+        hoverCopy = not_null_ptr<ItemInstance>();
+    else if (hoverCopy == NULL || !ItemInstance::matches(hoverCopy, slot->getItem(), true))
+        hoverCopy = slot->getItem()->copy();
+    PcInputSetContainerCarrying(!player->mInventory->getCarried()->isEmpty());
 }
 
 void IUIScene_AbstractContainerMenu::PcContainerExtras()
 {
+    if (getPad() != gProfile->GetPrimaryPad())
+        return;
+    PcMouseExtras();
     PcWheelAndDrag(PcInputConsumeContainerWheel(), PcInputContainerLeftHeld());
     const int hotbarSlot = PcInputConsumeContainerHotbarKey();
     if (hotbarSlot < 0 || !PcAllowsHotbarSwap() || m_pointerOutsideMenu || !IsSectionSlotList(m_currentSection))
@@ -389,7 +782,8 @@ void IUIScene_AbstractContainerMenu::onMouseTick()
     int ticks = 1;
 #ifdef MINECRAFT_PC
     if (pad >= 0 && pad < 4)
-        frameScale = PointerFrameScale(pad, &ticks);
+        ticks = PointerSteps(pad);
+    frameScale = (float)ticks;
 #endif
     float inputX = (float)(g_pInput->GetJoypadStick_Menu_LX(pad)
                            * ((float)GameSettings::GetGameSettings(pad, eGameSetting_InterfaceSensitivity) / 100.0f));
@@ -428,8 +822,6 @@ void IUIScene_AbstractContainerMenu::onMouseTick()
             if (m_consecutiveInputTicks > 7)
                 m_consecutiveInputTicks = 7;
             speed = (float)m_consecutiveInputTicks / 7.0f;
-            if (speed == 0.0f)
-                speed = 1.0f / 7.0f;
         }
         else if (m_consecutiveInputTicks < 15)
         {
@@ -455,13 +847,20 @@ void IUIScene_AbstractContainerMenu::onMouseTick()
         else if (pointerY > m_pointerMaxY)
             pointerY = m_pointerMaxY;
         pointerMoved = true;
+#ifdef MINECRAFT_PC
+        if (ticks == 0)
+        {
+            xDirection = 0.0f;
+            yDirection = 0.0f;
+        }
+#endif
     }
     else
     {
         m_consecutiveInputTicks = 0;
     }
 #ifdef MINECRAFT_PC
-    if (PcInputMenuPointerActive())
+    if (PcInputMenuPointerActive() && pad == gProfile->GetPrimaryPad())
     {
         pointerMoved = true;
         m_tapState = ETapState_Cancelled;
@@ -1245,6 +1644,13 @@ bool IUIScene_AbstractContainerMenu::handleKeyDown(int pad, int action, bool rep
         handled = true;
         break;
     case EControllerActions_MenuPageDown:
+#ifdef MINECRAFT_PC
+        if (pad == gProfile->GetPrimaryPad() && PcInputContainerSwapKeyHeld() && PcOffhandToSwap(PcPointerSlot()) != NULL)
+        {
+            handled = true;
+            break;
+        }
+#endif
         if (IsSectionSlotList(m_currentSection))
         {
             int currentIndex = getCurrentIndex(m_currentSection);

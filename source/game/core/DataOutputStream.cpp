@@ -1,3 +1,7 @@
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcWire.hpp"
+#include <string.h>
+#endif
 #include "game/core/DataOutputStream.hpp"
 #include <stdio.h>
 #include "game/core/System.hpp"
@@ -216,6 +220,26 @@ void DataOutputStream::writeUTF(const std::wstring& text)
 
 void DataOutputStream::writePlayerUID(PlayerUID uid)
 {
+#ifdef MINECRAFT_PC
+    if (PcWireConsole())
+    {
+        if ((uid.flags & PlayerUID::FlagUuid) != 0)
+        {
+            for (unsigned int i = 0; i < 16; i++)
+                writeByte(uid.uuid.data[i]);
+        }
+        else
+        {
+            for (unsigned int i = 0; i < 10; i++)
+                writeByte(uid.mii.createId[i]);
+            writeByte(0);
+            writeByte(0);
+            writeInt(uid.mii.principalId);
+        }
+        writeInt(uid.flags);
+        return;
+    }
+#endif
     const unsigned char* bytes = (const unsigned char*)&uid;
 
     for (unsigned int i = 0; i < sizeof(PlayerUID); i++)

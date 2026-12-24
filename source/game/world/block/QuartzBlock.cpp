@@ -1,4 +1,5 @@
 #include "game/world/block/QuartzBlock.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 
 #include <typeinfo>
 
@@ -33,9 +34,26 @@ QuartzBlock::Variant* QuartzBlock::Variant::LINES_Y = new QuartzBlock::Variant(2
 QuartzBlock::Variant* QuartzBlock::Variant::LINES_X = new QuartzBlock::Variant(3, L"lines_x", L"linesx");
 QuartzBlock::Variant* QuartzBlock::Variant::LINES_Z = new QuartzBlock::Variant(4, L"lines_z", L"linesz");
 
+#ifdef MINECRAFT_PC
+QuartzBlock::Variant* QuartzBlock::Variant::SMOOTH114 = new QuartzBlock::Variant(5, L"smooth", L"smooth");
+
+QuartzBlock::Variant* gQuartzVariants[6] = {QuartzBlock::Variant::DEFAULT, QuartzBlock::Variant::CHISELED,
+                                            QuartzBlock::Variant::LINES_Y, QuartzBlock::Variant::LINES_X,
+                                            QuartzBlock::Variant::LINES_Z, QuartzBlock::Variant::SMOOTH114};
+#else
 QuartzBlock::Variant* gQuartzVariants[5] = {QuartzBlock::Variant::DEFAULT, QuartzBlock::Variant::CHISELED,
                                             QuartzBlock::Variant::LINES_Y, QuartzBlock::Variant::LINES_X,
                                             QuartzBlock::Variant::LINES_Z};
+#endif
+
+static int VariantCount()
+{
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        return 6;
+#endif
+    return 5;
+}
 
 EnumProperty<QuartzBlock::Variant*>* QuartzBlock::VARIANT = NULL;
 
@@ -53,7 +71,7 @@ int QuartzBlock::Variant::getData()
 
 QuartzBlock::Variant* QuartzBlock::Variant::byData(int data)
 {
-    if (data < 0 || data > 4)
+    if (data < 0 || data >= VariantCount())
     {
         data = 0;
     }
@@ -78,7 +96,7 @@ void QuartzBlock::blockStaticCtor()
     {
         const Predicate<Variant*>* filter = Predicates<Variant*>::alwaysTrue;
         boost::unordered_set<Variant*> values;
-        for (int i = 0; i < 5; ++i)
+        for (int i = 0; i < VariantCount(); ++i)
         {
             values.insert(gQuartzVariants[i]);
         }
@@ -119,6 +137,10 @@ const BlockState* QuartzBlock::getStateForPlacement(Level*, const BlockPos&, con
     {
         return state->setValue(VARIANT, Variant::CHISELED);
     }
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled() && auxValue == Variant::SMOOTH114->getData())
+        return state->setValue(VARIANT, Variant::SMOOTH114);
+#endif
 
     return state->setValue(VARIANT, Variant::DEFAULT);
 }
@@ -205,6 +227,10 @@ TextureAtlasSprite* QuartzBlock::getTexture(const Direction* direction, const Bl
     }
     else
     {
+#ifdef MINECRAFT_PC
+        if (variant == Variant::SMOOTH114)
+            return mTextures[7];
+#endif
         if (direction == Direction::UP)
         {
             return variant != Variant::CHISELED ? mTextures[7] : mTextures[5];

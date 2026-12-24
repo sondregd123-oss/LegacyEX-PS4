@@ -98,6 +98,12 @@ arrayWithLength<int> RegionHillsLayer::getArea(int x, int z, int width, int heig
                 {
                     hills = Biome::JUNGLE_HILLS->id;
                 }
+#ifdef MINECRAFT_PC
+                else if (Biome::BAMBOO_JUNGLE != NULL && centre == Biome::BAMBOO_JUNGLE->id)
+                {
+                    hills = Biome::BAMBOO_JUNGLE_HILLS->id;
+                }
+#endif
                 else if (centre == Biome::eBiomeIDs_Ocean)
                 {
                     hills = Biome::eBiomeIDs_DeepOcean;
@@ -140,7 +146,7 @@ arrayWithLength<int> RegionHillsLayer::getArea(int x, int z, int width, int heig
 
                 if (mutate && hills != centre)
                 {
-                    Biome* mutatedBiome = Biome::getBiome(hills + 128);
+                    Biome* mutatedBiome = hills + 128 <= Biome::MAX_BIOME_ID ? Biome::getBiome(hills + 128) : NULL;
 
                     if (mutatedBiome != NULL)
                     {

@@ -8,7 +8,8 @@ class ShaderFxaa
 {
 public:
     GLuint Target(int width, int height);
-    void Apply(GLuint destination, int width, int height, int level, GLenum textureUnit);
+    // LegacyEX: (x, y) is where the image goes in the destination, a split screen view's corner
+    void Apply(GLuint destination, int x, int y, int width, int height, int level, GLenum textureUnit);
     void Release();
 
 private:

@@ -101,6 +101,11 @@ bool FenceBlock::isSolidRender(const BlockState*) const
 {
     return false;
 }
+
+bool FenceBlock::canHoldHangingBlock(const BlockState*)
+{
+    return true;
+}
 bool FenceBlock::isCubeShaped(const BlockState*)
 {
     return false;

@@ -11,6 +11,9 @@
 #include "game/core/DataOutputStream.hpp"
 #include "game/core/File.hpp"
 #include "game/core/RegionFile.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/core/RegionFileCache.hpp"
 #include "game/core/System.hpp"
 #include "platform/wiiu/CStorage.hpp"
@@ -408,7 +411,11 @@ unsigned int ConsoleSaveFileCommon::fjGetSaveThumbnailData(unsigned char* data, 
         imageData.flags |= CMinecraftApp::PngTagData::eFlag_NumLoads;
     }
     imageData.flags |= CMinecraftApp::PngTagData::eFlag_ExtraData;
+#ifdef MINECRAFT_PC
+    gApp.SetExtraGameData(imageData.extraData, eGameExtraData_SaveBuild, PcUpdate114SaveBuild());
+#else
     gApp.SetExtraGameData(imageData.extraData, eGameExtraData_SaveBuild, EXTRA_DATA_SAVE_BUILD);
+#endif
     gApp.SetExtraGameData(imageData.extraData, eGameExtraData_SaveVersion, EXTRA_DATA_SAVE_VERSION);
 
     unsigned int imageDataSize = gApp.CreateImageTextData(data, &imageData);

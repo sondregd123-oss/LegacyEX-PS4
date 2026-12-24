@@ -38,6 +38,10 @@
 #include "game/world/generation/OceanRuinFeature.hpp"
 #include "game/world/generation/RandomScatteredLargeFeature.hpp"
 #include "game/world/generation/ShipwreckFeature.hpp"
+#ifdef MINECRAFT_PC
+#include "game/world/generation/PillagerOutpostFeature.hpp"
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/world/generation/StrongholdFeature.hpp"
 #include "game/world/generation/UnderwaterCanyonFeature.hpp"
 #include "game/world/generation/UnderwaterLargeCaveFeature.hpp"
@@ -45,19 +49,29 @@
 #include "game/world/generation/WoodlandMansionFeature.hpp"
 #include "game/core/XMem.hpp"
 
-
 OverworldLevelSource::OverworldLevelSource(Level* level, long long seed, bool generateStructures,
                                            SuperflatConfig* config)
     : mRandom(),
       mPopulationRandom()
 {
     mLevelSize = level->getLevelData()->getXZSize();
+#ifdef MINECRAFT_PC
+    int moatCount = 0;
+    for (int size = eWorldSize_Classic; size < eWorldSize_Count; ++size)
+    {
+        const EWorldSize worldSize = static_cast<EWorldSize>(size);
+        if (level->getLevelData()->hasMoat(worldSize) && WorldSize::getWidth(worldSize) < mLevelSize)
+            mMoatWidths[moatCount++] = WorldSize::getWidth(worldSize);
+    }
+    mMoatWidths[moatCount] = 0;
+#endif
     mLevel = level;
     mGenerateStructures = generateStructures;
     mGeneratorType = level->getLevelData()->getGeneratorType();
     mCaves = new LargeCaveFeature();
     mStronghold = new StrongholdFeature();
     mVillage = new VillageFeature(level->getLevelData()->getXZSize());
+    mVillage->setLevelSource(this);
     mMineshaft = new MineShaftFeature();
     mTemple = new RandomScatteredLargeFeature();
     mRavines = new CanyonFeature();
@@ -70,6 +84,7 @@ OverworldLevelSource::OverworldLevelSource(Level* level, long long seed, bool ge
     mOceanRuin = new OceanRuinFeature();
 #ifdef MINECRAFT_PC
     mModStructures = PcModStructuresMake(level, 0, this);
+    mPillagerOutpost = PcUpdate114Enabled() ? new PillagerOutpostFeature(this) : NULL;
 #endif
     mRandom = Random(seed);
     mPopulationRandom = Random(seed);
@@ -132,6 +147,7 @@ OverworldLevelSource::~OverworldLevelSource()
     delete mOceanRuin;
 #ifdef MINECRAFT_PC
     PcModStructuresFree(mModStructures);
+    delete mPillagerOutpost;
 #endif
     delete mMinLimitNoise;
     delete mMaxLimitNoise;
@@ -145,6 +161,22 @@ OverworldLevelSource::~OverworldLevelSource()
     delete mSettings;
     delete[] mSurfaceDepths.data;
 }
+
+#ifdef MINECRAFT_PC
+int OverworldLevelSource::getDistanceToBorder(int x, int z, int xzSize)
+{
+    const int first = -(xzSize << 4) / 2;
+    const int last = (xzSize << 4) / 2 - 1;
+    const int nearestX = Mth::clamp(x, first, last);
+    const int nearestZ = Mth::clamp(z, first, last);
+    if (nearestX == x && nearestZ == z)
+        return std::min(std::min(x - first, last - x), std::min(z - first, last - z));
+
+    const float distanceX = static_cast<float>(x - nearestX);
+    const float distanceZ = static_cast<float>(z - nearestZ);
+    return static_cast<int>(std::sqrt(distanceX * distanceX + distanceZ * distanceZ));
+}
+#endif
 
 float OverworldLevelSource::getHeightFalloff(int x, int z, int* distance)
 {
@@ -168,6 +200,10 @@ float OverworldLevelSource::getHeightFalloff(int x, int z, int* distance)
         edgeDistance = north;
     if (south < edgeDistance)
         edgeDistance = south;
+#ifdef MINECRAFT_PC
+    for (const int* width = mMoatWidths; *width != 0; ++width)
+        edgeDistance = std::min(edgeDistance, getDistanceToBorder(x, z, *width));
+#endif
     float falloff = 0.0f;
     if (edgeDistance < 32)
     {
@@ -514,6 +550,12 @@ LevelChunk* OverworldLevelSource::createChunk(int chunkX, int chunkZ)
             PIXEndNamedEvent();
         }
 #ifdef MINECRAFT_PC
+        if (mPillagerOutpost != NULL && mSettings->usePillagerOutposts)
+        {
+            PIXBeginNamedEvent(0.0f, "Applying PillagerOutpost feature");
+            mPillagerOutpost->apply(mLevel, chunkX, chunkZ, &primer);
+            PIXEndNamedEvent();
+        }
         PcModStructuresApply(mModStructures, mLevel, chunkX, chunkZ, &primer);
 #endif
     }
@@ -622,6 +664,12 @@ void OverworldLevelSource::postProcess(int chunkX, int chunkZ)
         if (mSettings->useShipwrecks)
             mShipwreck->postProcess(mLevel, mPopulationRandom, &chunkPos);
 #ifdef MINECRAFT_PC
+        if (mPillagerOutpost != NULL)
+        {
+            if (mSettings->usePillagerOutposts)
+                mPillagerOutpost->postProcess(mLevel, mPopulationRandom, &chunkPos);
+            mPillagerOutpost->addSpawnAreas(mLevel->getChunk(chunkX, chunkZ));
+        }
         PcModStructuresPostProcess(mModStructures, mLevel, mPopulationRandom, &chunkPos);
 #endif
     }
@@ -712,6 +760,13 @@ std::vector<Biome::MobSpawnerData*>* OverworldLevelSource::getMobsAt(MobCategory
         {
             return mMonument->getEnemies();
         }
+#ifdef MINECRAFT_PC
+        if (mPillagerOutpost != NULL && category == MobCategory::PILLAGER && mSettings->usePillagerOutposts
+            && !mLevel->getChunkAt(pos)->getSpawnAreas(LevelChunk::SPAWN_AREA_PILLAGER_OUTPOST).empty())
+        {
+            return PillagerOutpostFeature::GetEnemies();
+        }
+#endif
     }
     return biome->getMobs(category);
 }
@@ -737,6 +792,8 @@ bool OverworldLevelSource::isPosInFeature(Level*, const std::wstring& feature, c
     if (LargeFeature::RUIN.compare(feature) == 0 && mOceanRuin != NULL)
         return mOceanRuin->isInsideFeature(pos);
 #ifdef MINECRAFT_PC
+    if (LargeFeature::PILLAGER_OUTPOST == feature && mPillagerOutpost != NULL)
+        return mPillagerOutpost->isInsideFeature(pos);
     if (StructureFeature* modFeature = PcModStructuresFind(mModStructures, feature))
         return modFeature->isInsideFeature(pos);
 #endif
@@ -767,13 +824,15 @@ BlockPos* OverworldLevelSource::findNearestMapFeature(Level* level, const std::w
     if (LargeFeature::RUIN == feature && mOceanRuin != NULL)
         return mOceanRuin->getNearestGeneratedFeature(level, pos, takeBlock);
 #ifdef MINECRAFT_PC
+    if (LargeFeature::PILLAGER_OUTPOST == feature && mPillagerOutpost != NULL)
+        return mPillagerOutpost->getNearestGeneratedFeature(level, pos, takeBlock);
     if (StructureFeature* modFeature = PcModStructuresFind(mModStructures, feature))
         return modFeature->getNearestGeneratedFeature(level, pos, takeBlock);
 #endif
     return NULL;
 }
 
-void OverworldLevelSource::recreateLogicStructuresForChunk(LevelChunk*, int chunkX, int chunkZ)
+void OverworldLevelSource::recreateLogicStructuresForChunk(LevelChunk* chunk, int chunkX, int chunkZ)
 {
     if (!mGenerateStructures)
         return;
@@ -796,6 +855,12 @@ void OverworldLevelSource::recreateLogicStructuresForChunk(LevelChunk*, int chun
     if (mSettings->useOceanRuins)
         mOceanRuin->apply(mLevel, chunkX, chunkZ, NULL);
 #ifdef MINECRAFT_PC
+    if (mPillagerOutpost != NULL)
+    {
+        if (mSettings->usePillagerOutposts)
+            mPillagerOutpost->apply(mLevel, chunkX, chunkZ, NULL);
+        mPillagerOutpost->addSpawnAreas(chunk);
+    }
     PcModStructuresApply(mModStructures, mLevel, chunkX, chunkZ, NULL);
 #endif
 }

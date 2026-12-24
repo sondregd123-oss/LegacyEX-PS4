@@ -861,6 +861,7 @@ void CPlatformNetworkManagerNintendo::UpdateAndSetGameSessionData(INetworkPlayer
     m_sessionData.m_gameHostOptions = gApp.GetGameHostOption(eGameHostOption_All);
 #ifdef MINECRAFT_PC
     m_sessionData.m_pcDedicated = PcIsDedicatedServer() ? 1 : 0;
+    m_sessionData.m_pcMaxPlayers = (unsigned char)PcMaxPlayers();
 #endif
     if (player == 0)
     {

@@ -35,6 +35,10 @@ public:
 
     virtual bool canProvideSupport(const BlockState* state, const Direction* direction, EBlockSupportType supportType);
     virtual const BlockState* getBlockState(int data);
+#ifdef MINECRAFT_PC
+    virtual void entityInside(Level* level, const BlockPos& pos, const BlockState* state,
+                              const boost::shared_ptr<Entity>& entity);
+#endif
     virtual int convertBlockStateToLegacyData(const BlockState* state);
     virtual void DerivedInit();
     virtual bool isCubeShaped(const BlockState* state);

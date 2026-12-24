@@ -14,12 +14,12 @@ public:
 
     void tick();
 
-    void ReadStats_Friends(LeaderboardReadListener* pReadListener, int iUserIndex,
+    void ReadStats_Friends(LeaderboardReadListener* pReadListener, int iDifficulty,
                            LeaderboardManager::EStatsType eStatsType, PlayerUID uid, unsigned int uiStartRank,
                            unsigned int uiNumRows);
-    void ReadStats_MyScore(LeaderboardReadListener* pReadListener, int iUserIndex,
+    void ReadStats_MyScore(LeaderboardReadListener* pReadListener, int iDifficulty,
                            LeaderboardManager::EStatsType eStatsType, PlayerUID uid, unsigned int uiNumRows);
-    void ReadStats_TopRank(LeaderboardReadListener* pReadListener, int iUserIndex,
+    void ReadStats_TopRank(LeaderboardReadListener* pReadListener, int iDifficulty,
                            LeaderboardManager::EStatsType eStatsType, unsigned int uiStartRank, unsigned int uiNumRows);
 
     void CancelOperation();
@@ -33,7 +33,7 @@ private:
     bool m_bSessionOpen;
     LeaderboardManager::EReadType m_eReadType;
     LeaderboardReadListener* m_pReadListener;
-    int m_iUserIndex;
+    int m_iDifficulty;
     LeaderboardManager::EStatsType m_eStatsType;
     PlayerUID m_uid;
     unsigned int m_uiStartRank;

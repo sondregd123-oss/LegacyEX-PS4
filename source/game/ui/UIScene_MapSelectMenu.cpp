@@ -114,8 +114,12 @@ void UIScene_MapSelectMenu::_init()
         if (texturePack == NULL)
             gApp.getDLCFolderName(static_cast<EDLC_ID>(texturePackId));
 
-        unsigned int iconSize;
+        unsigned int iconSize = 0;
+#ifdef MINECRAFT_PC
+        const void* iconData = texturePack != NULL ? texturePack->getPackIcon(iconSize) : NULL;
+#else
         const void* iconData = texturePack->getPackIcon(iconSize);
+#endif
         if (iconSize != 0 && iconData != NULL)
         {
             std::swprintf(textureName, 64, L"tpack%08x", texturePack->getId());

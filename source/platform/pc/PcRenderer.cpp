@@ -6,6 +6,7 @@
 #include "platform/pc/PcInput.hpp"
 #include "platform/pc/PcOs.hpp"
 #include "platform/pc/PcGl.hpp"
+#include "platform/pc/PcGlProbe.hpp"
 #include "platform/pc/PcPaths.hpp"
 #include "platform/pc/PcProfiler.hpp"
 #include "platform/pc/PcRendererShaders.hpp"
@@ -24,6 +25,7 @@
 #include <png.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <time.h>
 #include <vector>
 #include <string.h>
 
@@ -94,7 +96,7 @@ const int kMinimumTargetSize = 16;
 const int VERTEX_REGISTERS = 256;
 const int PIXEL_REGISTERS = 32;
 const unsigned int STREAM_BUFFER_SIZE = 16 * 1024 * 1024;
-const unsigned int QUAD_INDEX_COUNT = 6 * 262144;
+const unsigned int QUAD_INDEX_COUNT = 6 * (PcTerrainArenas::kArenaVertices / 4);
 const int VERTEX_TEXTURE_UNIT = 4;
 const int MAX_LAYERED_PARAMS = 7;
 const unsigned int TEXTURE_FLAG_CLAMP_U = 1;
@@ -241,11 +243,11 @@ ProgramInfo* s_currentProgramInfo = nullptr;
 struct TerrainBatch
 {
     std::vector<GLsizei> counts;
+    std::vector<const void*> starts;
     std::vector<GLint> bases;
 };
 TerrainBatch s_terrainBatches[PcTerrainArenas::kMaxArenas];
 std::vector<int> s_terrainBatchArenas;
-std::vector<const void*> s_terrainBatchStarts;
 
 enum PcLeftover
 {
@@ -271,21 +273,40 @@ PcLeftoverTrace leftoverTraces[ePcLeftover_Count];
 uintptr_t leftoverReported[LEFTOVER_REPORTS];
 int leftoverReportedCount = 0;
 
+uintptr_t StackTop()
+{
+#if defined(_WIN32) && defined(__x86_64__)
+    uintptr_t top = 0;
+    __asm__("movq %%gs:8, %0" : "=r"(top));
+    return top;
+#else
+    return 0;
+#endif
+}
+
 __attribute__((noinline)) void RecordLeftover(PcLeftover kind)
 {
     if (!s_isRenderThread)
         return;
     PcLeftoverTrace& trace = leftoverTraces[kind];
     trace.count = 0;
-    const uintptr_t* frame = static_cast<const uintptr_t*>(__builtin_frame_address(0));
-    while (frame != 0 && trace.count < LEFTOVER_FRAMES)
+
+    uintptr_t marker = 0;
+    uintptr_t bottom = (uintptr_t)&marker;
+    uintptr_t top = StackTop();
+    uintptr_t frame = (uintptr_t)__builtin_frame_address(0);
+    while (trace.count < LEFTOVER_FRAMES)
     {
-        const uintptr_t returnAddress = frame[1];
+        if (frame < bottom || frame % sizeof(uintptr_t) != 0 || top < 2 * sizeof(uintptr_t)
+            || frame > top - 2 * sizeof(uintptr_t))
+            break;
+        const uintptr_t* words = (const uintptr_t*)frame;
+        uintptr_t returnAddress = words[1];
         if (returnAddress == 0)
             break;
         trace.frames[trace.count++] = returnAddress;
-        const uintptr_t* next = reinterpret_cast<const uintptr_t*>(frame[0]);
-        if (next <= frame || reinterpret_cast<uintptr_t>(next) - reinterpret_cast<uintptr_t>(frame) > (1u << 20))
+        uintptr_t next = words[0];
+        if (next <= frame)
             break;
         frame = next;
     }
@@ -756,6 +777,337 @@ void GlBindVertexArray(GLuint vao)
     PcGl::BindVertexArray(vao);
 }
 
+GLuint s_cornerArray = 0;
+bool s_probeDriverSettings = false;
+GLuint s_cornerBuffer = 0;
+GLuint s_cornerElements = 0;
+
+void CreateCornerQuad()
+{
+#ifndef PC_PS4 // Ps4BindCorners makes its own
+    const float corners[20] = {0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f,
+                               1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 1.0f, 1.0f};
+    const unsigned int elements[6] = {0, 1, 2, 2, 1, 3};
+    PcGl::GenVertexArrays(1, &s_cornerArray);
+    PcGl::BindVertexArray(s_cornerArray);
+    PcGl::GenBuffers(1, &s_cornerBuffer);
+    PcGl::BindBuffer(GL_ARRAY_BUFFER, s_cornerBuffer);
+    PcGl::BufferData(GL_ARRAY_BUFFER, sizeof(corners), corners, GL_STATIC_DRAW);
+    PcGl::EnableVertexAttribArray(0);
+    PcGl::VertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, 0);
+    PcGl::GenBuffers(1, &s_cornerElements);
+    PcGl::BindBuffer(GL_ELEMENT_ARRAY_BUFFER, s_cornerElements);
+    PcGl::BufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(elements), elements, GL_STATIC_DRAW);
+    PcGl::BindVertexArray(s_vertexArray);
+    PcGl::BindBuffer(GL_ARRAY_BUFFER, streamBuffer);
+#endif
+}
+
+void DrawCornerQuad()
+{
+#ifdef PC_PS4
+    Ps4BindCorners();
+#else
+    PcGl::BindVertexArray(s_cornerArray);
+#endif
+    PcGl::DrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    PcGl::BindVertexArray(s_vertexArray);
+    s_gl.vertexArray = (GLint)s_vertexArray;
+}
+
+int PercentNotBlack(GLuint framebuffer, int width, int height)
+{
+    std::vector<unsigned char> pixels(width * height * 4);
+    PcGl::BindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
+    PcGl::PixelStorei(GL_PACK_ALIGNMENT, 1);
+    PcGl::ReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, &pixels[0]);
+    long long lit = 0;
+    const long long total = static_cast<long long>(width) * height;
+    for (long long i = 0; i < total; i++)
+    {
+        if (pixels[i * 4] + pixels[i * 4 + 1] + pixels[i * 4 + 2] > 24)
+            lit++;
+    }
+    return static_cast<int>(lit * 100 / total);
+}
+
+void PrintGlErrors(const char* where)
+{
+    for (int i = 0; i < 8; i++)
+    {
+        GLenum error = PcGl::GetError();
+        if (error == GL_NO_ERROR)
+            break;
+        printf("[pc] gl: error 0x%04x %s\n", error, where);
+    }
+}
+
+const int TEST_RED = 64;
+const int TEST_GREEN = 128;
+const int TEST_BLUE = 191;
+
+bool IsTestColour(const unsigned char* pixel)
+{
+    return abs(pixel[0] - TEST_RED) <= 3 && abs(pixel[1] - TEST_GREEN) <= 3 && abs(pixel[2] - TEST_BLUE) <= 3;
+}
+
+const char* TestWord(const unsigned char* pixel)
+{
+    return IsTestColour(pixel) ? "works" : "FAILED";
+}
+
+const char TEST_PIXEL[] = "#version 330 core\n"
+                          "out vec4 oColour;\n"
+                          "void main()\n"
+                          "{\n"
+                          "    oColour = vec4(0.25, 0.5, 0.75, 1.0);\n"
+                          "}\n";
+
+const char TEST_VERTEX_NUMBER_ONLY[] = "#version 330 core\n"
+                                       "void main()\n"
+                                       "{\n"
+                                       "    vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));\n"
+                                       "    gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);\n"
+                                       "}\n";
+
+const char TEST_VERTEX_NUMBER_AND_BUFFER[] =
+    "#version 330 core\n"
+    "layout(location = 0) in vec2 aCorner;\n"
+    "void main()\n"
+    "{\n"
+    "    vec2 numbered = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));\n"
+    "    gl_Position = vec4(aCorner + numbered - 1.0, 0.0, 1.0);\n"
+    "}\n";
+
+void ReadTestDraw(bool cornerQuad, unsigned char* pixel)
+{
+    PcGl::Clear(GL_COLOR_BUFFER_BIT);
+    if (cornerQuad)
+        DrawCornerQuad();
+    else
+        PcGl::DrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    PcGl::ReadPixels(s_targetWidth[1] * 3 / 4, s_targetHeight[1] * 3 / 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+}
+
+const char TEST_VERTEX_CORNERS[] = "#version 330 core\n"
+                                   "layout(location = 0) in vec2 aCorner;\n"
+                                   "void main()\n"
+                                   "{\n"
+                                   "    gl_Position = vec4(aCorner * 2.0 - 1.0, 0.0, 1.0);\n"
+                                   "}\n";
+
+const char TEST_PIXEL_BLOCK[] = "#version 330 core\n"
+                                "layout(std140) uniform TestBlock\n"
+                                "{\n"
+                                "    vec4 uTint;\n"
+                                "};\n"
+                                "out vec4 oColour;\n"
+                                "void main()\n"
+                                "{\n"
+                                "    oColour = uTint;\n"
+                                "}\n";
+
+enum DrawTest
+{
+    eDrawTest_Strip,
+    eDrawTest_Triangles,
+    eDrawTest_Indexed,
+    eDrawTest_AfterReadBack,
+    eDrawTest_AfterFinish,
+    eDrawTest_Twice,
+    eDrawTest_Scissor,
+    eDrawTest_DepthTest,
+    eDrawTest_Blend,
+    eDrawTest_UniformBlock,
+    eDrawTest_FirstTarget,
+    eDrawTest_Count
+};
+
+const char* const DRAW_TEST_NAMES[eDrawTest_Count] = {
+    "strip",        "triangles",     "indexed",       "after a read-back", "after glFinish", "drawn twice",
+    "with scissor", "with depth test", "with blending", "with a uniform block", "into target 0"};
+
+bool RunDrawTest(int test, GLuint plainProgram, GLuint blockProgram)
+{
+    const int target = test == eDrawTest_FirstTarget ? 0 : 1;
+    const int width = s_targetWidth[target];
+    const int height = s_targetHeight[target];
+    unsigned char pixel[4] = {0, 0, 0, 0};
+    PcGl::BindFramebuffer(GL_FRAMEBUFFER, frameBuffers[target]);
+    PcGl::Viewport(0, 0, width, height);
+    PcGl::Clear(GL_COLOR_BUFFER_BIT);
+    if (test == eDrawTest_AfterReadBack)
+        PcGl::ReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+    if (test == eDrawTest_AfterFinish)
+        PcGl::Finish();
+    if (test == eDrawTest_Scissor)
+    {
+        PcGl::Enable(GL_SCISSOR_TEST);
+        PcGl::Scissor(0, 0, width, height);
+    }
+    if (test == eDrawTest_DepthTest)
+    {
+        PcGl::Enable(GL_DEPTH_TEST);
+        PcGl::DepthFunc(GL_ALWAYS);
+    }
+    if (test == eDrawTest_Blend)
+    {
+        PcGl::Enable(GL_BLEND);
+        PcGl::BlendFunc(GL_ONE, GL_ZERO);
+    }
+    PcGl::UseProgram(test == eDrawTest_UniformBlock ? blockProgram : plainProgram);
+    PcGl::BindVertexArray(s_cornerArray);
+    if (test == eDrawTest_Triangles)
+        PcGl::DrawArrays(GL_TRIANGLES, 4, 6);
+    else if (test == eDrawTest_Indexed)
+        PcGl::DrawElementsBaseVertex(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0, 0);
+    else
+        PcGl::DrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    if (test == eDrawTest_Twice)
+        PcGl::DrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    PcGl::BindVertexArray(s_vertexArray);
+    PcGl::Disable(GL_SCISSOR_TEST);
+    PcGl::Disable(GL_DEPTH_TEST);
+    PcGl::DepthFunc(GL_LESS);
+    PcGl::Disable(GL_BLEND);
+    PcGl::ReadPixels(width * 3 / 4, height * 3 / 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+    PcGl::Clear(GL_COLOR_BUFFER_BIT);
+    return IsTestColour(pixel);
+}
+
+void RunDrawTests(bool always)
+{
+    const char* cornersSource[] = {TEST_VERTEX_CORNERS};
+    const char* plainSource[] = {TEST_PIXEL};
+    const char* blockSource[] = {TEST_PIXEL_BLOCK};
+    GLuint plainProgram = LinkProgram(CompileShader(GL_VERTEX_SHADER, cornersSource, 1),
+                                      CompileShader(GL_FRAGMENT_SHADER, plainSource, 1));
+    GLuint blockProgram = LinkProgram(CompileShader(GL_VERTEX_SHADER, cornersSource, 1),
+                                      CompileShader(GL_FRAGMENT_SHADER, blockSource, 1));
+    const float tint[4] = {0.25f, 0.5f, 0.75f, 1.0f};
+    const GLuint testBinding = 3;
+    GLuint tintBuffer = 0;
+    PcGl::GenBuffers(1, &tintBuffer);
+    PcGl::BindBuffer(GL_UNIFORM_BUFFER, tintBuffer);
+    PcGl::BufferData(GL_UNIFORM_BUFFER, sizeof(tint), tint, GL_STATIC_DRAW);
+    PcGl::BindBufferBase(GL_UNIFORM_BUFFER, testBinding, tintBuffer);
+    PcGl::UniformBlockBinding(blockProgram, PcGl::GetUniformBlockIndex(blockProgram, "TestBlock"), testBinding);
+
+    bool worked[eDrawTest_Count];
+    bool anyFailed = false;
+    for (int test = 0; test < eDrawTest_Count; test++)
+    {
+        worked[test] = RunDrawTest(test, plainProgram, blockProgram);
+        if (!worked[test])
+            anyFailed = true;
+    }
+    if (anyFailed || always)
+    {
+        printf("[pc] gl: draw tests:");
+        for (int test = 0; test < eDrawTest_Count; test++)
+            printf("%s %s %s", test == 0 ? "" : ",", DRAW_TEST_NAMES[test], worked[test] ? "works" : "FAILED");
+        printf("\n");
+    }
+
+    PcGl::BindBufferBase(GL_UNIFORM_BUFFER, testBinding, 0);
+    PcGl::BindBuffer(GL_UNIFORM_BUFFER, registerRing);
+    PcGl::DeleteBuffers(1, &tintBuffer);
+    PcGl::DeleteProgram(plainProgram);
+    PcGl::DeleteProgram(blockProgram);
+}
+
+bool StartupPictureTest()
+{
+    unsigned char cleared[4] = {0, 0, 0, 0};
+    unsigned char quad[4] = {0, 0, 0, 0};
+    unsigned char numberOnly[4] = {0, 0, 0, 0};
+    unsigned char numberAndBuffer[4] = {0, 0, 0, 0};
+    PcGl::BindFramebuffer(GL_FRAMEBUFFER, frameBuffers[0]);
+    PcGl::ClearColor(0.25f, 0.5f, 0.75f, 1.0f);
+    PcGl::Clear(GL_COLOR_BUFFER_BIT);
+    PcGl::PixelStorei(GL_PACK_ALIGNMENT, 1);
+    PcGl::ReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, cleared);
+
+    PcGl::BindFramebuffer(GL_FRAMEBUFFER, frameBuffers[1]);
+    PcGl::Viewport(0, 0, s_targetWidth[1], s_targetHeight[1]);
+    PcGl::ClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    PcGl::UseProgram(s_presentProgram);
+    PcGl::Uniform1f(s_presentGamma, 1.0f);
+    PcGl::ActiveTexture(GL_TEXTURE0);
+    PcGl::BindTexture(GL_TEXTURE_2D, s_colourTextures[0]);
+    ReadTestDraw(true, quad);
+
+    const char* pixelSource[] = {TEST_PIXEL};
+    const char* numberOnlySource[] = {TEST_VERTEX_NUMBER_ONLY};
+    GLuint numberOnlyProgram = LinkProgram(CompileShader(GL_VERTEX_SHADER, numberOnlySource, 1),
+                                           CompileShader(GL_FRAGMENT_SHADER, pixelSource, 1));
+    PcGl::UseProgram(numberOnlyProgram);
+    ReadTestDraw(false, numberOnly);
+    PcGl::DeleteProgram(numberOnlyProgram);
+
+    const char* numberAndBufferSource[] = {TEST_VERTEX_NUMBER_AND_BUFFER};
+    GLuint numberAndBufferProgram = LinkProgram(CompileShader(GL_VERTEX_SHADER, numberAndBufferSource, 1),
+                                                CompileShader(GL_FRAGMENT_SHADER, pixelSource, 1));
+    PcGl::UseProgram(numberAndBufferProgram);
+    ReadTestDraw(true, numberAndBuffer);
+    PcGl::DeleteProgram(numberAndBufferProgram);
+
+    PcGl::Clear(GL_COLOR_BUFFER_BIT);
+    RunDrawTests(!IsTestColour(quad));
+    PcGl::BindFramebuffer(GL_FRAMEBUFFER, frameBuffers[0]);
+    PcGl::Clear(GL_COLOR_BUFFER_BIT);
+
+    printf("[pc] gl: startup test: clear %s (%d %d %d), quad draw %s (%d %d %d), expected %d %d %d\n",
+           TestWord(cleared), cleared[0], cleared[1], cleared[2], TestWord(quad), quad[0], quad[1], quad[2],
+           TEST_RED, TEST_GREEN, TEST_BLUE);
+    if (!IsTestColour(numberOnly) || !IsTestColour(numberAndBuffer))
+    {
+        printf("[pc] gl: startup test: gl_VertexID without a vertex buffer %s (%d %d %d), with one %s (%d %d %d)\n",
+               TestWord(numberOnly), numberOnly[0], numberOnly[1], numberOnly[2], TestWord(numberAndBuffer),
+               numberAndBuffer[0], numberAndBuffer[1], numberAndBuffer[2]);
+    }
+    PrintGlErrors("after the startup test");
+    fflush(stdout);
+    if (s_probeDriverSettings)
+        PcGlProbeRunAll();
+    return IsTestColour(quad);
+}
+
+void ExplainBlackScreen()
+{
+    std::string text = "The graphics driver did not draw the game's test picture, so the game would only show a "
+                       "black screen.\n\nGraphics driver: " + glRendererName + "\n\n";
+    if (glRendererName.find("QUALCOMM_PROPRIETARY") != std::string::npos)
+    {
+        text += "On Android (Winlator): open the container's settings, change Graphics Driver from \"Wrapper\" to "
+                "\"Wrapper-gamenative\" and start the game again.\n\n";
+    }
+    else if (glRendererName.find("zink") != std::string::npos)
+    {
+        text += "On Android (Winlator): open the container's settings, choose another Graphics Driver and start "
+                "the game again.\n\n";
+    }
+    text += "(Check latest.log if needed)";
+    printf("[pc] gl: nothing can be drawn with this driver\n");
+    fflush(stdout);
+    PcOsShowMessage("Minecraft", text.c_str());
+    PcOsExitImmediately(1);
+}
+
+const int PICTURE_CHECK_COUNT = 2;
+const int PICTURE_CHECK_SECONDS[PICTURE_CHECK_COUNT] = {5, 20};
+time_t pictureCheckStart = 0;
+int pictureChecksDone = 0;
+
+bool PictureCheckDue()
+{
+    if (pictureChecksDone >= PICTURE_CHECK_COUNT)
+        return false;
+    if (pictureCheckStart == 0)
+        pictureCheckStart = time(0);
+    return time(0) - pictureCheckStart >= PICTURE_CHECK_SECONDS[pictureChecksDone];
+}
+
 void GlChunkOffset(const float* off)
 {
     if (GlChanged(s_gl.chunkOffset, off, sizeof(s_gl.chunkOffset)))
@@ -996,6 +1348,11 @@ void ApplyViewportAndScissor()
 }
 }
 
+void PcSetGlProbes(bool probe)
+{
+    s_probeDriverSettings = probe;
+}
+
 void PcSetDisplayMode(PcDisplayMode mode)
 {
     s_displayMode = mode;
@@ -1055,6 +1412,17 @@ float PcGetUiWidthScale()
     if (area[2] <= 0)
         return 1.0f;
     return static_cast<float>(s_targetWidth[0]) / static_cast<float>(area[2]);
+}
+
+float PcGetUiCoverScale()
+{
+    int fit[4];
+    FitArea(s_targetWidth[0], s_targetHeight[0], kScreenWidth[0], kScreenHeight[0], fit);
+    if (fit[2] <= 0 || fit[3] <= 0)
+        return 1.0f;
+    float wide = (float)s_targetWidth[0] / (float)fit[2];
+    float tall = (float)s_targetHeight[0] / (float)fit[3];
+    return wide > tall ? wide : tall;
 }
 
 void PcClearOutsideUiArea()
@@ -1136,13 +1504,22 @@ void PcEndExternalTarget()
     PcResyncRendererState();
 }
 
-bool PcShaderPackTarget(unsigned int* framebuffer, int* width, int* height)
+int s_packViewX = 0;
+int s_packViewY = 0;
+
+bool PcShaderPackTarget(unsigned int* framebuffer, int* view)
 {
     if (!s_glReady || !s_isRenderThread || externalTarget || s_screen != 0)
         return false;
+    GLint rect[4];
+    ToTargetRect(s_state.viewport, rect);
+    if (rect[2] <= 0 || rect[3] <= 0)
+        return false;
     *framebuffer = frameBuffers[0];
-    *width = s_targetWidth[0];
-    *height = s_targetHeight[0];
+    for (int i = 0; i < 4; ++i)
+        view[i] = rect[i];
+    s_packViewX = rect[0];
+    s_packViewY = rect[1];
     return true;
 }
 
@@ -1275,14 +1652,12 @@ void PcDrawPanel(unsigned int fbo, int w, int h, unsigned int tex, const float* 
         PcGl::Uniform4fv(panelCuts, cutCount, flipped);
 #ifdef PC_PS4
     PcGl::Uniform1f(panelCutCount, cutCount > 0 ? (float)cutCount : 0.0f);
-    Ps4BindCorners();
 #else
     PcGl::Uniform1i(panelCutCount, cutCount > 0 ? cutCount : 0);
-    PcGl::BindVertexArray(s_vertexArray);
 #endif
     PcGl::ActiveTexture(GL_TEXTURE0);
     PcGl::BindTexture(GL_TEXTURE_2D, tex);
-    PcGl::DrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    DrawCornerQuad();
     PcGl::BindFramebuffer(GL_FRAMEBUFFER, frameBuffers[s_screen]);
     PcResyncRendererState();
 }
@@ -1410,6 +1785,7 @@ Renderer::Renderer()
         mTextures[tex].mFlags = 0;
         mTextures[tex].mStorageDirty = false;
         mTextures[tex].mParametersDirty = false;
+        mTextures[tex].mContentVersion = 0;
     }
     memset(&s_state, 0, sizeof(s_state));
     for (int ch = 0; ch < 4; ++ch)
@@ -1530,7 +1906,8 @@ void Renderer::Initialise()
     {
         const bool maximized = !windowSizeSet && !startFullscreen;
         if (!PcOsWindowCreate(s_windowWidth, s_windowHeight, "Minecraft", s_displayMode == ePcDisplay_Window, maximized))
-            printf("[pc] gl: could not create a window with an OpenGL 3.3 context; running headless\n");
+            printf("[pc] gl: could not create a window with an OpenGL 3.3 context (%s); running headless\n",
+                   PcOsWindowCreateFailure().c_str());
         else if (!PcGl::Load())
             printf("[pc] gl: OpenGL functions are missing; running headless\n");
         else
@@ -1581,6 +1958,7 @@ void Renderer::Initialise()
         pixelDirtyFirst = 0;
         pixelDirtyLast = PIXEL_REGISTERS;
 
+        CreateCornerQuad();
         const char* presentVertex[] = {PcShaderPresentVertex()};
         const char* presentPixel[] = {PcShaderPresentPixel()};
 #ifdef PC_PS4
@@ -1656,6 +2034,10 @@ void Renderer::Initialise()
         PcGl::TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         PcGl::TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         PcGl::TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+#ifndef PC_PS4 // these tests compile shaders while running, which the PS4 cannot do
+        if (!StartupPictureTest() && s_displayMode == ePcDisplay_Window)
+            ExplainBlackScreen();
+#endif
         InvalidateGlCache();
         BindRenderTarget(0);
     }
@@ -1907,10 +2289,7 @@ void Renderer::DrawMenuCursor(int windowWidth, int windowHeight, int frameWidth)
     PcGl::BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     PcGl::UseProgram(s_cursorProgram);
     PcGl::BindTexture(GL_TEXTURE_2D, s_cursorTexture);
-#ifdef PC_PS4
-    Ps4BindCorners();
-#endif
-    PcGl::DrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    DrawCornerQuad();
     PcGl::Disable(GL_BLEND);
     (void)windowWidth;
 }
@@ -1940,6 +2319,18 @@ void Renderer::Present()
     FitArea(windowWidth, windowHeight, s_targetWidth[0], s_targetHeight[0], frame);
     int uiFrame[4];
     FitArea(windowWidth, windowHeight, kScreenWidth[0], kScreenHeight[0], uiFrame);
+
+#ifdef PC_PS4
+    const bool pictureCheck = false; // reading the picture back is slow and untested on the PS4
+#else
+    const bool pictureCheck = PictureCheckDue();
+#endif
+    int gamePercent = 0;
+    if (pictureCheck)
+    {
+        PrintGlErrors("while drawing the game");
+        gamePercent = PercentNotBlack(frameBuffers[0], s_targetWidth[0], s_targetHeight[0]);
+    }
 
     PcGl::BindFramebuffer(GL_FRAMEBUFFER, 0);
     PcGl::Disable(GL_SCISSOR_TEST);
@@ -2003,14 +2394,20 @@ void Renderer::Present()
     {
         PcGl::ActiveTexture(GL_TEXTURE0);
         PcGl::BindTexture(GL_TEXTURE_2D, s_colourTextures[0]);
-#ifdef PC_PS4
-        Ps4BindCorners();
-#endif
-        PcGl::DrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        DrawCornerQuad();
     }
     PcGl::Disable(GL_BLEND);
     if (!viewOnly)
         DrawMenuCursor(windowWidth, windowHeight, uiFrame[2]);
+    if (pictureCheck)
+    {
+        const int windowPercent = PercentNotBlack(0, windowWidth, windowHeight);
+        printf("[pc] gl: picture check after %d s: game image %d%% not black, window image %d%% not black\n",
+               PICTURE_CHECK_SECONDS[pictureChecksDone], gamePercent, windowPercent);
+        PrintGlErrors("while showing the frame");
+        fflush(stdout);
+        pictureChecksDone++;
+    }
     if (PcProfilerSyncGpu())
     {
         PIXBeginNamedEvent(0.0f, "GPU finish");
@@ -2024,7 +2421,6 @@ void Renderer::Present()
             if (noVsyncFrames == 0)
                 PcOsWindowSetSwapInterval(1);
             noVsyncFrames = RESIZE_NOVSYNC_FRAMES;
-            fprintf(stderr, "[pc] DEBUG resize %dx%d -> %dx%d frame %u\n", lastSwapWidth, lastSwapHeight, windowWidth, windowHeight, (unsigned)mFrameCount);
         }
         else if (noVsyncFrames > 0)
         {
@@ -2035,13 +2431,9 @@ void Renderer::Present()
         lastSwapWidth = windowWidth;
         lastSwapHeight = windowHeight;
     }
-    static int dbgLeft = 0;
-    if (noVsyncFrames == RESIZE_NOVSYNC_FRAMES) dbgLeft = 200;
-    if (dbgLeft > 0) { fprintf(stderr, "[pc] DEBUG swap %u %dx%d...", (unsigned)mFrameCount, windowWidth, windowHeight); fflush(stderr); }
     PIXBeginNamedEvent(0.0f, "Swap buffers");
     PcOsWindowSwapBuffers();
     PIXEndNamedEvent();
-    if (dbgLeft > 0) { dbgLeft--; fprintf(stderr, "done\n"); fflush(stderr); }
     PIXBeginNamedEvent(0.0f, "Wait for previous frame");
     if (s_frameFence != 0)
     {
@@ -2474,6 +2866,7 @@ void Renderer::PrepareTexture(int unit, int tex)
         }
         e.mStorageDirty = false;
         e.mParametersDirty = true;
+        ++e.mContentVersion;
         LeaveCriticalSection(&mTextureMutex);
     }
     if (e.mParametersDirty)
@@ -2711,6 +3104,9 @@ void Renderer::SetupVertexFormat(int vertexShader, unsigned int off)
 namespace
 {
 bool s_packDraw = false;
+GLuint s_packLayeredTexture = 0;
+bool s_packUntextured = false;
+GLuint s_packClearTexture = 0;
 int s_packVertexShader = -1;
 GLuint s_packCurrentBuffer = 0;
 GLuint s_packTerrainTexture = 0;
@@ -2801,10 +3197,10 @@ bool PcPreparePackDraw(int vertexShader, int pixelShader, int primitiveType)
     {
         GLint viewport[4];
         ToTargetRect(s_state.viewport, viewport);
-        PcGl::Viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+        PcGl::Viewport(viewport[0] - s_packViewX, viewport[1] - s_packViewY, viewport[2], viewport[3]);
         GLint scissor[4];
         ToTargetRect(s_state.scissor, scissor);
-        PcGl::Scissor(scissor[0], scissor[1], scissor[2], scissor[3]);
+        PcGl::Scissor(scissor[0] - s_packViewX, scissor[1] - s_packViewY, scissor[2], scissor[3]);
     }
 
     const bool colour = s_state.colourWrite[0] || s_state.colourWrite[1] || s_state.colourWrite[2];
@@ -2846,7 +3242,87 @@ bool PcPreparePackDraw(int vertexShader, int pixelShader, int primitiveType)
     values.quadVertices = primitiveType == C4JRender::ePrimitiveType_Quads;
     values.quadData = s_packVertexShader == ePcVertexShader_Terrain && pipeline.CanUseTerrainData();
     pipeline.ApplyProgram(program, values);
+    if (s_packLayeredTexture != 0)
+    {
+        PcGl::ActiveTexture(GL_TEXTURE0 + ShaderTextureUnit_Albedo);
+        PcGl::BindTexture(GL_TEXTURE_2D, s_packLayeredTexture);
+        s_gl.activeTexture = ShaderTextureUnit_Albedo;
+        s_gl.textures[ShaderTextureUnit_Albedo] = (GLint)s_packLayeredTexture;
+        s_packLayeredTexture = 0;
+    }
+    else if (s_packUntextured && program->strayOnAlbedo)
+    {
+        if (s_packClearTexture == 0)
+        {
+            const unsigned char clear[4] = {0, 0, 0, 0};
+            PcGl::GenTextures(1, &s_packClearTexture);
+            PcGl::ActiveTexture(GL_TEXTURE0 + ShaderTextureUnit_Albedo);
+            PcGl::BindTexture(GL_TEXTURE_2D, s_packClearTexture);
+            PcGl::TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, clear);
+            PcGl::TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            PcGl::TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        }
+        PcGl::ActiveTexture(GL_TEXTURE0 + ShaderTextureUnit_Albedo);
+        PcGl::BindTexture(GL_TEXTURE_2D, s_packClearTexture);
+        s_gl.activeTexture = ShaderTextureUnit_Albedo;
+        s_gl.textures[ShaderTextureUnit_Albedo] = (GLint)s_packClearTexture;
+    }
     return true;
+}
+
+bool Renderer::PcBakePackLayers(int vertexShader, int pixelShader)
+{
+    s_packLayeredTexture = 0;
+    s_packUntextured = getContext().mPixelTexture[0] == mDefaultTexture;
+    int layers = 0;
+    if (pixelShader == C4JRender::ePixelShaderType_DefaultTwoLayers)
+        layers = 2;
+    else if (pixelShader == C4JRender::ePixelShaderType_DefaultThreeLayers)
+        layers = 3;
+    else if (pixelShader == C4JRender::ePixelShaderType_DefaultFourLayers)
+        layers = 4;
+    int mode = ShaderAlbedoMode_Layered;
+    if (pixelShader == C4JRender::ePixelShaderType_EntityEmissiveAlpha)
+        mode = ShaderAlbedoMode_EmissiveAlpha;
+    else if (pixelShader == C4JRender::ePixelShaderType_EntityEmissiveAlphaOnly)
+        mode = ShaderAlbedoMode_EmissiveAlphaOnly;
+    if (mode != ShaderAlbedoMode_Layered)
+        layers = 1;
+    if (layers == 0)
+        return false;
+
+    ShaderPipeline& pipeline = ShaderPipeline::Get();
+    bool supported = false;
+    PackAdapter(vertexShader, &supported);
+    if (!pipeline.InWorld() || !supported || s_screen != 0 || externalTarget)
+        return false;
+
+    Context& ctx = getContext();
+    ShaderAlbedoRequest request;
+    request.mode = mode;
+    request.layers = layers;
+    int baseTexture = ctx.mPixelTexture[0];
+    if (baseTexture >= 0 && baseTexture < kMaxTextures && mTextures[baseTexture].mUsed)
+        request.levels = mTextures[baseTexture].mLevels > 0 ? mTextures[baseTexture].mLevels : 1;
+    for (int layer = 0; layer < layers; ++layer)
+    {
+        int tex = ctx.mPixelTexture[layer];
+        if (tex < 0 || tex >= kMaxTextures || !mTextures[tex].mUsed)
+            tex = mDefaultTexture;
+        Texture& texture = mTextures[tex];
+        request.textures[layer] = texture.mName;
+        request.versions[layer] = texture.mContentVersion;
+        request.sizes[layer][0] = texture.mWidth;
+        request.sizes[layer][1] = texture.mHeight;
+        for (int i = 0; i < 4; ++i)
+            request.colours[layer][i] = mode == ShaderAlbedoMode_Layered ? pixelRegisters[PIXEL_REGISTER_COLOURS + 4 + layer][i] : 1.0f;
+    }
+
+    bool stateChanged = false;
+    s_packLayeredTexture = pipeline.ResolveAlbedo(request, stateChanged);
+    if (stateChanged)
+        InvalidateGlCache();
+    return stateChanged;
 }
 
 void PcBindPackTerrain(GLuint buffer, int firstVertex)
@@ -2939,6 +3415,20 @@ void UploadQuadElements(Renderer::CommandBuffer* buf)
 }
 }
 
+static void QuadRange(int first, int count, const void** start, GLint* base)
+{
+    if ((unsigned int)(first / 4 + count / 4) * 6 <= QUAD_INDEX_COUNT)
+    {
+        *start = (const void*)((size_t)(first / 4) * 6 * sizeof(unsigned int));
+        *base = first % 4;
+    }
+    else
+    {
+        *start = 0;
+        *base = first;
+    }
+}
+
 void Renderer::IssueDraw(int primitiveType, int firstVertex, int numVertices)
 {
     PcBindPackTerrain(s_packCurrentBuffer, firstVertex);
@@ -2955,10 +3445,15 @@ void Renderer::IssueDraw(int primitiveType, int firstVertex, int numVertices)
         PcGl::DrawArrays(GL_TRIANGLE_FAN, firstVertex, numVertices);
         break;
     case C4JRender::ePrimitiveType_Quads:
+    {
         if (s_gl.vertexArray == (GLint)s_vertexArray)
             GlBindBuffer(GL_ELEMENT_ARRAY_BUFFER, quadIndexBuffer);
-        PcGl::DrawElementsBaseVertex(GL_TRIANGLES, numVertices / 4 * 6, GL_UNSIGNED_INT, 0, firstVertex);
+        const void* start;
+        GLint base;
+        QuadRange(firstVertex, numVertices, &start, &base);
+        PcGl::DrawElementsBaseVertex(GL_TRIANGLES, numVertices / 4 * 6, GL_UNSIGNED_INT, start, base);
         break;
+    }
     case C4JRender::ePrimitiveType_Lines:
         PcGl::DrawArrays(GL_LINES, firstVertex, numVertices);
         break;
@@ -3068,6 +3563,11 @@ void Renderer::DrawVertices(C4JRender::ePrimitiveType primitiveType, int numVert
     unsigned int prog = GetProgram(vertexShader, pixelShader);
     ApplyUniforms(vertexShader, pixelShader, prog);
     BindTextures();
+    if (PcBakePackLayers(vertexShader, pixelShader))
+    {
+        GlUseProgram(prog);
+        BindTextures();
+    }
     ApplyRenderState();
     PcPreparePackDraw(vertexShader, pixelShader, primitiveType);
     SetupVertexFormat(vertexShader, 0);
@@ -3089,8 +3589,7 @@ static void drawRuns(int* first, int* count, int n)
     for (int i = 0; i < n; ++i)
     {
         counts[i] = count[i] / 4 * 6;
-        starts[i] = 0;
-        bases[i] = first[i];
+        QuadRange(first[i], count[i], &starts[i], &bases[i]);
     }
     PIXBeginNamedEvent(0.0f, "GL draw");
     PcGl::MultiDrawElementsBaseVertex(GL_TRIANGLES, counts, GL_UNSIGNED_INT, starts, n, bases);
@@ -3199,13 +3698,12 @@ void FlushTerrainBatches()
             continue;
         BindTerrainArena(arena);
         PcBindPackTerrain(s_packCurrentBuffer, 0);
-        if (s_terrainBatchStarts.size() < batch.counts.size())
-            s_terrainBatchStarts.resize(batch.counts.size(), nullptr);
         PIXBeginNamedEvent(0.0f, "GL draw");
-        PcGl::MultiDrawElementsBaseVertex(GL_TRIANGLES, &batch.counts[0], GL_UNSIGNED_INT, &s_terrainBatchStarts[0],
+        PcGl::MultiDrawElementsBaseVertex(GL_TRIANGLES, &batch.counts[0], GL_UNSIGNED_INT, &batch.starts[0],
                                           static_cast<GLsizei>(batch.counts.size()), &batch.bases[0]);
         PIXEndNamedEvent();
         batch.counts.clear();
+        batch.starts.clear();
         batch.bases.clear();
     }
     s_terrainBatchArenas.clear();
@@ -3523,6 +4021,11 @@ bool Renderer::CBuffCall(int id, bool bApplyMatrix, unsigned char layerMask)
     unsigned int prog = GetProgram(vertexShader, pixelShader);
     ApplyUniforms(vertexShader, pixelShader, prog);
     BindTextures();
+    if (PcBakePackLayers(vertexShader, pixelShader))
+    {
+        GlUseProgram(prog);
+        BindTextures();
+    }
     ApplyRenderState();
     PcPreparePackDraw(vertexShader, pixelShader, buf->mPrimitiveType);
     faceMask = layerMask;
@@ -3587,6 +4090,11 @@ void Renderer::CBuffCallRun(const int* ids, int n, const unsigned char* masks)
                 unsigned int prog = GetProgram(vertexShader, pixelShader);
                 ApplyUniforms(vertexShader, pixelShader, prog);
                 BindTextures();
+                if (PcBakePackLayers(vertexShader, pixelShader))
+                {
+                    GlUseProgram(prog);
+                    BindTextures();
+                }
                 ApplyRenderState();
                 PcPreparePackDraw(vertexShader, pixelShader, buf->mPrimitiveType);
                 preparedVertexShader = vertexShader;
@@ -3613,8 +4121,12 @@ void Renderer::CBuffCallRun(const int* ids, int n, const unsigned char* masks)
                     mVerticesDrawnThisFrame += drawn;
                     for (int run = 0; run < runs; ++run)
                     {
+                        const void* start;
+                        GLint base;
+                        QuadRange(first[run], count[run], &start, &base);
                         batch.counts.push_back(static_cast<GLsizei>(count[run] / 4 * 6));
-                        batch.bases.push_back(first[run]);
+                        batch.starts.push_back(start);
+                        batch.bases.push_back(base);
                     }
                 }
             }
@@ -3677,6 +4189,7 @@ int Renderer::TextureCreate()
             e.mStorageDirty = false;
             e.mParametersDirty = true;
             e.mPendingLevels.clear();
+            ++e.mContentVersion;
             ++mTexturesInUse;
             if (mTexturesInUse >= mTexturesLogged + 256)
             {

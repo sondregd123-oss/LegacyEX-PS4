@@ -3,6 +3,7 @@
 #include "game/core/StringIds.hpp"
 #include "game/core/ConsoleUIController.hpp"
 #include "game/core/DLCPack.hpp"
+#include "game/core/GenericStats.hpp"
 #include "game/core/ShutdownManager.hpp"
 #include "game/ui/UIScene_AchievementsMenu.hpp"
 #include "platform/wiiu/C4JThread.hpp"
@@ -49,6 +50,12 @@ void RegisterAwardsWithProfileManager()
         const AchievementInfo* info = UIScene_AchievementsMenu::GetInfo(UIScene_AchievementsMenu::sDisplayList[i]);
         gProfile->RegisterAward(info->id, info->registrationId, eAwardType_None, info->title, info->description);
     }
+#ifdef MINECRAFT_PC
+    for (int award = eAward_DoABarrelRoll; award <= eAward_KillTheBeast; ++award)
+        gProfile->RegisterAward(award, award + 1, eAwardType_None, -1, -1);
+    gProfile->RegisterAward(eAward_SoundTheAlarm, 113, eAwardType_None, -1, -1);
+    gProfile->RegisterAward(eAward_WereBeingAttacked, 114, eAwardType_None, -1, -1);
+#endif
 
     gProfile->RichPresenceInit(-1, -1);
     gProfile->SetRichPresenceGetStringCallback(GetRichPresenceStringFromId);

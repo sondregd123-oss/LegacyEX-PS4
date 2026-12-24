@@ -23,6 +23,9 @@ public:
     virtual int getTickDelay(Level* level);
     virtual void onPlace(Level* level, const BlockPos& pos, const BlockState* state);
     virtual void falling(boost::shared_ptr<FallingBlockEntity> entity);
+#ifdef MINECRAFT_PC
+    virtual boost::shared_ptr<FallingBlockEntity> createFallingEntity(Level* level, const BlockPos& pos);
+#endif
     virtual void onLand(Level* level, const BlockPos& pos, const BlockState* state, const BlockState* replacedState);
     virtual void onBroken(Level* level, const BlockPos& pos);
     virtual unsigned int getDustColor(const BlockState* state);

@@ -137,7 +137,11 @@ bool Spider::onLadder()
 {
     return isClimbing();
 }
+#ifdef MINECRAFT_PC
+void Spider::makeStuckInWeb(float)
+#else
 void Spider::makeStuckInWeb()
+#endif
 {
 }
 EMobType Spider::getMobType()

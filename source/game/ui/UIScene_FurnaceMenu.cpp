@@ -7,6 +7,8 @@
 #include "game/core/Minecraft.hpp"
 #include "game/item/Container.hpp"
 #include "game/item/Inventory.hpp"
+#include "game/core/InteractionObject.hpp"
+#include "game/network/ClientboundContainerOpenPacket.hpp"
 #include "game/minigame/Tutorial.hpp"
 #include "game/ui/FurnaceMenu.hpp"
 #include "game/ui/UIString.hpp"
@@ -44,8 +46,22 @@ UIScene_FurnaceMenu::UIScene_FurnaceMenu(int type, void* data, UILayer* layer)
     m_furnaceLabel.init(UIString(m_container->getName()));
     if (!m_container->getName().empty())
         m_furnaceLabel.init(UIString(m_container->getName()));
+#ifdef MINECRAFT_PC
+    else
+    {
+        boost::shared_ptr<InteractionObject> interaction = boost::dynamic_pointer_cast<InteractionObject>(m_container);
+        int typeId = interaction != NULL ? interaction->getTypeId(false) : ClientboundContainerOpenPacket::FURNACE;
+        if (typeId == ClientboundContainerOpenPacket::SMOKER)
+            m_furnaceLabel.init(UIString(L10N::GetString(IDS_TILE_SMOKER)));
+        else if (typeId == ClientboundContainerOpenPacket::BLAST_FURNACE)
+            m_furnaceLabel.init(UIString(L10N::GetString(IDS_TILE_BLAST_FURNACE)));
+        else if (typeId == ClientboundContainerOpenPacket::FURNACE)
+            m_furnaceLabel.init(UIString(L10N::GetString(IDS_TILE_FURNACE)));
+    }
+#else
     else
         m_furnaceLabel.init(UIString(L10N::GetString(IDS_TILE_FURNACE)));
+#endif
 
     m_ingredientLabel.init(UIString(L10N::GetString(IDS_INGREDIENT)));
     m_fuelLabel.init(UIString(L10N::GetString(IDS_FUEL)));

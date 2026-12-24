@@ -14,6 +14,9 @@
 #include "game/world/generation/Village.hpp"
 #include "game/world/generation/Villages.hpp"
 #include "game/world/block/BlockPos.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 MoveThroughVillageGoal::MoveThroughVillageGoal(PathfinderMob* mob, double speedModifier, bool onlyAtNight)
     : Goal(),
@@ -80,6 +83,10 @@ boost::shared_ptr<DoorInfo> MoveThroughVillageGoal::getNextDoorInfo(boost::share
 
 bool MoveThroughVillageGoal::canUse()
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        return false;
+#endif
     updateVisited();
     if (mOnlyAtNight && mMob->mLevel->isDay())
         return false;
@@ -120,6 +127,10 @@ bool MoveThroughVillageGoal::canUse()
 
 bool MoveThroughVillageGoal::canContinueToUse()
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        return false;
+#endif
     if (mMob->getNavigation()->isDone())
         return false;
 

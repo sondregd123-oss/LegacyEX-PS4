@@ -1,4 +1,7 @@
 #include "game/core/Cube.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 #include "game/core/BufferBuilder.hpp"
 #include "game/client/render/ModelPart.hpp"
@@ -147,7 +150,12 @@ void Cube::rotate_axis(float angle, double& x, double& y) const
 
 void Cube::rotate(float x, float y, float z)
 {
+#ifdef MINECRAFT_PC
+    bool turn = PcUpdate114Enabled() ? (x != 0.0f || y != 0.0f || z != 0.0f) : (x > 0.0f || y > 0.0f);
+    if (turn)
+#else
     if (x > 0.0f || y > 0.0f)
+#endif
     {
         for (unsigned int i = 0; i < mVertices.length; ++i)
         {

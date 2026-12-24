@@ -113,6 +113,7 @@ public:
 #ifdef MINECRAFT_PC
     void PcPressSlider(int x, int y);
     void PcHoverItem(int y);
+    bool PcActiveItemY(float* y);
 #endif
     unsigned int CanTouchFocus(int x, int y);
     unsigned int CanTouchTrigger(int x, int y);

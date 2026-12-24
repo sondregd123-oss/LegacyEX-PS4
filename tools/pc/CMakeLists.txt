@@ -145,9 +145,16 @@ if(PC_WUT_TYPES)
 endif()
 target_compile_definitions(pc_game_flags INTERFACE
     MINECRAFT_PC NDEBUG BOOST_SP_NO_SYNC BOOST_ENABLE_ASSERT_HANDLER BOOST_NO_EXCEPTIONS __BASE__=__FILE_NAME__)
+option(PC_TEST_BUILD "1.14 test build: own save folder and network protocol" OFF)
+if(PC_TEST_BUILD)
+    target_compile_definitions(pc_game_flags INTERFACE PC_TEST_BUILD)
+endif()
 target_compile_options(pc_game_flags INTERFACE
     $<$<COMPILE_LANGUAGE:CXX>:-fshort-wchar -frtti -fno-exceptions -fno-threadsafe-statics -Wno-c++11-narrowing
     -fno-delete-null-pointer-checks>)
+if(NOT WIN32 AND NOT PC_PS4)
+    target_compile_options(pc_game_flags INTERFACE $<$<COMPILE_LANGUAGE:CXX>:-fno-short-wchar>)
+endif()
 get_target_property(abi_defs pc_game_flags INTERFACE_COMPILE_DEFINITIONS)
 get_target_property(abi_opts pc_game_flags INTERFACE_COMPILE_OPTIONS)
 file(READ "${REPO_ROOT}/tools/build/deps.json" deps_json)
@@ -184,7 +191,7 @@ set(PC_SHARED_UNITS
     platform/wiiu/FJ_WiiUDRC platform/wiiu/Memory platform/wiiu/PlayerUID platform/wiiu/UIComponent_WiiUDRC
     platform/wiiu/C4JStorage platform/wiiu/CInput platform/wiiu/CProfile platform/wiiu/CStorage
     platform/wiiu/C_AOC platform/wiiu/cCommerceNintendo platform/wiiu/cNintendoDLCInfo platform/wiiu/InputManager
-    platform/wiiu/WiiULeaderboardManager platform/wiiu/WiiUMilesFileSystem platform/wiiu/WiiU_Platform
+    platform/wiiu/WiiUMilesFileSystem platform/wiiu/WiiU_Platform
     platform/wiiu/CPlatformNetworkManagerNintendo platform/wiiu/NetworkPlayerNintendo platform/wiiu/NQRNetworkManager
     platform/wiiu/NQRNetworkPlayer
     vendor/BinkADec vendor/BinkAudioDecode vendor/MilesApi vendor/MilesAsync vendor/MilesBank vendor/MilesCoreApi
@@ -228,10 +235,15 @@ if(PC_PS4)
     list(APPEND PC_PLATFORM_SOURCES "${PC_PS4_SHADER_SOURCE}")
 endif()
 add_executable(MinecraftPC ${PC_PLATFORM_SOURCES} ${PC_SHARED_SOURCES})
-target_compile_options(MinecraftPC PRIVATE ${PC_HOOK_FLAG})
 if(PC_PS4)
     target_include_directories(MinecraftPC PRIVATE "${SOURCE_ROOT}/vendor/ps4gl/include"
                                "${SOURCE_ROOT}/vendor/ps4gl/src")
+endif()
+set(PC_PROGRAMS MinecraftPC)
+if(NOT WIN32 AND NOT PC_PS4)
+    add_executable(MinecraftServer EXCLUDE_FROM_ALL ${PC_PLATFORM_SOURCES} ${PC_SHARED_SOURCES})
+    target_compile_definitions(MinecraftServer PRIVATE PC_SERVER_PROGRAM)
+    list(APPEND PC_PROGRAMS MinecraftServer)
 endif()
 file(GLOB PC_KEYBOARD_GLYPHS CONFIGURE_DEPENDS "${SOURCE_ROOT}/platform/pc/glyphs/keyboard/*.png")
 set(PC_KEYBOARD_GLYPH_SOURCE "${CMAKE_CURRENT_BINARY_DIR}/PcKeyboardGlyphData.cpp")
@@ -240,7 +252,6 @@ add_custom_command(OUTPUT "${PC_KEYBOARD_GLYPH_SOURCE}"
             "-DOUTPUT=${PC_KEYBOARD_GLYPH_SOURCE}" -P "${CMAKE_CURRENT_SOURCE_DIR}/embed-glyphs.cmake"
     DEPENDS ${PC_KEYBOARD_GLYPHS} "${CMAKE_CURRENT_SOURCE_DIR}/embed-glyphs.cmake"
     VERBATIM)
-target_sources(MinecraftPC PRIVATE "${PC_KEYBOARD_GLYPH_SOURCE}")
 file(GLOB_RECURSE PC_CONTENT_FILES CONFIGURE_DEPENDS "${SOURCE_ROOT}/*.cpp" "${SOURCE_ROOT}/*.hpp" "${SOURCE_ROOT}/*.h"
      "${SOURCE_ROOT}/*.c" "${SOURCE_ROOT}/*.inc")
 list(FILTER PC_CONTENT_FILES EXCLUDE REGEX "/platform/wiiu/shaders/")
@@ -254,8 +265,9 @@ add_custom_command(OUTPUT "${PC_CONTENT_VERSION_SOURCE}" "${PC_NATIVE_SDK_DIR}/P
     DEPENDS ${PC_CONTENT_FILES} "${CMAKE_CURRENT_SOURCE_DIR}/content-version.cmake"
             "${CMAKE_CURRENT_SOURCE_DIR}/header-hash.cmake"
     VERBATIM)
-target_sources(MinecraftPC PRIVATE "${PC_CONTENT_VERSION_SOURCE}")
 if(PC_PS4)
+    target_compile_options(MinecraftPC PRIVATE ${PC_HOOK_FLAG})
+    target_sources(MinecraftPC PRIVATE "${PC_KEYBOARD_GLYPH_SOURCE}" "${PC_CONTENT_VERSION_SOURCE}")
     # The PS4 toolchain file links with ld.lld directly, so linker flags carry no -Wl, prefix.
     target_link_libraries(MinecraftPC PRIVATE pc_game_flags --whole-archive mcgame --no-whole-archive pc_png pc_zlib pc_lua pc_opus pc_audio_decoders)
     # --allow-multiple-definition: PcPs4Wide.cpp and PcPs4Threads.cpp replace functions that
@@ -263,8 +275,12 @@ if(PC_PS4)
     # linked ahead of the libraries) is used.
     target_link_options(MinecraftPC PRIVATE --no-gc-sections --error-limit=0 --allow-multiple-definition)
 else()
-    target_link_libraries(MinecraftPC PRIVATE pc_game_flags -Wl,--whole-archive mcgame -Wl,--no-whole-archive pc_png pc_zlib pc_lua pc_opus pc_audio_decoders)
-    target_link_options(MinecraftPC PRIVATE -fuse-ld=lld -Wl,--no-gc-sections -Wl,--error-limit=0)
+    foreach(program ${PC_PROGRAMS})
+        target_compile_options(${program} PRIVATE ${PC_HOOK_FLAG})
+        target_sources(${program} PRIVATE "${PC_KEYBOARD_GLYPH_SOURCE}" "${PC_CONTENT_VERSION_SOURCE}")
+        target_link_libraries(${program} PRIVATE pc_game_flags -Wl,--whole-archive mcgame -Wl,--no-whole-archive pc_png pc_zlib pc_lua pc_opus pc_audio_decoders)
+        target_link_options(${program} PRIVATE -fuse-ld=lld -Wl,--no-gc-sections -Wl,--error-limit=0)
+    endforeach()
 endif()
 if(WIN32)
     target_sources(MinecraftPC PRIVATE "${SOURCE_ROOT}/vendor/dlmalloc.cpp")
@@ -301,7 +317,35 @@ elseif(PC_PS4)
         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
         VERBATIM)
 else()
-    target_link_libraries(MinecraftPC PRIVATE pthread)
+    foreach(program ${PC_PROGRAMS})
+        target_link_libraries(${program} PRIVATE pthread)
+        target_link_options(${program} PRIVATE -Wl,--wrap=mbstowcs -Wl,--wrap=wcstombs)
+        if(PC_64BIT)
+            target_link_options(${program} PRIVATE -no-pie)
+        endif()
+    endforeach()
+    target_link_options(MinecraftServer PRIVATE -static-libstdc++)
+    foreach(function acosf asinf atan2f sqrtf fmod fmodf)
+        target_link_options(MinecraftServer PRIVATE -Wl,--wrap=${function})
+    endforeach()
+    option(PC_SDL "Window, sound, controllers and microphone through SDL3" ON)
+    if(PC_SDL)
+        find_package(SDL3 CONFIG QUIET)
+        if(SDL3_FOUND)
+            target_link_libraries(MinecraftPC PRIVATE SDL3::SDL3)
+            target_compile_definitions(MinecraftPC PRIVATE PC_SDL)
+            file(READ "${CMAKE_CURRENT_SOURCE_DIR}/MinecraftIcon.png" PC_ICON_HEX HEX)
+            string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," PC_ICON_BYTES "${PC_ICON_HEX}")
+            file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/window-icon/WindowIconData.inc" "${PC_ICON_BYTES}\n")
+            set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/MinecraftIcon.png")
+            target_sources(MinecraftPC PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/linux/WindowIcon.cpp")
+            target_include_directories(MinecraftPC PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/window-icon")
+            target_link_options(MinecraftPC PRIVATE -Wl,--wrap=SDL_CreateWindow)
+            message(STATUS "SDL3 ${SDL3_VERSION}: building with a window, sound and controllers")
+        else()
+            message(STATUS "SDL3 not found: building without a window (dedicated server only)")
+        endif()
+    endif()
 endif()
 
 if(WIN32 AND PC_64BIT)

@@ -15,6 +15,9 @@ _NetworkGameInitData::_NetworkGameInitData()
     m_gameType = 0;
     m_levelTypeOptions = 0;
     m_biomeScale = 0;
+#ifdef MINECRAFT_PC
+    m_nativeStructures = false;
+#endif
     m_biomeCentreXChunk = 0;
     m_biomeCentreZChunk = 0;
     m_levelType = 0;

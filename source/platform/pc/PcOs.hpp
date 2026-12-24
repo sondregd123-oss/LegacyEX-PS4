@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <time.h>
 
 #include <string>
@@ -27,20 +28,27 @@ bool PcOsRandomBytes(void* buffer, size_t size);
 void PcOsUsePreciseTimers();
 void PcOsPrepareOutput(bool ownWindow, bool keepConsole);
 [[noreturn]] void PcOsExitImmediately(int code);
+bool PcOsStartSelf(const char* arguments, const char* const* variables, int variableCount);
+void* PcOsStartProgram(const std::vector<std::string>& command);
+bool PcOsProgramRunning(void* process, int* exitCode);
+std::string PcOsDesktopName();
+std::string PcOsProgramFolder();
+std::string PcOsHostPath(const char* path);
 
 void* PcOsAllocPages(void* address, size_t size);
 bool PcOsFreePages(void* address, size_t size);
+void* PcOsReservePages(size_t size);
+bool PcOsCommitPages(void* address, size_t size);
 void PcOsPhysicalMemory(unsigned long long* total, unsigned long long* available);
 
 void PcOsSetCurrentThreadName(const char* name);
 uintptr_t PcOsProgramBase();
 clockid_t PcOsConditionClock();
 
-#ifdef PC_PS4
-// OpenOrbis' musl headers make pthread_mutex_t 40 bytes on x86_64.
-const size_t kPcOsLockBytes = 48;
-#else
+#ifdef _WIN32
 const size_t kPcOsLockBytes = 24;
+#else
+const size_t kPcOsLockBytes = sizeof(void*) == 8 ? 48 : 24;
 #endif
 
 void PcOsLockAcquire(void* lock);
@@ -49,6 +57,7 @@ void PcOsLockRelease(void* lock);
 
 bool PcOsMakeDirectory(const char* path);
 bool PcOsReplaceFile(const char* from, const char* to);
+bool PcOsSyncFile(FILE* file);
 bool PcOsRemoveFile(const char* path);
 bool PcOsRemoveDirectory(const char* path);
 void PcOsInstallStopHandler(void (*handler)());
@@ -89,7 +98,8 @@ enum PcOsWindowEventType
     ePcOsWindowEvent_MouseMove,
     ePcOsWindowEvent_MouseButton,
     ePcOsWindowEvent_MouseWheel,
-    ePcOsWindowEvent_Focus
+    ePcOsWindowEvent_Focus,
+    ePcOsWindowEvent_MouseMotion
 };
 
 enum PcOsMouseButton
@@ -177,12 +187,15 @@ size_t PcOsGamepadPoll(PcOsGamepadState* states, size_t capacity);
 void PcOsGamepadSetPlayer(unsigned int id, int player);
 
 bool PcOsWindowCreate(int width, int height, const char* title, bool visible, bool maximized);
+std::string PcOsWindowCreateFailure();
+void PcOsShowMessage(const char* title, const char* text);
 bool PcOsWindowPollEvent(PcOsWindowEvent* event);
 void PcOsWindowSwapBuffers();
 void PcOsWindowGetClientSize(int* width, int* height);
 void PcOsWindowSetMouseCaptured(bool captured);
 void PcOsWindowSetFullscreen(bool fullscreen);
 void PcOsWindowSetCursorHidden(bool hidden);
+void PcOsWindowSetCursorPosition(int x, int y, int* placedX, int* placedY);
 void PcOsWindowSetSwapInterval(int interval);
 std::wstring PcOsClipboardText();
 void* PcOsGlGetProcAddress(const char* name);

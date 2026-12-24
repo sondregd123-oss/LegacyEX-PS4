@@ -24,9 +24,13 @@ public:
 
 private:
     FJ_FuiNode* m_armorSlots[4];
-    FJ_FuiNode* m_effectNodes[27];
-    unsigned char m_effectActive[27];
-    unsigned char m_effectRefreshed[27];
+    static const int MAX_EFFECT_ENTRIES = 29;
+    bool HasEffectEntry(int slot);
+
+    FJ_FuiNode* m_effectNodes[MAX_EFFECT_ENTRIES];
+    unsigned char m_effectActive[MAX_EFFECT_ENTRIES];
+    unsigned char m_effectRefreshed[MAX_EFFECT_ENTRIES];
+    int m_effectEntries;
     int m_effectTopY;
     int m_effectNextY;
     int m_effectBottomY;

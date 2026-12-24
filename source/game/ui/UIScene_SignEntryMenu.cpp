@@ -18,6 +18,9 @@
 #include "game/network/ClientPacketListener.hpp"
 #include "game/network/ServerboundSignUpdatePacket.hpp"
 #include "game/world/block/SignBlockEntity.hpp"
+#include "game/world/Level.hpp"
+#include "game/world/block/BlockState.hpp"
+#include "game/world/block/Blocks.hpp"
 #include "game/world/generation/MultiPlayerLevel.hpp"
 #include "game/world/generation/MultiplayerLocalPlayer.hpp"
 #include "platform/wiiu/CInput.hpp"
@@ -29,6 +32,10 @@ UIScene_SignEntryMenu::UIScene_SignEntryMenu(int type, void* data, UILayer* laye
     m_sign = *static_cast<boost::shared_ptr<SignBlockEntity>*>(data);
     m_confirmRequested = false;
     m_keyboardActive = false;
+#ifdef MINECRAFT_PC
+    m_shownWoodType = -1;
+    updateSignPicture();
+#endif
 
     m_confirmButton.init(UIString(L10N::GetString(IDS_DONE)), 4);
     m_messageLabel.init(UIString(L10N::GetString(IDS_EDIT_SIGN_MESSAGE)));
@@ -75,6 +82,14 @@ unsigned int UIScene_SignEntryMenu::mapElementsAndNames()
         m_lineInputs[3].setupControl(this, currentNode, std::string("Line4"));
         m_controls.push_back(&m_lineInputs[3]);
     }
+#ifdef MINECRAFT_PC
+    static const char* const pictureNames[6] = {"Sign", "Sign_Spruce", "Sign_Birch", "Sign_Jungle", "Sign_Acacia",
+                                                "Sign_DarkOak"};
+    for (int i = 0; i < 6; ++i)
+    {
+        m_signPictures[i].setupControl(this, currentNode, std::string(pictureNames[i]));
+    }
+#endif
     return 1;
 }
 
@@ -84,9 +99,55 @@ void UIScene_SignEntryMenu::updateTooltips()
                                      -1, -1, -1, -1, -1, -1, -1, -1, false, false);
 }
 
+#ifdef MINECRAFT_PC
+void UIScene_SignEntryMenu::updateSignPicture()
+{
+    int woodType = m_sign->mWoodType;
+    if (woodType < 1 || woodType > 5)
+    {
+        woodType = 0;
+        Level* signLevel = m_sign->getLevel();
+        if (signLevel != NULL)
+        {
+            Block* signBlock = signLevel->getBlockState(m_sign->getBlockPos())->getBlock();
+            Block* const woods[6][2] = {{Blocks::standing_sign, Blocks::wall_sign},
+                                        {Blocks::standing_sign_spruce, Blocks::wall_sign_spruce},
+                                        {Blocks::standing_sign_birch, Blocks::wall_sign_birch},
+                                        {Blocks::standing_sign_jungle, Blocks::wall_sign_jungle},
+                                        {Blocks::standing_sign_acacia, Blocks::wall_sign_acacia},
+                                        {Blocks::standing_sign_dark_oak, Blocks::wall_sign_dark_oak}};
+            for (int i = 1; i < 6; ++i)
+            {
+                if (signBlock != NULL && (signBlock == woods[i][0] || signBlock == woods[i][1]))
+                {
+                    woodType = i;
+                }
+            }
+        }
+    }
+
+    if (woodType == 0 && m_shownWoodType > 0)
+    {
+        return;
+    }
+    if (woodType == m_shownWoodType)
+    {
+        return;
+    }
+    m_shownWoodType = woodType;
+    for (int i = 0; i < 6; ++i)
+    {
+        m_signPictures[i].setVisible(i == woodType);
+    }
+}
+#endif
+
 void UIScene_SignEntryMenu::tick()
 {
     UIScene::tick();
+#ifdef MINECRAFT_PC
+    updateSignPicture();
+#endif
 
     if (!m_confirmRequested)
         return;

@@ -40,6 +40,9 @@
 #include "game/world/generation/Player.hpp"
 #include "game/item/ItemId.hpp"
 #include "game/entity/ai/ShulkerDefenseAttackGoalPredicate.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 const EntityDataAccessor<const Direction*>* Shulker::DATA_ATTACH_FACE = NULL;
 const EntityDataAccessor<BlockPos*>* Shulker::DATA_ATTACH_POSITION = NULL;
@@ -304,6 +307,13 @@ void Shulker::defineSynchedData()
     mEntityData->createDateItem(DATA_ATTACH_FACE, Direction::DOWN);
     mEntityData->define(DATA_ATTACH_POSITION, static_cast<BlockPos*>(NULL));
     mEntityData->define(DATA_PEEK, static_cast<unsigned char>(0));
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        mEntityData->define(DATA_COLOR, static_cast<unsigned char>(16));
+        return;
+    }
+#endif
     mEntityData->define(DATA_COLOR, static_cast<unsigned char>(DEFAULT_COLOR->getBlockData()));
 }
 
@@ -739,6 +749,13 @@ const DyeColor* Shulker::getColor()
 {
     return DyeColor::byBlockData(mEntityData->get(DATA_COLOR));
 }
+
+#ifdef MINECRAFT_PC
+bool Shulker::hasColor()
+{
+    return mEntityData->get(DATA_COLOR) < 16;
+}
+#endif
 
 void Shulker::setColor(const DyeColor* color)
 {

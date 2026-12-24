@@ -480,12 +480,21 @@ void LevelGenerationOptions::setBaseSaveData(unsigned char* data, unsigned int s
     mBaseSaveDataSize = size;
 }
 
+#ifdef MINECRAFT_PC
+bool LevelGenerationOptions::PcBaseSaveAvailable()
+{
+    if (mPack == NULL || !requiresBaseSave() || getBaseSavePath().empty() || hasBaseSaveData())
+        return true;
+    return File(gApp.getFilePath(mPack->GetPackId(), getBaseSavePath(), true, L"WPACK:")).exists();
+}
+#endif
+
 void LevelGenerationOptions::setBaseSaveData(File file)
 {
     if (!file.exists())
     {
-#ifdef PC_PS4
-        printf("[ps4] levelgen: base save %ls not found\n", file.getPath().c_str());
+#ifdef MINECRAFT_PC
+        printf("[pc] world: the pack's save %ls is missing\n", file.getPath().c_str());
         fflush(stdout);
 #endif
         return;
@@ -494,6 +503,13 @@ void LevelGenerationOptions::setBaseSaveData(File file)
     char fileName[256];
     char* path = wstringtofilename(file.getPath(), fileName);
     int handle = CreateFileA(path, 0x80000000, 0, NULL, 3, 0x8000000, 0);
+#ifdef MINECRAFT_PC
+    if (handle == -1)
+    {
+        printf("[pc] world: the pack's save %s cannot be opened\n", path);
+        fflush(stdout);
+    }
+#endif
     if (handle != -1)
     {
         unsigned int size = GetFileSize(handle, NULL);

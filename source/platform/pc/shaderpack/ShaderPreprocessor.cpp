@@ -298,7 +298,12 @@ std::string ShaderPreprocessConditionals(const std::string& text, ShaderMacros m
         if (trimmed.size() > 1 && trimmed[0] == '#')
         {
             std::string body = Trim(trimmed.substr(1));
-            size_t split = body.find_first_of(" \t(");
+            // the directive name ends at the first non-name character: Ray writes "#endif// comment"
+            size_t split = 0;
+            while (split < body.size() && (isalnum((unsigned char)body[split]) || body[split] == '_'))
+                ++split;
+            if (split == body.size())
+                split = std::string::npos;
             std::string directive = split == std::string::npos ? body : body.substr(0, split);
             std::string argument = split == std::string::npos ? std::string() : Trim(StripLineComment(body.substr(split)));
 

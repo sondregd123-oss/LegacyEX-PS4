@@ -19,13 +19,26 @@
 #include "game/world/block/Material.hpp"
 #include "game/world/block/MaterialColor.hpp"
 #include "game/world/block/Predicates.hpp"
+#include "game/world/block/RedSandStoneBlock.hpp"
 #include "game/world/block/SandBlock.hpp"
+#include "game/world/block/StoneBlock.hpp"
 #include "game/world/block/TypedBoxed.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 
 EnumProperty<NewStoneSlabBlock::Variant*>* NewStoneSlabBlock::VARIANT = NULL;
 NewStoneSlabBlock::Variant* NewStoneSlabBlock::Variant::RED_SANDSTONE = NULL;
 static Property* gNewStoneSlabSeamlessProperty = BooleanProperty::create(L"seamless");
 static NewStoneSlabBlock::Variant* gDefaultVariant;
+#ifdef MINECRAFT_PC
+NewStoneSlabBlock::Variant* NewStoneSlabBlock::Variant::SMOOTH_RED_SANDSTONE = NULL;
+NewStoneSlabBlock::Variant* NewStoneSlabBlock::Variant::POLISHED_ANDESITE = NULL;
+NewStoneSlabBlock::Variant* NewStoneSlabBlock::Variant::ANDESITE = NULL;
+NewStoneSlabBlock::Variant* NewStoneSlabBlock::Variant::DIORITE = NULL;
+NewStoneSlabBlock::Variant* NewStoneSlabBlock::Variant::POLISHED_DIORITE = NULL;
+NewStoneSlabBlock::Variant* NewStoneSlabBlock::Variant::GRANITE = NULL;
+NewStoneSlabBlock::Variant* NewStoneSlabBlock::Variant::POLISHED_GRANITE = NULL;
+static NewStoneSlabBlock::Variant* gNewStoneSlabVariants[8];
+#endif
 
 NewStoneSlabBlock::Variant::Variant(int data, const std::wstring& name, int translationKey,
                                     const MaterialColor* materialColor)
@@ -38,6 +51,16 @@ NewStoneSlabBlock::Variant::Variant(int data, const std::wstring& name, int tran
 
 NewStoneSlabBlock::Variant* NewStoneSlabBlock::Variant::byData(int data)
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        if (static_cast<unsigned int>(data) >= 8)
+        {
+            data = 0;
+        }
+        return gNewStoneSlabVariants[data];
+    }
+#endif
     return gDefaultVariant;
 }
 
@@ -49,6 +72,11 @@ int NewStoneSlabBlock::Variant::getData()
 const MaterialColor* NewStoneSlabBlock::Variant::getMaterialColor()
 {
     return mMaterialColor;
+}
+
+int NewStoneSlabBlock::Variant::getTranslationKey()
+{
+    return mTranslationKey;
 }
 
 std::wstring NewStoneSlabBlock::Variant::toString() const
@@ -92,6 +120,38 @@ void NewStoneSlabBlock::blockStaticCtor()
     std::wstring propertyName(L"variant");
     boost::unordered_set<Variant*> values;
     values.insert(Variant::RED_SANDSTONE);
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        const MaterialColor* redSand = SandBlock::Variant::RED_SAND->getMaterialColor();
+        Variant::SMOOTH_RED_SANDSTONE = new Variant(1, L"smooth_red_sandstone_slab",
+                                                    IDS_TILE_SLAB_RED_SANDSTONE_SMOOTH, redSand);
+        Variant::POLISHED_ANDESITE = new Variant(2, L"polished_andesite_slab", IDS_TILE_SLAB_ANDESITE_SMOOTH,
+                                                 StoneBlock::Variant::SMOOTH_ANDESITE->getMaterialColor());
+        Variant::ANDESITE = new Variant(3, L"andesite_slab", IDS_TILE_SLAB_ANDESITE,
+                                        StoneBlock::Variant::ANDESITE->getMaterialColor());
+        Variant::DIORITE = new Variant(4, L"diorite_slab", IDS_TILE_SLAB_DIORITE,
+                                       StoneBlock::Variant::DIORITE->getMaterialColor());
+        Variant::POLISHED_DIORITE = new Variant(5, L"polished_diorite_slab", IDS_TILE_SLAB_DIORITE_SMOOTH,
+                                                StoneBlock::Variant::SMOOTH_DIORITE->getMaterialColor());
+        Variant::GRANITE = new Variant(6, L"granite_slab", IDS_TILE_SLAB_GRANITE,
+                                       StoneBlock::Variant::GRANITE->getMaterialColor());
+        Variant::POLISHED_GRANITE = new Variant(7, L"polished_granite_slab", IDS_TILE_SLAB_GRANITE_SMOOTH,
+                                                StoneBlock::Variant::SMOOTH_GRANITE->getMaterialColor());
+        gNewStoneSlabVariants[0] = Variant::RED_SANDSTONE;
+        gNewStoneSlabVariants[1] = Variant::SMOOTH_RED_SANDSTONE;
+        gNewStoneSlabVariants[2] = Variant::POLISHED_ANDESITE;
+        gNewStoneSlabVariants[3] = Variant::ANDESITE;
+        gNewStoneSlabVariants[4] = Variant::DIORITE;
+        gNewStoneSlabVariants[5] = Variant::POLISHED_DIORITE;
+        gNewStoneSlabVariants[6] = Variant::GRANITE;
+        gNewStoneSlabVariants[7] = Variant::POLISHED_GRANITE;
+        for (int i = 1; i < 8; i++)
+        {
+            values.insert(gNewStoneSlabVariants[i]);
+        }
+    }
+#endif
     VARIANT = EnumProperty<Variant*>::create(propertyName, typeid(Variant), values, Predicates<Variant*>::alwaysTrue);
 }
 
@@ -108,11 +168,24 @@ Item* NewStoneSlabBlock::getResource(const BlockState* state, Random* random, in
 not_null_ptr<ItemInstance> NewStoneSlabBlock::getCloneItemInstance(Level* level, const BlockPos& pos,
                                                                    const BlockState* state)
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        return not_null_ptr<ItemInstance>(
+            new ItemInstance(Item::byBlock(Blocks::stone_slab2), 1, state->getValue(VARIANT)->getData()));
+    }
+#endif
     return not_null_ptr<ItemInstance>(new ItemInstance(Item::byBlock(Blocks::stone_slab2)));
 }
 
 int NewStoneSlabBlock::getAuxName(int auxValue)
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        return Variant::byData(auxValue)->getTranslationKey();
+    }
+#endif
     return Block::getDescriptionId(auxValue);
 }
 
@@ -187,6 +260,34 @@ int NewStoneSlabBlock::getSpawnResourcesAuxValue(const BlockState* state)
 
 TextureAtlasSprite* NewStoneSlabBlock::getTexture(const Direction* direction, const BlockState* state)
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        Variant* variant = state->getValue(VARIANT);
+        StoneBlock::Variant* stone = NULL;
+        if (variant == Variant::SMOOTH_RED_SANDSTONE)
+        {
+            int data = RedSandStoneBlock::Variant::SMOOTH114->getData();
+            return Blocks::red_sandstone->getTexture(direction, Blocks::red_sandstone->getBlockState(data));
+        }
+        else if (variant == Variant::POLISHED_ANDESITE)
+            stone = StoneBlock::Variant::SMOOTH_ANDESITE;
+        else if (variant == Variant::ANDESITE)
+            stone = StoneBlock::Variant::ANDESITE;
+        else if (variant == Variant::DIORITE)
+            stone = StoneBlock::Variant::DIORITE;
+        else if (variant == Variant::POLISHED_DIORITE)
+            stone = StoneBlock::Variant::SMOOTH_DIORITE;
+        else if (variant == Variant::GRANITE)
+            stone = StoneBlock::Variant::GRANITE;
+        else if (variant == Variant::POLISHED_GRANITE)
+            stone = StoneBlock::Variant::SMOOTH_GRANITE;
+        if (stone != NULL)
+        {
+            return Blocks::stone->getTexture(direction, Blocks::stone->getBlockState(stone->getData()));
+        }
+    }
+#endif
     if (direction == Direction::UP || direction == Direction::DOWN)
     {
         return mIcon;

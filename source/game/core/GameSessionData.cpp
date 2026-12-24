@@ -17,5 +17,6 @@ GameSessionData::GameSessionData()
     m_customGameModeHostOptions = 0;
 #ifdef MINECRAFT_PC
     m_pcDedicated = 0;
+    m_pcMaxPlayers = 0;
 #endif
 }

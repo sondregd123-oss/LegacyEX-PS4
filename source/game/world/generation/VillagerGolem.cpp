@@ -49,6 +49,11 @@
 #include "game/world/generation/Village.hpp"
 #include "game/world/generation/Villages.hpp"
 #include "game/item/ItemId.hpp"
+#ifdef MINECRAFT_PC
+#include "game/world/generation/DwellerComponent.hpp"
+#include "game/world/generation/VillageManager.hpp"
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 const EntityDataAccessor<unsigned char>* VillagerGolem::DATA_PLAYER_CREATED_ID = NULL;
 
@@ -64,12 +69,23 @@ static Predicate<boost::shared_ptr<Entity> >* TARGET_SELECTOR =
 
 VillagerGolem::VillagerGolem(Level* level) : Golem(level)
 {
+#ifdef MINECRAFT_PC
+    mDweller = NULL;
+    mHasDwellerComponent = false;
+#endif
     fjDerivedCtorCalls();
     mVillageCheckTime = 0;
     mVillage = boost::weak_ptr<Village>();
     mAttackAnimationTick = 0;
     mOfferFlowerTick = 0;
     setSize(1.4f, 2.7f);
+}
+
+VillagerGolem::~VillagerGolem()
+{
+#ifdef MINECRAFT_PC
+    delete mDweller;
+#endif
 }
 
 Entity* VillagerGolem::create(Level* level)
@@ -98,7 +114,10 @@ void VillagerGolem::registerGoals()
     mGoalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 0.6), true);
     mGoalSelector.addGoal(7, new LookAtPlayerGoal(this, typeid(Player), 6.0f), true);
     mGoalSelector.addGoal(8, new RandomLookAroundGoal(this), true);
-    mTargetSelector.addGoal(1, new DefendVillageTargetGoal(this), true);
+#ifdef MINECRAFT_PC
+    if (!PcUpdate114Enabled())
+#endif
+        mTargetSelector.addGoal(1, new DefendVillageTargetGoal(this), true);
     mTargetSelector.addGoal(2, new HurtByTargetGoal(this, false, arrayWithLength<unsigned long long>()), true);
     mTargetSelector.addGoal(
         3, new NearestAttackableTargetGoal(this, typeid(Mob), 0, false, true, TARGET_SELECTOR, false, false), true);
@@ -112,6 +131,10 @@ void VillagerGolem::defineSynchedData()
 
 void VillagerGolem::customServerAiStep()
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        return;
+#endif
     if (--mVillageCheckTime < 1)
     {
         mVillageCheckTime = mRandom->nextInt(50) + 70;
@@ -195,6 +218,10 @@ void VillagerGolem::addAdditonalSaveData(CompoundTag* tag)
 {
     Mob::addAdditonalSaveData(tag);
     tag->putBoolean(std::wstring(L"PlayerCreated"), isPlayerCreated());
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        tag->putBoolean(L"hasDwellerComponent", mDweller != NULL);
+#endif
 }
 
 void VillagerGolem::setPlayerCreated(bool playerCreated)
@@ -208,8 +235,16 @@ void VillagerGolem::setPlayerCreated(bool playerCreated)
 
 void VillagerGolem::readAdditionalSaveData(CompoundTag* tag)
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        mHasDwellerComponent = tag->getBoolean(L"hasDwellerComponent");
+#endif
     Mob::readAdditionalSaveData(tag);
     setPlayerCreated(tag->getBoolean(std::wstring(L"PlayerCreated")));
+#ifdef MINECRAFT_PC
+    if (mHasDwellerComponent)
+        fireEvent(L"minecraft:village_created");
+#endif
 }
 
 bool VillagerGolem::doHurtTarget(boost::shared_ptr<Entity> entity)
@@ -299,6 +334,16 @@ boost::shared_ptr<Village> VillagerGolem::getVillage()
 
 void VillagerGolem::die(const DamageSource* source)
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        boost::shared_ptr<VillageDwelling> village = getDwellingVillage();
+        if (!isPlayerCreated() && mLastHurtByPlayer && village != NULL)
+            village->modifyStanding(mLastHurtByPlayer->getUUID(), -5);
+        Mob::die(source);
+        return;
+    }
+#endif
     if (!isPlayerCreated() && mLastHurtByPlayer && mVillage.lock())
         mVillage.lock()->modifyStanding(mLastHurtByPlayer->getName(), -5);
     LivingEntity::die(source);
@@ -344,3 +389,23 @@ uint64_t VillagerGolem::GetType()
 {
     return EntityType::VILLAGER_GOLEM;
 }
+
+#ifdef MINECRAFT_PC
+void VillagerGolem::fireEvent(const std::wstring& event)
+{
+    if (event != L"minecraft:from_village" || mDweller != NULL)
+        return;
+    mDweller = new DwellerComponent(this, VillageDwelling::ROLE_DEFENDER, 60, 40, false, false, 0, 10.0f);
+    mTargetSelector.addGoal(1, new DefendVillageTargetGoal(this), true);
+}
+
+DwellerComponent* VillagerGolem::getDweller()
+{
+    return mDweller;
+}
+
+boost::shared_ptr<VillageDwelling> VillagerGolem::getDwellingVillage()
+{
+    return mDwellingVillage.lock();
+}
+#endif

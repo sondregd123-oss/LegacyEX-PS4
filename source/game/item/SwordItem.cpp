@@ -17,6 +17,19 @@
 #include "game/world/block/Material.hpp"
 #include "game/world/generation/Player.hpp"
 
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
+
+static bool SwordCanBlock()
+{
+#ifdef MINECRAFT_PC
+    if (PcShieldsEnabled())
+        return false;
+#endif
+    return true;
+}
+
 SwordItem::SwordItem(const Item::Tier* tier)
 {
     mMaxStackSize = 1;
@@ -27,6 +40,8 @@ SwordItem::SwordItem(const Item::Tier* tier)
 
 unsigned int SwordItem::GetUseTooltip(const ItemTooltipDataHolder& tooltipData)
 {
+    if (!SwordCanBlock())
+        return Item::GetUseTooltip(tooltipData);
     return IDS_TOOLTIPS_BLOCK;
 }
 
@@ -84,17 +99,23 @@ bool SwordItem::isHandEquipped()
 
 int SwordItem::getUseAnimation(not_null_ptr<const ItemInstance> itemInstance) const
 {
+    if (!SwordCanBlock())
+        return Item::getUseAnimation(itemInstance);
     return UseAnim_block;
 }
 
 int SwordItem::getUseDuration(not_null_ptr<ItemInstance> itemInstance)
 {
+    if (!SwordCanBlock())
+        return Item::getUseDuration(itemInstance);
     return 72000;
 }
 
 InteractionResultHolder SwordItem::use(Level* level, boost::shared_ptr<Player> player,
                                        InteractionHand::EInteractionHand hand)
 {
+    if (!SwordCanBlock())
+        return Item::use(level, player, hand);
     not_null_ptr<ItemInstance> itemInstance = player->getItemInHand(hand);
     player->startUsingItem(hand);
     return InteractionResultHolder(InteractionResult::eInteractionResult_Success, itemInstance);

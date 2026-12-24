@@ -44,9 +44,9 @@
 #include "game/world/block/SandStoneBlock.hpp"
 #include "game/core/GameSettings.hpp"
 #include "game/core/StringUtils.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 
 extern ConsoleUIController gConsoleUIController;
-
 
 template <class T>
 const UIScene_HowToPlay::sCustomItems SLOT(T item, int count, int auxValue)
@@ -175,11 +175,70 @@ static const HowToPlayTitle kHowToPlayTitle[EHowToPlayPage_Count] = {
     {IDS_HOW_TO_PLAY_FIREWORKS, 0, 0},  {IDS_HOW_TO_PLAY_BANNERS, 0, 0},      {IDS_HOW_TO_PLAY_HOPPERS, 0, 0},
     {IDS_HOW_TO_PLAY_DROPPERS, 0, 0},   {IDS_HOW_TO_PLAY_NETHERPORTAL, 0, 0}, {IDS_HOW_TO_PLAY_THEEND, 0, 0},
     {IDS_HOW_TO_PLAY_ENDCITIES, 0, 0},  {IDS_HOW_TO_PLAY_ELYTRA, 0, 0},       {IDS_HOW_TO_PLAY_OCEANS, 0, 0},
-    {IDS_HOW_TO_PLAY_OCEAN_MOBS, 0, 0}, {IDS_HOW_TO_PLAY_CONDUIT, 0, 0},      {IDS_HOW_TO_PLAY_HOSTOPTIONS, 0, 0}};
+    {IDS_HOW_TO_PLAY_OCEAN_MOBS, 0, 0}, {IDS_HOW_TO_PLAY_CONDUIT, 0, 0},      {IDS_HOW_TO_PLAY_SCAFFOLDING, 0, 0},
+    {IDS_HOW_TO_PLAY_RAIDS, 0, 0},      {IDS_HOW_TO_PLAY_HOSTOPTIONS, 0, 0}};
 
 static const int kHowToPlayContentPage[EHowToPlayPage_Count] = {
     0x00, 0x01, 0x02, 0x03, 0x01, 0x02, 0x01, 0x04, 0x05, 0x06, 0x07, 0x17, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d,
-    0x15, 0x0e, 0x0f, 0x16, 0x18, 0x19, 0x01, 0x02, 0x1b, 0x1c, 0x10, 0x11, 0x01, 0x02, 0x01, 0x02, 0x01, 0x14};
+    0x15, 0x0e, 0x0f, 0x16, 0x18, 0x19, 0x01, 0x02, 0x1b, 0x1c, 0x10, 0x11, 0x01, 0x02, 0x01, 0x02, 0x01,
+    0x02, 0x01, 0x14};
+
+int NextHowToPlayPage(int page)
+{
+    do
+    {
+        ++page;
+    } while (page < EHowToPlayPage_Count && !IsHowToPlayPageAvailable(page));
+    return page;
+}
+
+int PreviousHowToPlayPage(int page)
+{
+    do
+    {
+        --page;
+    } while (page >= 0 && !IsHowToPlayPageAvailable(page));
+    return page;
+}
+
+std::wstring ButtonIconMarkup(const wchar_t* glyphName)
+{
+    static const int ICON_SIZE = 30;
+    static const int SPLIT_SCREEN_ICON_SIZE = 20;
+
+    bool splitScreen = gApp.GetLocalPlayerCount() > 1;
+    int iconSize = splitScreen ? SPLIT_SCREEN_ICON_SIZE : ICON_SIZE;
+    wchar_t image[128];
+    swprintf(image, 128, L"<img src=\"%ls%ls\" align=\"middle\" height=\"%d\" width=\"%d\"/>", glyphName,
+             splitScreen ? L"_Small" : L"", iconSize, iconSize);
+    return std::wstring(image);
+}
+
+void ReplaceButtonName(std::wstring& text, const std::wstring& buttonName, const std::wstring& iconTag)
+{
+    std::wstring::size_type position = text.find(buttonName);
+    while (position != std::wstring::npos)
+    {
+        std::wstring::size_type end = position + buttonName.size();
+        bool letterBefore = position > 0 && ((text[position - 1] >= L'A' && text[position - 1] <= L'Z')
+                                             || text[position - 1] == L'_');
+        bool letterAfter = end < text.size() && ((text[end] >= L'A' && text[end] <= L'Z') || text[end] == L'_');
+        if (letterBefore || letterAfter)
+        {
+            position = text.find(buttonName, end);
+            continue;
+        }
+        text.replace(position, buttonName.size(), iconTag);
+        position = text.find(buttonName, position + iconTag.size());
+    }
+}
+}
+
+bool IsHowToPlayPageAvailable(int page)
+{
+    if (page == EHowToPlayPage_Scaffolding || page == EHowToPlayPage_Raids)
+        return PcUpdate114Enabled();
+    return true;
 }
 
 void UIScene_HowToPlay::StartPage(EHowToPlayPage page)
@@ -189,6 +248,11 @@ void UIScene_HowToPlay::StartPage(EHowToPlayPage page)
     const wchar_t* title = L10N::GetString(static_cast<int>(kHowToPlayTitle[m_page].stringId));
     std::wstring text(title);
     text = gApp.FormatHTMLString(m_playerId, text, -1);
+    if (m_page == EHowToPlayPage_Multiplayer)
+    {
+        ReplaceButtonName(text, L"START", ButtonIconMarkup(L"SystemStart"));
+        ReplaceButtonName(text, L"SELECT", ButtonIconMarkup(L"SystemSelect"));
+    }
 
     text = replaceAll(text, L"{*KICK_PLAYER_DESCRIPTION*}", L10N::GetString(IDS_KICK_PLAYER_DESCRIPTION));
     text = replaceAll(text, L"{*BACK_BUTTON*}", L10N::GetString(IDS_BACK_BUTTON));
@@ -386,7 +450,7 @@ void UIScene_HowToPlay::updateTooltips()
                                          -1, -1, -1, -1, -1, -1, -1, -1, false, false);
     else
     {
-        if (m_page + 1 != EHowToPlayPage_Count)
+        if (NextHowToPlayPage(m_page) != EHowToPlayPage_Count)
             first = IDS_HOW_TO_PLAY_NEXT;
         gConsoleUIController.SetTooltips(m_playerId, first, IDS_TOOLTIPS_BACK, IDS_HOW_TO_PLAY_PREV, -1, -1, -1, -1, -1,
                                          -1, -1, -1, -1, -1, -1, -1, -1, false, false);
@@ -422,9 +486,9 @@ void UIScene_HowToPlay::handleInput(int, int action, bool repeat, bool pressed, 
     case EControllerActions_MenuA:
         if (pressed)
         {
-            if (m_page + 1 != EHowToPlayPage_Count)
+            if (NextHowToPlayPage(m_page) != EHowToPlayPage_Count)
             {
-                StartPage(static_cast<EHowToPlayPage>(m_page + 1));
+                StartPage(static_cast<EHowToPlayPage>(NextHowToPlayPage(m_page)));
                 gConsoleUIController.PlayUISFX(SoundEvents::UI_PRESS);
             }
             handled = true;
@@ -433,9 +497,9 @@ void UIScene_HowToPlay::handleInput(int, int action, bool repeat, bool pressed, 
     case EControllerActions_MenuX:
         if (pressed)
         {
-            if (m_page - 1 >= m_pageCount)
+            if (PreviousHowToPlayPage(m_page) >= m_pageCount)
             {
-                StartPage(static_cast<EHowToPlayPage>(m_page - 1));
+                StartPage(static_cast<EHowToPlayPage>(PreviousHowToPlayPage(m_page)));
                 gConsoleUIController.PlayUISFX(SoundEvents::UI_PRESS);
             }
             handled = true;
@@ -529,7 +593,7 @@ const UIScene_HowToPlay::sCustomItems* SlotListInventory()
                                                               SLOT(Items::sign, 1, 0),
                                                               SLOT(0, 0, 0),
                                                               SLOT(Blocks::stone_brick_stairs, 24, 0),
-                                                              SLOT(Blocks::stone_stairs, 16, 0),
+                                                              SLOT(Blocks::cobblestone_stairs, 16, 0),
                                                               SLOT(0, 0, 0),
                                                               SLOT(Blocks::log, 7, 0),
                                                               SLOT(Blocks::acacia_stairs, 15, 0),

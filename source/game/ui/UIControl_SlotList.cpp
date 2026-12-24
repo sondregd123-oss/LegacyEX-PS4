@@ -76,3 +76,37 @@ void UIControl_SlotList::setFocus(bool focus)
         return;
     setSlotHighlighted(m_highlightSlot, focus);
 }
+
+void UIControl_SlotList::showSlotCross(int slot, bool show)
+{
+    if (m_fuiRenderNode == NULL)
+        return;
+    FJ_FuiNode* node = m_fuiRenderNode->getFuiNode();
+    if (node == NULL)
+        return;
+    static_cast<FJ_SlotList*>(node)->SetSlotCross(slot, show);
+}
+
+void UIControl_SlotList::showSlotPadlock(int slot, bool show)
+{
+    if (m_fuiRenderNode == NULL)
+        return;
+    FJ_FuiNode* node = m_fuiRenderNode->getFuiNode();
+    if (node == NULL)
+        return;
+    static_cast<FJ_SlotList*>(node)->SetSlotPadlock(slot, show);
+}
+
+bool UIControl_SlotList::getSlotCross(int slot)
+{
+    if (m_fuiRenderNode == NULL || m_fuiRenderNode->getFuiNode() == NULL)
+        return false;
+    return static_cast<FJ_SlotList*>(m_fuiRenderNode->getFuiNode())->GetSlotCross(slot);
+}
+
+bool UIControl_SlotList::getSlotPadlock(int slot)
+{
+    if (m_fuiRenderNode == NULL || m_fuiRenderNode->getFuiNode() == NULL)
+        return false;
+    return static_cast<FJ_SlotList*>(m_fuiRenderNode->getFuiNode())->GetSlotPadlock(slot);
+}

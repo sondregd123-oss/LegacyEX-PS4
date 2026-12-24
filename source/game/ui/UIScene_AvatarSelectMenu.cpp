@@ -5,6 +5,7 @@
 #include <string>
 #include "game/core/CConsoleMinecraftApp.hpp"
 #include "game/core/ConsoleUIController.hpp"
+#include "game/core/StringConversion.hpp"
 #include "game/ui/fuiFile.hpp"
 #include "game/ui/fuiRenderNode.hpp"
 #include "game/ui/FJ_AvatarSelectMenu.hpp"
@@ -182,7 +183,7 @@ void UIScene_AvatarSelectMenu::AddMiiItem(TabControls& controls, MiiDataEntry* m
             }
         }
     }
-    controls.m_list.addItem(reinterpret_cast<const wchar_t*>(mii->mName));
+    controls.m_list.addItem(char16towstring(reinterpret_cast<const char16_t*>(mii->mName)));
     wchar_t texture[32];
     std::swprintf(texture, 32, L"Mii_num_%d", mii->mIconTexture);
     registerSubstitutionTexture(texture, NULL, mii->mIconTexture, false);

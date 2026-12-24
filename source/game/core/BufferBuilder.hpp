@@ -54,6 +54,9 @@ public:
     void bucket(int index);
 #ifdef MINECRAFT_PC
     void quadElement(int element);
+    void setFaceRotation(float originX, float originY, float originZ, float axisX, float axisY, float axisZ,
+                         float angle);
+    void clearFaceRotation();
 #endif
 
     void vertex(float x, float y, float z);
@@ -103,6 +106,9 @@ private:
 #ifdef MINECRAFT_PC
     arrayWithLength<unsigned short>* mQuadElements;
     unsigned short mQuadElement;
+    void rotateFaceVertex(float& x, float& y, float& z);
+    bool mFaceRotationOn;
+    float mFaceRotation[7];
 #endif
     int mVertexCount;
     float mU;

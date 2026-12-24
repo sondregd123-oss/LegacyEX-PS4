@@ -22,6 +22,9 @@
 #include "game/world/block/FurnaceBlock.hpp"
 #include "game/world/block/Material.hpp"
 #include "game/world/generation/Player.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 static int furnaceUpSlots[] = {0};
 static int furnaceDownSlots[] = {2, 1};
@@ -44,6 +47,9 @@ FurnaceBlockEntity::FurnaceBlockEntity()
     mCookingTotalTime = 0;
     mCharcoalUsed = false;
     mName = boost::shared_ptr<CensoredString>(new CensoredString());
+#ifdef MINECRAFT_PC
+    mCooker = FurnaceRecipes::COOKER_FURNACE;
+#endif
 }
 
 FurnaceBlockEntity::~FurnaceBlockEntity()
@@ -110,8 +116,106 @@ not_null_ptr<ItemInstance> FurnaceBlockEntity::removeItemNoUpdate(int slot)
 
 int FurnaceBlockEntity::getTotalCookTime(not_null_ptr<ItemInstance> item)
 {
+#ifdef MINECRAFT_PC
+    return getCookTime();
+#else
     return 200;
+#endif
 }
+
+#ifdef MINECRAFT_PC
+void FurnaceBlockEntity::setCooker(int cooker)
+{
+    mCooker = cooker;
+}
+
+int FurnaceBlockEntity::getCookTime()
+{
+    return DEFAULT_COOK_TIME;
+}
+
+int FurnaceBlockEntity::getBurnDuration(not_null_ptr<ItemInstance> item, int cookTime)
+{
+    if (item->isEmpty())
+        return 0;
+    Item* itemType = item->getItem();
+    if (itemType == Item::byBlock(Blocks::wooden_slab))
+        return cookTime * 3 / 4;
+    if (itemType == Item::byBlock(Blocks::wool))
+        return cookTime / 2;
+    if (itemType == Item::byBlock(Blocks::carpet))
+        return cookTime / 3 + 1;
+    if (itemType == Item::byBlock(Blocks::ladder))
+        return cookTime * 3 / 2;
+    if (itemType == Item::byBlock(Blocks::wooden_button) || itemType == Item::byBlock(Blocks::acacia_button)
+        || itemType == Item::byBlock(Blocks::birch_button) || itemType == Item::byBlock(Blocks::dark_oak_button)
+        || itemType == Item::byBlock(Blocks::jungle_button) || itemType == Item::byBlock(Blocks::spruce_button))
+        return cookTime / 2;
+    if (Blocks::bamboo != NULL && itemType == Item::byBlock(Blocks::bamboo))
+        return cookTime / 4;
+    Block* block = Block::byItem(itemType);
+    if (block->defaultBlockState()->getMaterial() == Material::WOOD)
+        return cookTime * 3 / 2;
+    if (itemType == Item::byBlock(Blocks::coal_block))
+        return cookTime * 80;
+    if (itemType != NULL)
+    {
+        DiggerItem* digger = dynamic_cast<DiggerItem*>(itemType);
+        if (digger != NULL && digger->getTier() == Item::Tier::WOOD)
+            return cookTime;
+        SwordItem* sword = dynamic_cast<SwordItem*>(itemType);
+        if (sword != NULL && sword->getTier() == Item::Tier::WOOD)
+            return cookTime;
+        HoeItem* hoe = dynamic_cast<HoeItem*>(itemType);
+        if (hoe != NULL && hoe->getTier() == Item::Tier::WOOD)
+            return cookTime;
+    }
+    if (itemType == Items::stick)
+        return cookTime / 2;
+    if (itemType == Items::bow || itemType == Items::fishingRod
+        || (Items::crossbow != NULL && itemType == Items::crossbow))
+        return cookTime * 3 / 2;
+    if (itemType == Items::sign || (Items::spruceSign != NULL && itemType == Items::spruceSign)
+        || (Items::birchSign != NULL && itemType == Items::birchSign)
+        || (Items::acaciaSign != NULL && itemType == Items::acaciaSign)
+        || (Items::jungleSign != NULL && itemType == Items::jungleSign)
+        || (Items::darkOakSign != NULL && itemType == Items::darkOakSign))
+        return cookTime;
+    if (itemType == Items::coal)
+        return cookTime * 8;
+    if (itemType == Items::lavaBucket)
+        return cookTime * 100;
+    if (itemType == Item::byBlock(Blocks::sapling) || itemType == Items::bowl)
+        return cookTime / 2;
+    if (itemType == Items::blazeRod)
+        return cookTime * 12;
+    if (itemType == Item::byBlock(Blocks::dried_kelp_block))
+        return cookTime * 20;
+    if (Blocks::scaffolding != NULL && itemType == Item::byBlock(Blocks::scaffolding))
+        return cookTime * 6;
+    if (itemType == NULL)
+        return 0;
+    if (dynamic_cast<DoorItem*>(itemType) != NULL && itemType != Items::ironDoor)
+        return cookTime;
+    if (dynamic_cast<BoatItem*>(itemType) != NULL)
+        return cookTime * 2;
+    if (PcUpdate114Enabled() && itemType == Item::byBlock(Blocks::deadbush))
+        return cookTime / 2;
+    return 0;
+}
+#endif
+
+#ifdef MINECRAFT_PC
+CompoundTag* FurnaceBlockEntity::getUpdateTagForPistonMovement()
+{
+    if (!PcUpdate114Enabled())
+        return BlockEntity::getUpdateTagForPistonMovement();
+    CompoundTag* tag = new CompoundTag();
+    save(tag);
+    mItems.clear();
+    return tag;
+}
+#endif
 
 void FurnaceBlockEntity::setItem(unsigned int slot, not_null_ptr<ItemInstance> item)
 {
@@ -205,7 +309,8 @@ int FurnaceBlockEntity::getBurnDuration(not_null_ptr<ItemInstance> item)
                 return 200;
             if (itemType == Items::stick)
                 return 100;
-            if (itemType != Items::bow && itemType != Items::fishingRod)
+            if (itemType != Items::bow && itemType != Items::fishingRod
+                && !(Items::crossbow != NULL && itemType == Items::crossbow))
             {
                 if (itemType == Items::sign)
                     return 200;
@@ -235,6 +340,10 @@ int FurnaceBlockEntity::getBurnDuration(not_null_ptr<ItemInstance> item)
 
 bool FurnaceBlockEntity::isFuel(not_null_ptr<ItemInstance> item)
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        return getBurnDuration(item, DEFAULT_COOK_TIME) > 0;
+#endif
     return getBurnDuration(item) > 0;
 }
 
@@ -264,6 +373,12 @@ int FurnaceBlockEntity::getContainerData(int id)
         return mCookingTotalTime;
     case 4:
         return mCharcoalUsed ? 1 : 0;
+#ifdef MINECRAFT_PC
+    case 5:
+        if (PcUpdate114Enabled())
+            return mCooker;
+        break;
+#endif
     }
     return 0;
 }
@@ -289,6 +404,10 @@ void FurnaceBlockEntity::setContainerData(int id, int value)
 
 int FurnaceBlockEntity::getContainerDataCount()
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        return 7;
+#endif
     return 6;
 }
 
@@ -364,7 +483,14 @@ void FurnaceBlockEntity::load(CompoundTag* tag)
     mLitTime = tag->getShort(L"BurnTime");
     mCookingProgress = tag->getShort(L"CookTime");
     mCookingTotalTime = tag->getShort(L"CookTimeTotal");
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        mLitDuration = std::max(mLitTime, getBurnDuration(mItems[1], getCookTime()));
+    else
+        mLitDuration = std::max(mLitTime, getBurnDuration(mItems[1]));
+#else
     mLitDuration = std::max(mLitTime, getBurnDuration(mItems[1]));
+#endif
     mName->loadFromTag(tag);
     mCharcoalUsed = tag->getBoolean(L"CharcoalUsed");
 }
@@ -395,7 +521,12 @@ bool FurnaceBlockEntity::canBurn()
 {
     if (mItems[0]->isEmpty())
         return false;
+#ifdef MINECRAFT_PC
+    ItemInstance* result = PcUpdate114Enabled() ? FurnaceRecipes::getInstance()->getResult(mItems[0], mCooker)
+                                                : FurnaceRecipes::getInstance()->getResult(mItems[0]);
+#else
     ItemInstance* result = FurnaceRecipes::getInstance()->getResult(mItems[0]);
+#endif
     if (result->isEmpty())
         return false;
     not_null_ptr<ItemInstance> output = mItems[2];
@@ -414,7 +545,12 @@ void FurnaceBlockEntity::burn()
 {
     if (!canBurn())
         return;
+#ifdef MINECRAFT_PC
+    ItemInstance* result = PcUpdate114Enabled() ? FurnaceRecipes::getInstance()->getResult(mItems[0], mCooker)
+                                                : FurnaceRecipes::getInstance()->getResult(mItems[0]);
+#else
     ItemInstance* result = FurnaceRecipes::getInstance()->getResult(mItems[0]);
+#endif
     if (!mItems[2]->isEmpty())
     {
         if (mItems[2]->getItem() == result->getItem())
@@ -449,7 +585,14 @@ void FurnaceBlockEntity::tick()
         {
             if (!isLit() && canBurn())
             {
+#ifdef MINECRAFT_PC
+                if (PcUpdate114Enabled())
+                    mLitTime = getBurnDuration(fuel, getCookTime());
+                else
+                    mLitTime = getBurnDuration(fuel);
+#else
                 mLitTime = getBurnDuration(fuel);
+#endif
                 mLitDuration = mLitTime;
                 if (isLit())
                 {

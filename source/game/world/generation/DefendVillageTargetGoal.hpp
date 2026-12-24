@@ -20,6 +20,10 @@ public:
     virtual std::wstring getName() { return L"DefendVillageTarget"; }
 
 private:
+#ifdef MINECRAFT_PC
+    bool canUse114();
+#endif
+
     VillagerGolem* mGolem;
     boost::weak_ptr<LivingEntity> mVillageAggressorTarget;
 };

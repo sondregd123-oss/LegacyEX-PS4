@@ -13,6 +13,10 @@ public:
     void setSlotHighlighted(int slot, bool highlighted);
     void setHighlightSlot(int slot);
     void showSlotRedBox(int slot, bool show);
+    void showSlotCross(int slot, bool show);
+    void showSlotPadlock(int slot, bool show);
+    bool getSlotCross(int slot);
+    bool getSlotPadlock(int slot);
     virtual bool setupControl(UIScene* scene, fuiRenderNode* node, const std::string& name);
     virtual void ReInit();
     virtual void setFocus(bool focus);

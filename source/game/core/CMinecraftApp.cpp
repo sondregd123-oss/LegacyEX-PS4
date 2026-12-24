@@ -99,6 +99,7 @@
 #include "vendor/_LoadingInputParams.hpp"
 #include "game/world/Level.hpp"
 #include "game/world/LevelData.hpp"
+#include "game/world/block/LecternBlockEntity.hpp"
 #include "game/world/block/SignBlockEntity.hpp"
 #include "game/world/generation/LocalPlayer.hpp"
 #include "platform/wiiu/PlayerUID.hpp"
@@ -216,6 +217,9 @@ struct WritingBookMenuInitData
     boost::shared_ptr<ItemInstance> item;
     int player;
     bool signing;
+#ifdef MINECRAFT_PC
+    boost::shared_ptr<LecternBlockEntity> lectern;
+#endif
 };
 
 struct InviteJoinData
@@ -284,7 +288,7 @@ uint32_t DeviceFullErrorReturn(void* context)
     return 0;
 }
 
-CMinecraftApp::PngTagData::PngTagData() : hostOptions(0), texturePack(0), extraData(0)
+CMinecraftApp::PngTagData::PngTagData() : hostOptions(0), texturePack(0), extraData(0), pcOptions(0)
 {
     for (int index = 0; index < 5; ++index)
         exploredChunks[index] = 0;
@@ -385,6 +389,9 @@ CMinecraftApp::CMinecraftApp()
     mOptionsCallbackStatus[2] = 0;
     mOptionsCallbackStatus[3] = 0;
     mResetNether = false;
+#ifdef MINECRAFT_PC
+    SetNewWorldSize(0, 0, true);
+#endif
     mRequiredTexturePackID = 0;
     mSaveNotificationCount = 0;
     for (int player = 0; player < 4; ++player)
@@ -565,6 +572,12 @@ void CMinecraftApp::SetGameHostOption(unsigned int& options, eGameHostOption opt
         else
             options &= ~0x40000000U;
         break;
+    case eGameHostOption_ImmediateRespawn:
+        if (value != 0)
+            options |= 0x20000U;
+        else
+            options &= ~0x20000U;
+        break;
     default:
         break;
     }
@@ -646,6 +659,8 @@ uint32_t CMinecraftApp::GetGameHostOption(unsigned int options, eGameHostOption 
         return ((options >> 29) & 1U) ^ 1U;
     case eGameHostOption_MiniGame:
         return options & 0x40000000U;
+    case eGameHostOption_ImmediateRespawn:
+        return options & 0x20000U;
     case eGameHostOption_DoWeatherCycle:
         return (options >> 31) ^ 1U;
     default:
@@ -656,6 +671,19 @@ uint32_t CMinecraftApp::GetGameHostOption(eGameHostOption option)
 {
     return GetGameHostOption(mCurrentImageTextData.hostOptions, option);
 }
+#ifdef MINECRAFT_PC
+bool CMinecraftApp::GetSwordBlocking()
+{
+    return (mCurrentImageTextData.pcOptions & PC_OPTION_SWORD_BLOCKING) != 0;
+}
+void CMinecraftApp::SetSwordBlocking(bool on)
+{
+    if (on)
+        mCurrentImageTextData.pcOptions |= PC_OPTION_SWORD_BLOCKING;
+    else
+        mCurrentImageTextData.pcOptions &= ~PC_OPTION_SWORD_BLOCKING;
+}
+#endif
 uint32_t CMinecraftApp::GetOptionsCallbackStatus(int32_t player)
 {
     return mOptionsCallbackStatus[player];
@@ -2602,6 +2630,67 @@ bool CMinecraftApp::LoadCrafting3x3Menu(int player, boost::shared_ptr<LocalPlaye
                                                     EUIGroup_PlayerDefault);
     }
 }
+#ifdef MINECRAFT_PC
+bool CMinecraftApp::LoadLoomMenu(int player, boost::shared_ptr<LocalPlayer> localPlayer, int x, int y, int z)
+{
+    _CraftingPanelScreenInput* data = new _CraftingPanelScreenInput();
+    data->player = localPlayer;
+    data->craftingMode = 1;
+    data->pad = player;
+    data->x = x;
+    data->y = y;
+    data->z = z;
+    data->loom = true;
+    data->compactInventory = GetLocalPlayerCount() > 1;
+    return gConsoleUIController.NavigateToScene(player, EUIScene_CraftingMenu, data, EUILayer_Scene,
+                                                EUIGroup_PlayerDefault);
+}
+
+bool CMinecraftApp::LoadStonecutterMenu(int player, boost::shared_ptr<LocalPlayer> localPlayer, int x, int y, int z)
+{
+    _CraftingPanelScreenInput* data = new _CraftingPanelScreenInput();
+    data->player = localPlayer;
+    data->craftingMode = 2;
+    data->pad = player;
+    data->x = x;
+    data->y = y;
+    data->z = z;
+    data->loom = false;
+    data->compactInventory = GetLocalPlayerCount() > 1;
+    return gConsoleUIController.NavigateToScene(player, EUIScene_CraftingMenu, data, EUILayer_Scene,
+                                                EUIGroup_PlayerDefault);
+}
+
+bool CMinecraftApp::LoadGrindstoneMenu(int player, boost::shared_ptr<Inventory> inventory, Level* level, int x, int y,
+                                       int z)
+{
+    RepairingMenuInitData* data = new RepairingMenuInitData();
+    data->inventory = inventory;
+    data->level = level;
+    data->x = x;
+    data->y = y;
+    data->z = z;
+    data->player = player;
+    data->splitscreen = GetLocalPlayerCount() > 1;
+    return gConsoleUIController.NavigateToScene(player, EUIScene_GrindstoneMenu, data, EUILayer_Scene,
+                                                EUIGroup_PlayerDefault);
+}
+
+bool CMinecraftApp::LoadCartographyMenu(int player, boost::shared_ptr<Inventory> inventory, Level* level, int x,
+                                        int y, int z)
+{
+    RepairingMenuInitData* data = new RepairingMenuInitData();
+    data->inventory = inventory;
+    data->level = level;
+    data->x = x;
+    data->y = y;
+    data->z = z;
+    data->player = player;
+    data->splitscreen = GetLocalPlayerCount() > 1;
+    return gConsoleUIController.NavigateToScene(player, EUIScene_CartographyMenu, data, EUILayer_Scene,
+                                                EUIGroup_PlayerDefault);
+}
+#endif
 bool CMinecraftApp::LoadFireworksMenu(int player, boost::shared_ptr<LocalPlayer> localPlayer, int x, int y, int z)
 {
     ClassicCraftingMenuInitData* data = new ClassicCraftingMenuInitData();
@@ -2709,12 +2798,16 @@ bool CMinecraftApp::LoadBeaconMenu(int player, boost::shared_ptr<Inventory> inve
     return gConsoleUIController.NavigateToScene(player, EUIScene_BeaconMenu, data, EUILayer_Scene,
                                                 EUIGroup_PlayerDefault);
 }
-bool CMinecraftApp::LoadWritingBookMenu(int player, not_null_ptr<ItemInstance> item, bool signing)
+bool CMinecraftApp::LoadWritingBookMenu(int player, not_null_ptr<ItemInstance> item, bool signing,
+                                        boost::shared_ptr<LecternBlockEntity> lectern)
 {
     WritingBookMenuInitData* data = new WritingBookMenuInitData();
     data->item = item;
     data->player = player;
     data->signing = signing;
+#ifdef MINECRAFT_PC
+    data->lectern = lectern;
+#endif
 
     const bool result = gConsoleUIController.NavigateToScene(player, EUIScene_WritableBookMenu, data, EUILayer_Scene,
                                                              EUIGroup_PlayerDefault);
@@ -3201,7 +3294,7 @@ std::wstring CMinecraftApp::GetSingleActionReplacement(int32_t pad, uint32_t but
 std::wstring CMinecraftApp::GetActionReplacement(int32_t controllerIndex, uint8_t actionMask)
 {
 #ifdef MINECRAFT_PC
-    if (PcInputGlyphSet() == ePcGlyphSet_Keyboard && controllerIndex == gProfile->GetPrimaryPad())
+    if (PcInputGlyphSetOfPlayer(controllerIndex) == ePcGlyphSet_Keyboard && controllerIndex == gProfile->GetPrimaryPad())
     {
         std::wstring markup;
         if (PcKeyActionMarkup(actionMask, gApp.GetLocalPlayerCount() > 1 ? 20 : 30, &markup))
@@ -3551,6 +3644,26 @@ uint8_t CMinecraftApp::GetResetEnd()
 {
     return mResetEnd;
 }
+#ifdef MINECRAFT_PC
+void CMinecraftApp::SetNewWorldSize(int xzSize, int hellScale, bool useMoat)
+{
+    mNewWorldSize = xzSize;
+    mNewHellScale = hellScale;
+    mNewWorldSizeUsesMoat = useMoat;
+}
+int CMinecraftApp::GetNewWorldSize() const
+{
+    return mNewWorldSize;
+}
+int CMinecraftApp::GetNewHellScale() const
+{
+    return mNewHellScale;
+}
+bool CMinecraftApp::GetNewWorldSizeUsesMoat() const
+{
+    return mNewWorldSizeUsesMoat;
+}
+#endif
 uint32_t CMinecraftApp::CanRecordStatsAndAchievements(Stat* stat, arrayWithLength<unsigned char> players)
 {
     (void)players;
@@ -3771,6 +3884,17 @@ void CMinecraftApp::ParseImageTextData(const unsigned char* image, unsigned int 
             if (cursor < end)
                 ++cursor;
         }
+        else if (std::strcmp(key, "PC_OPTIONS") == 0)
+        {
+            char buf[12];
+            std::memset(buf, 0, sizeof(buf));
+            unsigned int len = 0;
+            while (*cursor != '\0' && cursor < end && len < 8U)
+                buf[len++] = *cursor++;
+            data->pcOptions = (unsigned int)std::strtoul(buf, NULL, 16);
+            if (cursor < end)
+                ++cursor;
+        }
     }
 }
 void CMinecraftApp::GetImageTextData(const unsigned char* image, unsigned int size, PngTagData* data)
@@ -3848,6 +3972,14 @@ unsigned int CMinecraftApp::CreateImageTextData(unsigned char* image, const PngT
         length += 10;
         std::sprintf(output + length, "%x", data->numLoads);
         length += static_cast<unsigned int>(std::strlen(output + length)) + 1;
+    }
+
+    if (data->pcOptions != 0)
+    {
+        std::strcpy(output + length, "PC_OPTIONS");
+        length += 11;
+        std::sprintf(output + length, "%x", data->pcOptions);
+        length += (unsigned int)std::strlen(output + length) + 1;
     }
 
     return length - 1;
@@ -3952,6 +4084,16 @@ std::wstring CMinecraftApp::getEntityName(uint64_t entityType, int32_t auxValue)
         return L10N::GetString(IDS_SHULKER);
     if (entityType == EntityType::POLAR_BEAR)
         return L10N::GetString(IDS_POLARBEAR);
+#ifdef MINECRAFT_PC
+    if (entityType == EntityType::PANDA)
+        return L10N::GetString(IDS_PANDA);
+    if (entityType == EntityType::PILLAGER)
+        return L10N::GetString(IDS_PILLAGER);
+    if (entityType == EntityType::RAVAGER)
+        return L10N::GetString(IDS_RAVAGER);
+    if (entityType == EntityType::WANDERING_TRADER)
+        return L10N::GetString(IDS_WANDERING_TRADER);
+#endif
     if (entityType == EntityType::RABBIT)
         return L10N::GetString(IDS_RABBIT);
     if (entityType == EntityType::ELDER_GUARDIAN)

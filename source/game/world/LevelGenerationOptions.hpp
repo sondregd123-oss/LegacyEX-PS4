@@ -81,6 +81,9 @@ public:
     std::wstring getBaseSavePath();
     bool isGameModeLobby();
     unsigned int getMapSize() const;
+#ifdef MINECRAFT_PC
+    bool PcBaseSaveAvailable();
+#endif
     void setGrSource(GameRulesSource* source);
     void setRequiresTexturePack(bool required);
     void setTexturePackId(unsigned int id);

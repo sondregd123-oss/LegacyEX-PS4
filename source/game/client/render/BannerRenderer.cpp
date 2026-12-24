@@ -6,7 +6,9 @@
 #include "game/client/render/BannerModel.hpp"
 #include "game/client/render/ModelDefinition.hpp"
 #include "game/client/render/ModelPartSkin.hpp"
+#include "game/client/render/BlockEntityRenderDispatcher.hpp"
 #include "game/client/render/Renderer.hpp"
+#include "game/client/render/Textures.hpp"
 #include "game/core/BannerPattern.hpp"
 #include "game/core/ColourTable.hpp"
 #include "game/core/DyeColor.hpp"
@@ -21,6 +23,9 @@ static ResourceLocation* BANNER_LOCATION = new ResourceLocation(TN_ITEM_BANNER_B
 static int BANNER_PATTERN_TEXTURES[2] = {146, 147};
 static ResourceLocation* BANNER_PATTERN_LOCATION = new ResourceLocation(
     arrayWithLength<int>(BANNER_PATTERN_TEXTURES, 2));
+#ifdef MINECRAFT_PC
+static ResourceLocation* ILLAGER_BANNER_LOCATION = new ResourceLocation(std::wstring(L"item/banner/banner_pattern_illager"));
+#endif
 
 BannerRenderer::BannerRenderer() : BlockEntityRenderer()
 {
@@ -139,6 +144,9 @@ void BannerRenderer::render(boost::shared_ptr<BlockEntity> blockEntity, double x
         GlStateManager::translatef(0.0F, -0.3125F, -0.4375F);
         mModel->mPole->mShow = false;
     }
+#ifdef MINECRAFT_PC
+    mModel->mLongPole->mShow = false;
+#endif
 
     if (bTranslucent)
     {
@@ -150,6 +158,19 @@ void BannerRenderer::render(boost::shared_ptr<BlockEntity> blockEntity, double x
     mModel->mFlag->mXRot = (-0.0125F + 0.01F * cosf(phase * 3.1415927F * 0.02F)) * 3.1415927F;
     GlStateManager::enableRescaleNormal();
 
+#ifdef MINECRAFT_PC
+    if (hasTexture(blockEntity) && boost::static_pointer_cast<BannerBlockEntity>(blockEntity)->getType() != 0)
+    {
+        if (mDispatcher->mTextures != NULL)
+            mDispatcher->mTextures->bindTexture(ILLAGER_BANNER_LOCATION);
+        GlStateManager::pushMatrix();
+        GlStateManager::scalef(scale, -scale, -scale);
+        mModel->render();
+        GlStateManager::popMatrix();
+        gRenderer->TextureBind(1, -1);
+    }
+    else
+#endif
     if (hasTexture(blockEntity))
     {
         bindTexture(BANNER_LOCATION);
@@ -174,3 +195,26 @@ void BannerRenderer::render(boost::shared_ptr<BlockEntity> blockEntity, double x
     GlStateManager::color4f(1.0F, 1.0F, 1.0F, 1.0F);
     GlStateManager::popMatrix();
 }
+
+#ifdef MINECRAFT_PC
+void BannerRenderer::renderIllagerBanner(double x, double y, double z, bool bTranslucent, float alpha, bool longPole)
+{
+    GlStateManager::pushMatrix();
+    GlStateManager::translatef((float)x + 0.5F, (float)y + 0.5F, (float)z + 0.5F);
+    GlStateManager::rotatef(-0.0F, 0.0F, 1.0F, 0.0F);
+    if (bTranslucent)
+        GlStateManager::color4f(1.0F, 1.0F, 1.0F, alpha);
+    GlStateManager::enableRescaleNormal();
+    if (mDispatcher->mTextures != NULL)
+        mDispatcher->mTextures->bindTexture(ILLAGER_BANNER_LOCATION);
+    GlStateManager::pushMatrix();
+    GlStateManager::scalef(0.6666667F, -0.6666667F, -0.6666667F);
+    mModel->mPole->mShow = !longPole;
+    mModel->mLongPole->mShow = longPole;
+    mModel->render();
+    GlStateManager::popMatrix();
+    gRenderer->TextureBind(1, -1);
+    GlStateManager::color4f(1.0F, 1.0F, 1.0F, 1.0F);
+    GlStateManager::popMatrix();
+}
+#endif

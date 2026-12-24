@@ -1,4 +1,7 @@
 #include "game/entity/projectile/Projectile.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/core/EntityType.hpp"
 
 #include "game/core/GameMode.hpp"
@@ -47,5 +50,16 @@ bool Projectile::onHit(const HitResult* result)
         BlockPos pos = result->getBlockPos();
         mLevel->explode(boost::shared_ptr<Entity>(), pos.x, pos.y, pos.z, 2.0f, false, true, false, false, false, 0.0f);
     }
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled() && result->mType == HitResult::BLOCK)
+    {
+        const BlockPos& hitPos = result->getBlockPos();
+        Block* hitBlock = mLevel->getBlock(hitPos);
+        if (hitBlock->isProjectileSensitive())
+        {
+            hitBlock->onProjectileHit(mLevel, hitPos);
+        }
+    }
+#endif
     return false;
 }

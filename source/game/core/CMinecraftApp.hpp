@@ -48,6 +48,7 @@ class Inventory;
 class Container;
 class Merchant;
 class SignBlockEntity;
+class LecternBlockEntity;
 class MinecartHopper;
 class AbstractHorse;
 class ItemInstance;
@@ -103,8 +104,10 @@ enum eGameHostOption
     eGameHostOption_NaturalRegeneration = 0x1d,
     eGameHostOption_DoDaylightCycle = 0x1e,
     eGameHostOption_MiniGame = 0x1f,
-    eGameHostOption_All = 0x20
+    eGameHostOption_ImmediateRespawn = 0x20,
+    eGameHostOption_All = 0x21
 };
+const unsigned int PC_OPTION_SWORD_BLOCKING = 1;
 enum eXuiServerAction
 {
     eXuiServerAction_Idle = 0,
@@ -362,6 +365,7 @@ public:
         unsigned int extraData;
         unsigned int exploredChunks[5];
         unsigned int numLoads;
+        unsigned int pcOptions;
 
         PngTagData();
     };
@@ -403,6 +407,10 @@ public:
     void SetXuiServerAction(int player, eXuiServerAction action, void* param);
     uint32_t GetGameHostOption(unsigned int options, eGameHostOption option);
     uint32_t GetGameHostOption(eGameHostOption option);
+#ifdef MINECRAFT_PC
+    bool GetSwordBlocking();
+    void SetSwordBlocking(bool on);
+#endif
     uint32_t GetOptionsCallbackStatus(int32_t player);
     void UpdateTime();
     int GetLocalPlayerCount();
@@ -494,6 +502,12 @@ public:
     bool LoadTrapMenu(int player, boost::shared_ptr<Container> inventory, boost::shared_ptr<Container> container);
     bool LoadCrafting2x2Menu(int player, boost::shared_ptr<LocalPlayer> localPlayer);
     bool LoadCrafting3x3Menu(int player, boost::shared_ptr<LocalPlayer> localPlayer, int x, int y, int z);
+#ifdef MINECRAFT_PC
+    bool LoadLoomMenu(int player, boost::shared_ptr<LocalPlayer> localPlayer, int x, int y, int z);
+    bool LoadStonecutterMenu(int player, boost::shared_ptr<LocalPlayer> localPlayer, int x, int y, int z);
+    bool LoadGrindstoneMenu(int player, boost::shared_ptr<Inventory> inventory, Level* level, int x, int y, int z);
+    bool LoadCartographyMenu(int player, boost::shared_ptr<Inventory> inventory, Level* level, int x, int y, int z);
+#endif
     bool LoadFireworksMenu(int player, boost::shared_ptr<LocalPlayer> localPlayer, int x, int y, int z);
     bool LoadSignEntryMenu(int player, boost::shared_ptr<SignBlockEntity> sign);
     bool LoadRepairingMenu(int player, boost::shared_ptr<Inventory> inventory, Level* level, int x, int y, int z);
@@ -505,7 +519,8 @@ public:
     bool LoadHorseMenu(int player, boost::shared_ptr<Inventory> inventory, boost::shared_ptr<Container> container,
                        boost::shared_ptr<AbstractHorse> horse);
     bool LoadBeaconMenu(int player, boost::shared_ptr<Inventory> inventory, boost::shared_ptr<Container> container);
-    bool LoadWritingBookMenu(int player, not_null_ptr<ItemInstance> item, bool signing);
+    bool LoadWritingBookMenu(int player, not_null_ptr<ItemInstance> item, bool signing,
+                             boost::shared_ptr<LecternBlockEntity> lectern);
     bool IsConsoleChatCensored();
     uint32_t IsUUIDLocal(const std::wstring& uuid);
     bool GetTutorialMode(PlayerUID uid);
@@ -568,6 +583,12 @@ public:
     uint8_t GetResetNether();
     void SetResetEnd(bool reset);
     uint8_t GetResetEnd();
+#ifdef MINECRAFT_PC
+    void SetNewWorldSize(int xzSize, int hellScale, bool useMoat);
+    int GetNewWorldSize() const;
+    int GetNewHellScale() const;
+    bool GetNewWorldSizeUsesMoat() const;
+#endif
     uint32_t CanRecordStatsAndAchievements(Stat* stat, arrayWithLength<unsigned char> players);
     void SetBaseSaveName(const std::wstring& name);
     void SetCurrentImageTextData(const PngTagData* data);
@@ -764,9 +785,9 @@ public:
 private:
     unsigned char mUnusedPlayerInfoByte;
 #ifdef MINECRAFT_PC
-    unsigned char mPlayerIds[25];
-    unsigned int mPlayerPrivileges[25];
-    unsigned char mPlayerGameTypes[25];
+    unsigned char mPlayerIds[65];
+    unsigned int mPlayerPrivileges[65];
+    unsigned char mPlayerGameTypes[65];
 #else
     unsigned char mPlayerIds[8];
     unsigned int mPlayerPrivileges[8];
@@ -793,6 +814,11 @@ private:
     boost::unordered_map<unsigned int, _SkinAdjustments> mSkinAdjustments;
     bool mResetNether;
     bool mResetEnd;
+#ifdef MINECRAFT_PC
+    int mNewWorldSize;
+    int mNewHellScale;
+    bool mNewWorldSizeUsesMoat;
+#endif
     unsigned int mRequiredTexturePackID;
     unsigned int mOptionsCallbackStatus[4];
     boost::unordered_map<int, std::wstring> mLocaleToString;

@@ -47,10 +47,12 @@ uniform vec4 uMask4;
 uniform vec4 uMask5;
 uniform vec4 uMask6;
 uniform vec4 uMask7;
-vec3 Layer(vec3 colour, sampler2D layer, vec4 tint)
+// LegacyEX: as the game's own PIXEL_DEFAULT, each layer drawn over the ones below it, alpha included (a layer
+// may cover a part of the model the skin leaves empty)
+vec4 OverLayer(vec4 below, sampler2D layer, vec4 tint)
 {
-    vec4 sampled = textureLod(layer, vUv, 0.0);
-    return (sampled.rgb * tint.rgb - colour) * sampled.a + colour;
+    vec4 above = textureLod(layer, vUv, 0.0) * tint;
+    return vec4(mix(below.rgb, above.rgb, above.a), above.a + below.a * (1.0 - above.a));
 }
 vec3 MaskStep(vec3 mask, vec2 scaled, vec2 inverseSize, vec4 data)
 {
@@ -66,14 +68,14 @@ void main()
     vec4 base = textureLod(uLayer0, vUv, 0.0);
     if (uMode == 0)
     {
-        vec3 colour = base.rgb * uColour0.rgb;
+        vec4 colour = base * uColour0;
         if (uLayers > 1)
-            colour = Layer(colour, uLayer1, uColour1);
+            colour = OverLayer(colour, uLayer1, uColour1);
         if (uLayers > 2)
-            colour = Layer(colour, uLayer2, uColour2);
+            colour = OverLayer(colour, uLayer2, uColour2);
         if (uLayers > 3)
-            colour = Layer(colour, uLayer3, uColour3);
-        oColour = vec4(colour, base.a);
+            colour = OverLayer(colour, uLayer3, uColour3);
+        oColour = colour;
     }
     else if (uMode == 1)
     {
@@ -102,18 +104,15 @@ void main()
     }
     else if (uMode == 3)
     {
-        vec3 colour = base.rgb * uColour0.rgb;
-        if (((base.a + colour.r) + colour.g) + colour.b == 0.0)
-            oColour = vec4(0.0);
-        else
-            oColour = vec4(colour, base.a);
+        // LegacyEX: this renderer's PIXEL_ENTITY_EMISSIVE_ALPHA: alpha 0 is a hole, any other alpha is how little
+        // the texel glows, and the model is drawn opaque. A pack gets the plain opaque picture.
+        oColour = base.a > 0.0 ? vec4(base.rgb * uColour0.rgb, 1.0) : vec4(0.0);
     }
     else
     {
-        if (base.a == 0.0 || base.a == 1.0)
-            oColour = vec4(0.0);
-        else
-            oColour = vec4(base.rgb * uColour0.rgb, base.a);
+        // LegacyEX: PIXEL_ENTITY_EMISSIVE_ALPHA_ONLY: only what glows, as strongly as it glows
+        float glow = base.a > 0.0 ? 1.0 - base.a : 0.0;
+        oColour = vec4(base.rgb * uColour0.rgb, glow);
     }
 }
 )";
@@ -233,13 +232,15 @@ bool ShaderAlbedoBaker::Bake(const ShaderAlbedoRequest& request, Entry& entry)
     width = width > kMaxSize ? kMaxSize : width;
     height = height > kMaxSize ? kMaxSize : height;
 
-    if (entry.texture == 0 || entry.width != width || entry.height != height)
+    int levels = LevelCount(width, height);
+    if (request.levels > 0 && request.levels < levels)
+        levels = request.levels;
+    if (entry.texture == 0 || entry.width != width || entry.height != height || entry.levels != levels)
     {
         if (entry.texture == 0)
             Gl::GenTextures(1, &entry.texture);
         Gl::ActiveTexture(Gl::TEXTURE0);
         Gl::BindTexture(Gl::TEXTURE_2D, entry.texture);
-        int levels = LevelCount(width, height);
         for (int level = 0; level < levels; ++level)
         {
             int levelWidth = width >> level;
@@ -251,6 +252,7 @@ bool ShaderAlbedoBaker::Bake(const ShaderAlbedoRequest& request, Entry& entry)
         Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MAX_LEVEL, levels - 1);
         entry.width = width;
         entry.height = height;
+        entry.levels = levels;
     }
 
     Gl::BindFramebuffer(Gl::FRAMEBUFFER, mFramebuffer);
@@ -306,7 +308,8 @@ bool ShaderAlbedoBaker::Bake(const ShaderAlbedoRequest& request, Entry& entry)
 
     Gl::ActiveTexture(Gl::TEXTURE0);
     Gl::BindTexture(Gl::TEXTURE_2D, entry.texture);
-    Gl::GenerateMipmap(Gl::TEXTURE_2D);
+    if (levels > 1)
+        Gl::GenerateMipmap(Gl::TEXTURE_2D);
     Gl::BindTexture(Gl::TEXTURE_2D, 0);
     Gl::BindFramebuffer(Gl::FRAMEBUFFER, 0);
     return true;

@@ -4,6 +4,10 @@
 #include <string>
 #include <vector>
 
+#ifdef MINECRAFT_PC
+#include "game/ui/FJ_List.hpp"
+#endif
+
 #include "game/client/audio/SoundEvents.hpp"
 #include "game/core/ClientMasterGameMode.hpp"
 #include "game/core/CTelemetryManager.hpp"
@@ -28,6 +32,7 @@
 #include "game/ui/fuiFile.hpp"
 #include "game/ui/fuiRenderNode.hpp"
 #include "game/client/render/TexturePackRepository.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 #include "game/core/DLCPack.hpp"
 #include "game/client/render/DLCTexturePack.hpp"
 #include "game/core/cCommerce.hpp"
@@ -56,6 +61,10 @@ void UIScene_PauseMenu::Init()
 
     m_buttonList.AddNewMenuButton(L10N::GetString(IDS_RESUME_GAME), 0);
     m_buttonList.AddNewMenuButton(L10N::GetString(IDS_HELP_AND_OPTIONS), 1);
+
+#ifdef MINECRAFT_PC
+    m_buttonList.AddNewMenuButton(L10N::GetString(IDS_LEADERBOARDS), 2);
+#endif
 
     PlayerUID xuid(0);
     gProfile->GetXUID(m_playerId, &xuid, false);
@@ -140,7 +149,22 @@ void UIScene_PauseMenu::Init()
 #endif
         if (primaryPlayer && CGameNetworkManager::sInstance.IsHost())
         {
+#ifdef MINECRAFT_PC
+            if (PcUpdate114Enabled())
+            {
+                TexturePack* selected = minecraft->mTexturePackRepository->getSelected();
+                m_trialTexturePack = selected != TexturePackRepository::defaultTexturePack
+                                     && !static_cast<DLCTexturePack*>(selected)->getDLCInfoParentPack()->hasPurchasedPack();
+                m_saveButtonIsSaveGame =
+                    gApp.GetGameHostOption(eGameHostOption_DisableSaving) != 0 || m_trialTexturePack;
+                m_buttonList.AddNewMenuButton(
+                    L10N::GetString(m_saveButtonIsSaveGame ? IDS_SAVE_GAME : IDS_DISABLE_AUTOSAVE), 5);
+            }
+            else
+                m_buttonList.AddNewMenuButton(L10N::GetString(IDS_SAVE_GAME), 5);
+#else
             m_buttonList.AddNewMenuButton(L10N::GetString(IDS_SAVE_GAME), 5);
+#endif
             if (gApp.HasNoSpaceForSaveQuota())
                 m_buttonList.EnableItem(5, false, true);
         }
@@ -161,6 +185,10 @@ void UIScene_PauseMenu::Init()
         m_buttonList.EnableItem(6, false, true);
         m_buttonList.SetItemOpacity(6, 0.3f, true);
     }
+#ifdef MINECRAFT_PC
+    if (gApp.GetLocalPlayerCount() <= 1)
+        m_buttonList.getFuiRenderNode()->getFuiNode()->asFJ_List()->PcShowAllItems();
+#endif
     if (m_lastIndex >= 0)
         m_buttonList.setCurrentSelection(m_lastIndex, false, true);
 
@@ -168,9 +196,26 @@ void UIScene_PauseMenu::Init()
         gApp.SetXuiServerAction(gProfile->GetPrimaryPad(), eXuiServerAction_PauseServer, reinterpret_cast<void*>(1));
 }
 
+#ifdef MINECRAFT_PC
+void UIScene_PauseMenu::UpdateSaveButtonLabel(bool immediate)
+{
+    if (!PcUpdate114Enabled() || !CGameNetworkManager::sInstance.IsHost() || m_trialTexturePack)
+        return;
+    bool saveGame = gApp.GetGameHostOption(eGameHostOption_DisableSaving) != 0;
+    if (saveGame == m_saveButtonIsSaveGame || gProfile->GetPrimaryPad() != m_playerId
+        || gApp.GetGameHostOption(eGameHostOption_MiniGame) != 0)
+        return;
+    m_saveButtonIsSaveGame = saveGame;
+    m_buttonList.SetItemLabel(5, UIString(L10N::GetString(saveGame ? IDS_SAVE_GAME : IDS_DISABLE_AUTOSAVE)), immediate);
+}
+#endif
+
 void UIScene_PauseMenu::tick()
 {
     UIScene::tick();
+#ifdef MINECRAFT_PC
+    UpdateSaveButtonLabel(false);
+#endif
     if (gConsoleUIController.GetTopScene(m_playerId, EUILayer_Scene, EUIGroup_PlayerDefault) != this)
         return;
     Minecraft* minecraft = Minecraft::GetInstance();
@@ -403,6 +448,10 @@ UIScene_PauseMenu::UIScene_PauseMenu(int sceneType, void*, UILayer* layer) : UIS
 {
     initialiseMovie();
     m_ignoreInput = false;
+#ifdef MINECRAFT_PC
+    m_saveButtonIsSaveGame = true;
+    m_trialTexturePack = false;
+#endif
     m_lastIndex = -1;
     m_unusedValue = 0;
     Minecraft* minecraft = Minecraft::GetInstance();
@@ -877,6 +926,19 @@ int UIScene_PauseMenu::SaveGameDialogReturned(void*, int pad, C4JStorage::EMessa
     return 0;
 }
 
+#ifdef MINECRAFT_PC
+int UIScene_PauseMenu::SaveThenAskAutosaveDialogReturned(void* context, int pad, C4JStorage::EMessageResult result)
+{
+    if (result == C4JStorage::EMessageResult_Decline)
+    {
+        int parameters[2] = {IDS_CONFIRM_CANCEL, (int)IDS_CONFIRM_OK};
+        gConsoleUIController.RequestAlertMessage(IDS_TITLE_ENABLE_AUTOSAVE, (int)IDS_CONFIRM_ENABLE_AUTOSAVE, parameters,
+                                                 2, pad, EnableAutosaveDialogReturned, context, NULL, true);
+    }
+    return 0;
+}
+#endif
+
 int UIScene_PauseMenu::EnableAutosaveDialogReturned(void*, int pad, C4JStorage::EMessageResult result)
 {
     unsigned int disableSaving = 1;
@@ -955,6 +1017,24 @@ void UIScene_PauseMenu::PerformActionSaveGame()
     gStorage->DoesSaveExist(&saveExists);
     saveParameters[0] = IDS_CONFIRM_CANCEL;
     saveParameters[1] = (int)IDS_CONFIRM_OK;
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        if (!m_saveButtonIsSaveGame)
+            gConsoleUIController.RequestAlertMessage(IDS_TITLE_DISABLE_AUTOSAVE, (int)IDS_CONFIRM_DISABLE_AUTOSAVE,
+                                                     saveParameters, 2, m_playerId, DisableAutosaveDialogReturned,
+                                                     reinterpret_cast<void*>(GetCallbackUniqueId()), NULL, true);
+        else if (!saveExists)
+            gConsoleUIController.RequestAlertMessage(IDS_TITLE_ENABLE_AUTOSAVE, (int)IDS_CONFIRM_ENABLE_AUTOSAVE,
+                                                     saveParameters, 2, m_playerId, EnableAutosaveDialogReturned,
+                                                     reinterpret_cast<void*>(GetCallbackUniqueId()), NULL, true);
+        else
+            gConsoleUIController.RequestAlertMessage(IDS_TITLE_SAVE_GAME, (int)IDS_CONFIRM_SAVE_GAME, saveParameters,
+                                                     2, m_playerId, SaveThenAskAutosaveDialogReturned,
+                                                     reinterpret_cast<void*>(GetCallbackUniqueId()), NULL, true);
+        return;
+    }
+#endif
     if (saveExists)
     {
         gConsoleUIController.RequestAlertMessage(IDS_TITLE_SAVE_GAME, (int)IDS_CONFIRM_SAVE_GAME, saveParameters, 2,

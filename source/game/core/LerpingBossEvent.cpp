@@ -13,6 +13,9 @@ LerpingBossEvent::LerpingBossEvent(boost::shared_ptr<ClientboundBossEventPacket>
     setDarkenScreen(packet->shouldDarkenScreen());
     setPlayBossMusic(packet->shouldPlayMusic());
     setCreateWorldFog(packet->shouldCreateWorldFog());
+#ifdef MINECRAFT_PC
+    setNameValue(packet->getNameValue());
+#endif
 }
 
 float LerpingBossEvent::getPercent()
@@ -39,6 +42,9 @@ void LerpingBossEvent::update(boost::shared_ptr<ClientboundBossEventPacket> pack
 
     case ClientboundBossEventPacket::UPDATE_PROGRESS:
         setPercent(packet->getPercent());
+#ifdef MINECRAFT_PC
+        setNameValue(packet->getNameValue());
+#endif
         break;
 
     case ClientboundBossEventPacket::UPDATE_STYLE:

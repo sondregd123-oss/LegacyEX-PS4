@@ -62,6 +62,9 @@ private:
 public:
     int mSelectedLine;
     std::wstring mMessages[4];
+#ifdef MINECRAFT_PC
+    int mWoodType;
+#endif
 
 private:
     int mUniqueId;

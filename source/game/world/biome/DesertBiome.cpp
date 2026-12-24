@@ -1,5 +1,8 @@
 #include "game/world/biome/DesertBiome.hpp"
 #include "game/core/EntityType.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 #include <vector>
 
@@ -19,6 +22,10 @@ DesertBiome::DesertBiome(EBiomeIDs biomeId, BiomeProperties* properties) : Biome
     mCreatures.push_back(new MobSpawnerData(4, EntityType::RABBIT, 2, 3));
     mChickens.clear();
     mWolves.clear();
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        mMonsters.push_back(new MobSpawnerData(100, EntityType::PILLAGER_PATROL, 2, 5));
+#endif
 
     mTopBlock = BlockPair(BlockId::SAND,
                           Blocks::sand->convertBlockStateToLegacyData(Blocks::sand->defaultBlockState()));

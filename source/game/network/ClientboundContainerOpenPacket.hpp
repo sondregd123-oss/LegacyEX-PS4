@@ -63,6 +63,15 @@ public:
     static const int REPAIR_TABLE = 19;
     static const int TRAP = 20;
     static const int SHULKER_BOX = 21;
+#ifdef MINECRAFT_PC
+    static const int LOOM = 23;
+    static const int STONECUTTER = 24;
+    static const int BARREL = 25;
+    static const int CARTOGRAPHY_TABLE = 26;
+    static const int GRINDSTONE = 27;
+    static const int BLAST_FURNACE = 28;
+    static const int SMOKER = 29;
+#endif
 
 private:
     int mContainerId;

@@ -18,6 +18,9 @@ public:
     ModelPartSkin* mFlag;
     ModelPartSkin* mPole;
     ModelPartSkin* mBar;
+#ifdef MINECRAFT_PC
+    ModelPartSkin* mLongPole;
+#endif
 };
 
 #endif

@@ -142,6 +142,13 @@ public:
 #ifdef MINECRAFT_PC
     void SendViewDistance();
     static void SendViewDistanceToAll();
+    static void PcReportMissingMap();
+    static void PcShowMissingMapMessage();
+    static const std::wstring NATIVE_STRUCTURES_PACKET;
+    void applyNativeStructures(Level* level);
+    bool m_nativeStructures;
+    static const std::wstring SWORD_BLOCKING_PACKET;
+    static boost::shared_ptr<Packet> makeSwordBlockingPacket(bool on);
 #endif
     virtual void handleAddPlayer(boost::shared_ptr<ClientboundAddPlayerPacket> packet);
     virtual void handleTeleportEntity(boost::shared_ptr<ClientboundTeleportEntityPacket> packet);

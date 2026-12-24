@@ -26,6 +26,9 @@ public:
     virtual void addAdditionalSaveData(DataOutputStream* output);
     virtual void readAdditionalSaveData(DataInputStream* input, StructureManager* structureManager);
     virtual EStructurePiece GetType();
+#ifdef MINECRAFT_PC
+    virtual int getInsideYOffset() { return mHeight; }
+#endif
 
 private:
     Rotation* mRotation;

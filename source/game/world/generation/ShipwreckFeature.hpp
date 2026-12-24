@@ -29,6 +29,9 @@ public:
 
         void create(Level* level, GenericOverworldLevelSource* source, Random& random, int chunkX, int chunkZ);
         virtual EStructureStart GetType();
+#ifdef MINECRAFT_PC
+        virtual int getInsideMargin() { return 8; }
+#endif
         static StructureStart* Create();
     };
 

@@ -25,7 +25,9 @@ public:
         eArmPose_Item = 1,
         eArmPose_Block = 2,
         eArmPose_BowAndArrow = 3,
-        eArmPose_ThrowSpear = 4
+        eArmPose_ThrowSpear = 4,
+        eArmPose_CrossbowCharge = 5,
+        eArmPose_CrossbowHold = 6
     };
 
     enum animbits

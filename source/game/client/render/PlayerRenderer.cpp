@@ -1,4 +1,5 @@
 #include "game/client/render/PlayerRenderer.hpp"
+#include "game/item/CrossbowItem.hpp"
 #include "game/core/EntityType.hpp"
 
 #include <cmath>
@@ -116,6 +117,11 @@ void PlayerRenderer::setModelProperties(boost::shared_ptr<Player> player, float 
         if (!mainHandItem->isEmpty())
         {
             mainHandPose = HumanoidModel::eArmPose_Item;
+            if (player->isBlocking() && mainHandItem->getUseAnimation() == UseAnim_block
+                && player->getShieldItem().get() == mainHandItem.get())
+            {
+                mainHandPose = HumanoidModel::eArmPose_Block;
+            }
             if (player->getUseItemRemainingTicks() > 0)
             {
                 int useAnimation = mainHandItem->getUseAnimation();
@@ -142,11 +148,35 @@ void PlayerRenderer::setModelProperties(boost::shared_ptr<Player> player, float 
                     model->mUseItemRemainingTicks = remainingTicks;
                     model->mUseItemProgress = progress;
                 }
+#ifdef MINECRAFT_PC
+                else if (useAnimation == UseAnim_crossbow)
+                {
+                    mainHandPose = CrossbowItem::isCharged(mainHandItem) ? HumanoidModel::eArmPose_CrossbowHold
+                                                                         : HumanoidModel::eArmPose_CrossbowCharge;
+                }
+#endif
             }
+#ifdef MINECRAFT_PC
+            else if (Items::crossbow != NULL)
+            {
+                if (mainHandItem->getItem() == Items::crossbow && CrossbowItem::isCharged(mainHandItem))
+                    mainHandPose = HumanoidModel::eArmPose_CrossbowHold;
+                if (offhandItem->getItem() == Items::crossbow && CrossbowItem::isCharged(offhandItem)
+                    && mainHandItem->getUseAnimation() == UseAnim_none)
+                {
+                    mainHandPose = HumanoidModel::eArmPose_CrossbowHold;
+                }
+            }
+#endif
         }
         if (!offhandItem->isEmpty())
         {
             offhandPose = HumanoidModel::eArmPose_Item;
+            if (player->isBlocking() && offhandItem->getUseAnimation() == UseAnim_block
+                && player->getShieldItem().get() == offhandItem.get())
+            {
+                offhandPose = HumanoidModel::eArmPose_Block;
+            }
             if (player->getUseItemRemainingTicks() > 0)
             {
                 if (offhandItem->getUseAnimation() == UseAnim_block)

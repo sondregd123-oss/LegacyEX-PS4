@@ -1,4 +1,7 @@
 #include "game/world/generation/StructureRecipies.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 #include "game/core/DyeColor.hpp"
 #include "game/item/Item.hpp"
@@ -46,12 +49,45 @@ void StructureRecipies::addRecipes(Recipes* recipes)
                              L'S');
     recipes->addShapedRecipe(new ItemInstance(Blocks::furnace), L"sssctg", L"###", L"# #", L"###", L'#',
                              Blocks::cobblestone, L'S');
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        recipes->addShapedRecipe(new ItemInstance(Blocks::fletching_table), L"ssscictg", L"|| ", L"## ", L"## ", L'|',
+                                 Items::flint, L'#', Blocks::planks, L'S');
+        recipes->addShapedRecipe(new ItemInstance(Blocks::smithing_table), L"ssscictg", L"|| ", L"## ", L"## ", L'|',
+                                 Items::ironIngot, L'#', Blocks::planks, L'S');
+        recipes->addShapedRecipe(new ItemInstance(Blocks::cartography_table), L"ssscictg", L"||", L"##", L"##", L'|',
+                                 Items::paper, L'#', Blocks::planks, L'S');
+    }
+#endif
     recipes->addShapedRecipe(new ItemInstance(Blocks::chest), L"sssctg", L"###", L"# #", L"###", L'#', Blocks::planks,
                              L'S');
     recipes->addShapelessRecipe(new ItemInstance(Blocks::trapped_chest), L"sttg", Blocks::chest, Blocks::tripwire_hook,
                                 L'S');
     recipes->addShapedRecipe(new ItemInstance(Blocks::ender_chest), L"sssctcig", L"###", L"#E#", L"###", L'#',
                              Blocks::obsidian, L'E', Items::enderEye, L'S');
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        recipes->addShapedRecipe(new ItemInstance(Blocks::barrel), L"ssscictg", L"#-#", L"# #", L"#-#", L'#',
+                                 Items::stick, L'-', Blocks::wooden_slab, L'S');
+        Block* logs[] = {Blocks::log, Blocks::log2, Blocks::wood};
+        for (int i = 0; i < 3; i++)
+        {
+            recipes->addShapedRecipe(new ItemInstance(Blocks::campfire), L"ssscictczg", L" | ", L"|C|", L"###", L'|',
+                                     Items::stick, L'#', logs[i], L'C', new ItemInstance(Items::coal, 1, -1), L'S');
+        }
+        Block* strippedLogs[] = {Blocks::stripped_log_acacia, Blocks::stripped_log_birch,
+                                 Blocks::stripped_log_dark_oak, Blocks::stripped_log_jungle,
+                                 Blocks::stripped_log_oak, Blocks::stripped_log_spruce};
+        for (int i = 0; i < 6; i++)
+        {
+            recipes->addShapedRecipe(new ItemInstance(Blocks::campfire), L"sssciczczg", L" | ", L"|C|", L"###", L'|',
+                                     Items::stick, L'#', new ItemInstance(strippedLogs[i], 1), L'C',
+                                     new ItemInstance(Items::coal, 1, -1), L'S');
+        }
+    }
+#endif
     recipes->addShapedRecipe(new ItemInstance(Blocks::stonebrick, 4), L"ssczg", L"##", L"##", L'#',
                              new ItemInstance(Blocks::stone, 1, StoneBlock::Variant::STONE->getData()), L'S');
     recipes->addShapedRecipe(

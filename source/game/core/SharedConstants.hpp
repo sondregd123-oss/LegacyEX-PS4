@@ -11,6 +11,7 @@ public:
 
     static const std::wstring VERSION_STRING;
     static const std::wstring DATA_VERSION_TAG;
+    static int getDataVersion();
 
     static std::wstring ALLOWED_CHARACTERS;
 

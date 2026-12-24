@@ -1,6 +1,7 @@
 #include "game/world/chunk/OldChunkStorage.hpp"
 #ifdef MINECRAFT_PC
 #include "platform/pc/PcModContent.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 #endif
 #include "game/world/block/BlockId.hpp"
 
@@ -170,6 +171,9 @@ boost::shared_ptr<Entity> OldChunkStorage::loadAndAddEntity(CompoundTag* tag, Le
         return boost::shared_ptr<Entity>();
 
     chunk->addEntity(entity);
+#ifdef MINECRAFT_PC
+    entity->onLoadedFromSave();
+#endif
     if (tag->contains(Entity::RIDING_TAG, Tag::TAG_LIST))
     {
         ListTag* passengers = tag->getList(Entity::RIDING_TAG, Tag::TAG_COMPOUND);
@@ -361,7 +365,17 @@ bool OldChunkStorage::saveEntities(LevelChunk* chunk, Level* level, CompoundTag*
 
 void OldChunkStorage::save(LevelChunk* chunk, Level* level, DataOutputStream* stream)
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        stream->writeShort(13);
+        stream->writeShort(1024);
+    }
+    else
+        stream->writeShort(12);
+#else
     stream->writeShort(12);
+#endif
     stream->writeInt(chunk->x);
     stream->writeInt(chunk->z);
     stream->writeLong(level->getGameTime());
@@ -421,6 +435,28 @@ void OldChunkStorage::save(LevelChunk* chunk, Level* level, DataOutputStream* st
         delete ticks;
     }
     PIXEndNamedEvent();
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        ListTag* areaTags = new ListTag();
+        std::vector<BoundingBox> areas = chunk->getSpawnAreas(LevelChunk::SPAWN_AREA_PILLAGER_OUTPOST);
+        for (size_t i = 0; i < areas.size(); ++i)
+        {
+            CompoundTag* areaTag = new CompoundTag();
+            areaTag->putInt(L"type", LevelChunk::SPAWN_AREA_PILLAGER_OUTPOST);
+            arrayWithLength<int> values(6, false);
+            values[0] = areas[i].x0;
+            values[1] = areas[i].y0;
+            values[2] = areas[i].z0;
+            values[3] = areas[i].x1;
+            values[4] = areas[i].y1;
+            values[5] = areas[i].z1;
+            areaTag->putIntArray(L"bb", values);
+            areaTags->add(areaTag);
+        }
+        tag->put(L"SpawnAreas", areaTags);
+    }
+#endif
     NbtIo::write(tag, stream);
     delete tag;
     PIXEndNamedEvent();
@@ -514,6 +550,9 @@ LevelChunk* OldChunkStorage::load(Level* level, DataInputStream* stream, DataFix
 {
     PIXBeginNamedEvent(0.0f, "Loading chunk");
     int version = stream->readShort();
+    int dataVersion = -1;
+    if (version >= 13)
+        dataVersion = stream->readShort();
     int x = stream->readInt();
     int z = stream->readInt();
     stream->readLong();
@@ -557,7 +596,7 @@ LevelChunk* OldChunkStorage::load(Level* level, DataInputStream* stream, DataFix
         chunk->mChunkFlags = flags;
     stream->readFully(chunk->mBiomes);
     chunk->updateBiomePresentFlags();
-    CompoundTag* tag = fixer->updateData(DataFixTypes::eDataFixTypes_Chunk, NbtIo::read(stream));
+    CompoundTag* tag = fixer->updateData(DataFixTypes::eDataFixTypes_Chunk, NbtIo::read(stream), dataVersion);
     PIXBeginNamedEvent(0.0f, "Load entities");
     loadEntities(chunk, level, tag);
     PIXEndNamedEvent();
@@ -584,6 +623,26 @@ LevelChunk* OldChunkStorage::load(Level* level, DataInputStream* stream, DataFix
         }
         PIXEndNamedEvent();
     }
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled() && tag->contains(L"SpawnAreas"))
+    {
+        ListTag* areaTags = tag->getList(L"SpawnAreas", Tag::TAG_COMPOUND);
+        if (areaTags != NULL)
+        {
+            int count = areaTags->size() > 25 ? 25 : areaTags->size();
+            for (int i = 0; i < count; ++i)
+            {
+                CompoundTag* areaTag = areaTags->getCompound(i);
+                int type = areaTag->getInt(L"type");
+                arrayWithLength<int> values = areaTag->getIntArray(L"bb");
+                if (values.length < 6)
+                    continue;
+                chunk->addSpawnArea(BoundingBox(values[0], values[1], values[2], values[3], values[4], values[5]),
+                                    type);
+            }
+        }
+    }
+#endif
     delete tag;
     PIXEndNamedEvent();
     return chunk;

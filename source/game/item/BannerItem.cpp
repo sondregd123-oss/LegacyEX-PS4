@@ -115,6 +115,10 @@ InteractionResult::EInteractionResult BannerItem::useOn(boost::shared_ptr<Player
 
 std::wstring BannerItem::getName(not_null_ptr<ItemInstance> itemInstance)
 {
+#ifdef MINECRAFT_PC
+    if (getBannerType(itemInstance) == 1)
+        return L10N::GetString(IDS_ILLAGER_BANNER);
+#endif
     const DyeColor* color = getColor(itemInstance);
     int nameId = BannerPattern::BASE->getDisplayName(color->getBlockData());
     return L10N::GetString(nameId);
@@ -160,6 +164,29 @@ ItemInstance* BannerItem::makeBanner(const DyeColor* color, ListTag* patterns)
     }
     return item;
 }
+
+#ifdef MINECRAFT_PC
+ItemInstance* BannerItem::makeBanner(const DyeColor* color, ListTag* patterns, bool ominous)
+{
+    ItemInstance* item = makeBanner(color, patterns);
+    if (ominous)
+        static_cast<CompoundTag*>(item->getOrCreateTagElement(BLOCK_ENTITY_TAG))->putInt(BannerBlockEntity::TAG_TYPE, 1);
+    return item;
+}
+
+int BannerItem::getBannerType(const not_null_ptr<ItemInstance>& itemInstance)
+{
+    CompoundTag* tag = static_cast<CompoundTag*>(itemInstance->getTagElement(BLOCK_ENTITY_TAG));
+    if (tag == NULL || !tag->contains(BannerBlockEntity::TAG_TYPE))
+        return 0;
+    return tag->getInt(BannerBlockEntity::TAG_TYPE);
+}
+
+bool BannerItem::isPlainBanner(const not_null_ptr<ItemInstance>& itemInstance)
+{
+    return itemInstance->getItem() == Items::banner && getBannerType(itemInstance) == 0;
+}
+#endif
 
 int BannerItem::getColor(not_null_ptr<ItemInstance> itemInstance, int layer)
 {

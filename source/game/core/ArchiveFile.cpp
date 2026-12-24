@@ -13,6 +13,8 @@
 #include <sys/stat.h>
 #include <cwctype>
 #include "platform/pc/PcMods.hpp"
+#include "platform/pc/PcPaths.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 #endif
 
 char* wstringtofilename(const std::wstring& path, char (&filename)[256]);
@@ -98,6 +100,7 @@ void ArchiveFile::_readModFiles()
     char path[256];
     std::vector<PcModArchiveFile> files;
     PcModsArchiveFiles(wstringtofilename(getPath(), path), &files);
+    PcUpdate114ArchiveFiles(PcContentRelativePath(path), &files);
     for (size_t i = 0; i < files.size(); ++i)
     {
         _ModFile entry;

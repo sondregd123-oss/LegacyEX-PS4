@@ -2,6 +2,7 @@
 #ifndef PLATFORM_PC_SHADERPACK_SHADERPACKMANAGER_HPP
 #define PLATFORM_PC_SHADERPACK_SHADERPACKMANAGER_HPP
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <vector>
@@ -49,6 +50,10 @@ public:
     ShaderMacros StandardMacros() const;
     int GlVersion() const { return mGlVersion; }
     int GlslVersion() const { return mGlslVersion; }
+    bool HasGlExtension(const char* name) const
+    {
+        return std::find(mGlExtensions.begin(), mGlExtensions.end(), name) != mGlExtensions.end();
+    }
     static std::string LocaleCode();
 
 private:

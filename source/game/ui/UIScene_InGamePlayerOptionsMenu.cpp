@@ -172,6 +172,10 @@ UIScene_InGamePlayerOptionsMenu::UIScene_InGamePlayerOptionsMenu(int sceneType, 
     }
 
     int playerColour = gApp.GetPlayerColour(m_smallId);
+#ifdef MINECRAFT_PC
+    if (playerColour >= 8)
+        playerColour = playerColour % 8;
+#endif
     static_cast<FJ_InGamePlayerOptions*>(m_movie->getRootNode()->getFuiNode())->SetPlayerIcon(playerColour);
     resetCheatCheckboxes();
     addTimer(0, 100);
@@ -385,6 +389,10 @@ void UIScene_InGamePlayerOptionsMenu::handleReload()
     }
 
     int playerColour = gApp.GetPlayerColour(m_smallId);
+#ifdef MINECRAFT_PC
+    if (playerColour >= 8)
+        playerColour = playerColour % 8;
+#endif
     static_cast<FJ_InGamePlayerOptions*>(m_movie->getRootNode()->getFuiNode())->SetPlayerIcon(playerColour);
     static_cast<FJ_InGamePlayerOptions*>(m_movie->getRootNode()->getFuiNode())->InitMenu();
     gConsoleUIController.TouchBoxRebuild(this);

@@ -106,6 +106,10 @@ InteractionResult::EInteractionResult BlockItem::useOn(boost::shared_ptr<Player>
     }
 
     boost::shared_ptr<Player> soundPlayer = player;
+#ifdef MINECRAFT_PC
+    if (Blocks::scaffolding != NULL && mBlock == Blocks::scaffolding)
+        soundPlayer.reset();
+#endif
     if (mBlock == Blocks::beacon)
     {
         soundPlayer.reset();

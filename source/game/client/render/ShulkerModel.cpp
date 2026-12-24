@@ -4,6 +4,9 @@
 #include "game/core/Minecraft.hpp"
 #include "game/core/Mth.hpp"
 #include "game/core/Shulker.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 #include <cmath>
 
@@ -89,7 +92,15 @@ void ShulkerModel::render(boost::shared_ptr<Entity>& entity, float limbSwing, fl
                           float netHeadYaw, float headPitch, float scale, bool useDisplayList)
 {
     boost::shared_ptr<Shulker> shulker = boost::static_pointer_cast<Shulker>(entity);
+#ifdef MINECRAFT_PC
+    int colour;
+    if (PcUpdate114Enabled() && !shulker->hasColor())
+        colour = Minecraft::GetInstance()->getColourTable()->getColour(eMinecraftColour_Shulker_Box_Undyed);
+    else
+        colour = Minecraft::GetInstance()->getColourTable()->getColour(shulker->getColor()->getShulkerColor());
+#else
     const int colour = Minecraft::GetInstance()->getColourTable()->getColour(shulker->getColor()->getShulkerColor());
+#endif
     if (mHasOverriddenParts)
     {
         GlStateManager::color3f((float)((colour >> 16) & 0xFF) / 255.0f, (float)((colour >> 8) & 0xFF) / 255.0f,

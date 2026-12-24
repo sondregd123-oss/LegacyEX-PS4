@@ -27,6 +27,15 @@ public:
         static Variant* byData(int data);
 
         static Variant* RED_SANDSTONE;
+#ifdef MINECRAFT_PC
+        static Variant* SMOOTH_RED_SANDSTONE;
+        static Variant* POLISHED_ANDESITE;
+        static Variant* ANDESITE;
+        static Variant* DIORITE;
+        static Variant* POLISHED_DIORITE;
+        static Variant* GRANITE;
+        static Variant* POLISHED_GRANITE;
+#endif
         int getData();
         const MaterialColor* getMaterialColor();
         virtual std::wstring toString() const;

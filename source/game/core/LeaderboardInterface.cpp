@@ -10,8 +10,8 @@ LeaderboardInterface::LeaderboardInterface(LeaderboardManager* pManager) : m_uid
     m_pReadListener = NULL;
     m_eReadType = LeaderboardManager::eReadType_None;
     m_uiNumRows = 0;
-    m_iUserIndex = 0;
-    m_eStatsType = LeaderboardManager::eStatsType_Count;
+    m_iDifficulty = 0;
+    m_eStatsType = LeaderboardManager::eStatsType_UNDEFINED;
     m_uiStartRank = 0;
     m_bRequestPending = false;
     m_bSessionOpen = false;
@@ -43,14 +43,14 @@ bool LeaderboardInterface::callManager()
         switch (m_eReadType)
         {
         case LeaderboardManager::eReadType_Friends:
-            return m_pManager->ReadStats_Friends(m_pReadListener, m_iUserIndex, m_eStatsType, m_uid, m_uiStartRank,
+            return m_pManager->ReadStats_Friends(m_pReadListener, m_iDifficulty, m_eStatsType, m_uid, m_uiStartRank,
                                                  m_uiNumRows);
 
         case LeaderboardManager::eReadType_MyScore:
-            return m_pManager->ReadStats_MyScore(m_pReadListener, m_iUserIndex, m_eStatsType, m_uid, m_uiNumRows);
+            return m_pManager->ReadStats_MyScore(m_pReadListener, m_iDifficulty, m_eStatsType, m_uid, m_uiNumRows);
 
         case LeaderboardManager::eReadType_TopRank:
-            return m_pManager->ReadStats_TopRank(m_pReadListener, m_iUserIndex, m_eStatsType, m_uiStartRank,
+            return m_pManager->ReadStats_TopRank(m_pReadListener, m_iDifficulty, m_eStatsType, m_uiStartRank,
                                                  m_uiNumRows);
 
         default:
@@ -70,12 +70,12 @@ void LeaderboardInterface::tick()
     }
 }
 
-void LeaderboardInterface::ReadStats_Friends(LeaderboardReadListener* pReadListener, int iUserIndex,
+void LeaderboardInterface::ReadStats_Friends(LeaderboardReadListener* pReadListener, int iDifficulty,
                                              LeaderboardManager::EStatsType eStatsType, PlayerUID uid,
                                              unsigned int uiStartRank, unsigned int uiNumRows)
 {
     m_pReadListener = pReadListener;
-    m_iUserIndex = iUserIndex;
+    m_iDifficulty = iDifficulty;
     m_eStatsType = eStatsType;
     m_eReadType = LeaderboardManager::eReadType_Friends;
     m_bRequestPending = true;
@@ -85,12 +85,12 @@ void LeaderboardInterface::ReadStats_Friends(LeaderboardReadListener* pReadListe
     tick();
 }
 
-void LeaderboardInterface::ReadStats_MyScore(LeaderboardReadListener* pReadListener, int iUserIndex,
+void LeaderboardInterface::ReadStats_MyScore(LeaderboardReadListener* pReadListener, int iDifficulty,
                                              LeaderboardManager::EStatsType eStatsType, PlayerUID uid,
                                              unsigned int uiNumRows)
 {
     m_eStatsType = eStatsType;
-    m_iUserIndex = iUserIndex;
+    m_iDifficulty = iDifficulty;
     m_bRequestPending = true;
     m_pReadListener = pReadListener;
     m_eReadType = LeaderboardManager::eReadType_MyScore;
@@ -99,14 +99,14 @@ void LeaderboardInterface::ReadStats_MyScore(LeaderboardReadListener* pReadListe
     tick();
 }
 
-void LeaderboardInterface::ReadStats_TopRank(LeaderboardReadListener* pReadListener, int iUserIndex,
+void LeaderboardInterface::ReadStats_TopRank(LeaderboardReadListener* pReadListener, int iDifficulty,
                                              LeaderboardManager::EStatsType eStatsType, unsigned int uiStartRank,
                                              unsigned int uiNumRows)
 {
     m_eReadType = LeaderboardManager::eReadType_TopRank;
     m_pReadListener = pReadListener;
     m_bRequestPending = true;
-    m_iUserIndex = iUserIndex;
+    m_iDifficulty = iDifficulty;
     m_eStatsType = eStatsType;
     m_uiStartRank = uiStartRank;
     m_uiNumRows = uiNumRows;

@@ -1,6 +1,7 @@
 #include "game/ui/FJ_TradingMenu.hpp"
 
 #include "game/ui/FJ_Event.hpp"
+#include "game/ui/FJ_ExperienceBar.hpp"
 #include "game/ui/FJ_FuiNode.hpp"
 #include "game/ui/FJ_FuiNodeStage.hpp"
 #include "game/ui/FJ_HtmlTextPanel.hpp"
@@ -13,9 +14,17 @@ FJ_TradingMenu::FJ_TradingMenu(fuiRenderNode* renderNode)
     : FJ_Document(renderNode),
       m_scrollRight(0),
       m_scrollLeft(0),
+      m_experienceBar(0),
+      m_request1(0),
+      m_request2(0),
+      m_result(0),
+      m_padlock(0),
+      m_redCross(0),
       m_slotWidth(0),
       m_visibleSlots(0),
-      m_selectorSlot(0)
+      m_selectorSlot(0),
+      m_request1Y(0),
+      m_request2Y(0)
 {
 }
 
@@ -50,6 +59,19 @@ void FJ_TradingMenu::init(FJ_Event* event)
     m_scrollLeft = mainPanel->getChildByName("ScrollLeft");
     static_cast<FJ_ScrollArrowH*>(m_scrollRight)->ChangeState(2);
     static_cast<FJ_ScrollArrowH*>(m_scrollLeft)->ChangeState(0);
+
+    m_experienceBar = mainPanel->getChildByName("ExperienceBar");
+    m_request1 = mainPanel->getChildByName("Request1");
+    m_request2 = mainPanel->getChildByName("Request2");
+    m_result = mainPanel->getChildByName("Result");
+    m_padlock = mainPanel->getChildByName("PadLock");
+    m_redCross = mainPanel->getChildByName("RedCross");
+    if (m_padlock != NULL)
+        m_padlock->setVisible(false);
+    if (m_redCross != NULL)
+        m_redCross->setVisible(false);
+    m_request1Y = static_cast<int>(m_request1->getY());
+    m_request2Y = static_cast<int>(m_request2->getY());
 
     offer->setX(selector->getX() + selector->getWidth());
     offer->setY(selector->getY());
@@ -173,4 +195,49 @@ void FJ_TradingMenu::ShowScrollLeftArrow(bool show)
 int FJ_TradingMenu::getTotalTradingSlots()
 {
     return m_visibleSlots;
+}
+
+bool FJ_TradingMenu::hasExperienceBar()
+{
+    return m_experienceBar != NULL;
+}
+
+void FJ_TradingMenu::SetExperience(float experience, float preview)
+{
+    if (m_experienceBar != NULL)
+        static_cast<FJ_ExperienceBar*>(m_experienceBar)->setProgress(experience, preview);
+}
+
+void FJ_TradingMenu::ShowExperienceBar(bool show)
+{
+    if (m_experienceBar != NULL)
+        static_cast<FJ_ExperienceBar*>(m_experienceBar)->ShowBar(show);
+}
+
+void FJ_TradingMenu::ShowRequest2(bool show)
+{
+    if (m_result == NULL)
+        return;
+    m_request2->setVisible(show);
+    if (!show)
+    {
+        m_request1->setY(m_result->getY());
+    }
+    else
+    {
+        m_request1->setY(static_cast<float>(m_request1Y));
+        m_request2->setY(static_cast<float>(m_request2Y));
+    }
+}
+
+void FJ_TradingMenu::ShowPadlock(bool show)
+{
+    if (m_padlock != NULL)
+        m_padlock->setVisible(show);
+}
+
+void FJ_TradingMenu::ShowRedCross(bool show)
+{
+    if (m_redCross != NULL)
+        m_redCross->setVisible(show);
 }

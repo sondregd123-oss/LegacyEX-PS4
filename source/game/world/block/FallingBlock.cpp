@@ -66,8 +66,12 @@ void FallingBlock::checkSlide(Level* level, const BlockPos& pos)
                 return;
             }
 
+#ifdef MINECRAFT_PC
+            boost::shared_ptr<FallingBlockEntity> entity = createFallingEntity(level, pos);
+#else
             boost::shared_ptr<FallingBlockEntity> entity(new FallingBlockEntity(
                 level, (double)pos.x + 0.5, (double)pos.y, (double)pos.z + 0.5, level->getBlockState(pos)));
+#endif
             falling(entity);
             level->addEntity(entity);
         }
@@ -81,6 +85,14 @@ void FallingBlock::tick(Level* level, const BlockPos& pos, const BlockState* sta
         checkSlide(level, pos);
     }
 }
+
+#ifdef MINECRAFT_PC
+boost::shared_ptr<FallingBlockEntity> FallingBlock::createFallingEntity(Level* level, const BlockPos& pos)
+{
+    return boost::shared_ptr<FallingBlockEntity>(new FallingBlockEntity(
+        level, (double)pos.x + 0.5, (double)pos.y, (double)pos.z + 0.5, level->getBlockState(pos)));
+}
+#endif
 
 void FallingBlock::falling(boost::shared_ptr<FallingBlockEntity> entity)
 {

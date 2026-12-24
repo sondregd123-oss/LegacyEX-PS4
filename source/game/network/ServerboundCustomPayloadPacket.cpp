@@ -16,6 +16,10 @@ const std::wstring ServerboundCustomPayloadPacket::SET_BEACON_PACKET = L"MC|Beac
 const std::wstring ServerboundCustomPayloadPacket::SET_ITEM_NAME_PACKET = L"MC|ItemName";
 const std::wstring ServerboundCustomPayloadPacket::SET_RENAME_ITEM_PACKET = L"MC|RIName";
 const std::wstring ServerboundCustomPayloadPacket::PICK_ITEM_PACKET = L"MC|PickItem";
+#ifdef MINECRAFT_PC
+const std::wstring ServerboundCustomPayloadPacket::SET_MAP_NAME_PACKET = L"MC|MapName";
+const std::wstring ServerboundCustomPayloadPacket::SET_RENAME_MAP_PACKET = L"MC|RMapName";
+#endif
 const std::wstring ServerboundCustomPayloadPacket::CLIENT_BRAND_PACKET = L"MC|Brand";
 
 ServerboundCustomPayloadPacket::ServerboundCustomPayloadPacket()

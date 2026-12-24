@@ -99,6 +99,10 @@ UIScene_TeleportMenu::_PlayerInfo* UIScene_TeleportMenu::BuildPlayerInfo(INetwor
     }
     info->voiceStatus = voiceStatus;
     info->colour = static_cast<short>(gApp.GetPlayerColour(info->smallId));
+#ifdef MINECRAFT_PC
+    if (info->colour >= 8)
+        info->colour = info->colour % 8;
+#endif
     info->name = name;
     return info;
 }

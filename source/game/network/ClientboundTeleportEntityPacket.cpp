@@ -1,3 +1,6 @@
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcWire.hpp"
+#endif
 #include "game/network/ClientboundTeleportEntityPacket.hpp"
 #include "game/core/DataInputStream.hpp"
 #include "game/core/DataOutputStream.hpp"
@@ -29,14 +32,19 @@ void ClientboundTeleportEntityPacket::read(DataInputStream* input)
 {
     mId = input->readVarInt();
 #ifdef MINECRAFT_PC
-    mX = input->readInt();
-    mY = input->readInt();
-    mZ = input->readInt();
-#else
-    mX = input->readShort();
-    mY = input->readShort();
-    mZ = input->readShort();
+    if (!PcWireConsole())
+    {
+        mX = input->readInt();
+        mY = input->readInt();
+        mZ = input->readInt();
+    }
+    else
 #endif
+    {
+        mX = input->readShort();
+        mY = input->readShort();
+        mZ = input->readShort();
+    }
     myRot = input->readByte();
     mxRot = input->readByte();
     mOnGround = input->readBoolean();
@@ -46,14 +54,19 @@ void ClientboundTeleportEntityPacket::write(DataOutputStream* output)
 {
     output->writeVarInt(mId);
 #ifdef MINECRAFT_PC
-    output->writeInt(mX);
-    output->writeInt(mY);
-    output->writeInt(mZ);
-#else
-    output->writeShort((short)mX);
-    output->writeShort((short)mY);
-    output->writeShort((short)mZ);
+    if (!PcWireConsole())
+    {
+        output->writeInt(mX);
+        output->writeInt(mY);
+        output->writeInt(mZ);
+    }
+    else
 #endif
+    {
+        output->writeShort((short)mX);
+        output->writeShort((short)mY);
+        output->writeShort((short)mZ);
+    }
     output->writeByte(myRot);
     output->writeByte(mxRot);
     output->writeBoolean(mOnGround);

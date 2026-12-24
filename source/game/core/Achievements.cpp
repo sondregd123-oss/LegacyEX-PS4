@@ -104,6 +104,25 @@ Achievement* Achievements::moskstraumen = NULL;
 Achievement* Achievements::castaway = NULL;
 Achievement* Achievements::sleepWithTheFishes = NULL;
 Achievement* Achievements::echolocation = NULL;
+#ifdef MINECRAFT_PC
+Achievement* Achievements::doABarrelRoll = NULL;
+Achievement* Achievements::marineBiologist = NULL;
+Achievement* Achievements::ahoy = NULL;
+Achievement* Achievements::topOfTheWorld = NULL;
+Achievement* Achievements::whereHaveYouBeen = NULL;
+Achievement* Achievements::zoologist = NULL;
+Achievement* Achievements::atlantis = NULL;
+Achievement* Achievements::organizationalWizard = NULL;
+Achievement* Achievements::fruitOnTheLoom = NULL;
+Achievement* Achievements::plethoraOfCats = NULL;
+Achievement* Achievements::sailThe7Seas = NULL;
+Achievement* Achievements::buyLowSellHigh = NULL;
+Achievement* Achievements::disenchanted = NULL;
+Achievement* Achievements::iveGotABadFeelingAboutThis = NULL;
+Achievement* Achievements::killTheBeast = NULL;
+Achievement* Achievements::soundTheAlarm = NULL;
+Achievement* Achievements::wereBeingAttacked = NULL;
+#endif
 
 void Achievements::staticCtor()
 {
@@ -406,6 +425,59 @@ void Achievements::staticCtor()
         (new Achievement(95, L"sleepWithTheFishes", 0, 0, Blocks::log, NULL))->postConstruct(true)->setExtended();
 
     echolocation = (new Achievement(96, L"echolocation", 0, 0, Blocks::log, NULL))->postConstruct(true)->setExtended();
+
+#ifdef MINECRAFT_PC
+    doABarrelRoll =
+        (new Achievement(97, L"doABarrelRoll", 0, 0, Blocks::log, NULL))->postConstruct(true)->setExtended();
+
+    marineBiologist =
+        (new Achievement(98, L"marineBiologist", 0, 0, Blocks::log, NULL))->postConstruct(true)->setExtended();
+
+    ahoy = (new Achievement(99, L"ahoy", 0, 0, Blocks::log, NULL))->postConstruct(true)->setExtended();
+
+    topOfTheWorld =
+        (new Achievement(100, L"topOfTheWorld", 0, 0, Blocks::log, NULL))->postConstruct(true)->setExtended();
+
+    whereHaveYouBeen =
+        (new Achievement(101, L"whereHaveYouBeen", 0, 0, Blocks::log, NULL))->postConstruct(true)->setExtended();
+
+    zoologist = (new Achievement(102, L"zoologist", 0, 0, Blocks::log, NULL))->postConstruct(true)->setExtended();
+
+    atlantis = (new Achievement(103, L"atlantis", 0, 0, Blocks::log, NULL))->postConstruct(true)->setExtended();
+
+    organizationalWizard =
+        (new Achievement(104, L"organizationalWizard", 0, 0, Blocks::log, NULL))->postConstruct(true)->setExtended();
+
+    fruitOnTheLoom =
+        (new Achievement(105, L"fruitOnTheLoom", 0, 0, Blocks::log, NULL))->postConstruct(true)->setExtended();
+
+    plethoraOfCats = (new Achievement(106, L"plethoraOfCats", 0, 0, Blocks::log, NULL))
+                         ->setAwardLocallyOnly()
+                         ->postConstruct(true)
+                         ->setExtended();
+
+    sailThe7Seas = (new Achievement(107, L"sailThe7Seas", 0, 0, Blocks::log, NULL))
+                       ->setAwardLocallyOnly()
+                       ->postConstruct(true)
+                       ->setExtended();
+
+    buyLowSellHigh =
+        (new Achievement(108, L"buyLowSellHigh", 0, 0, Blocks::log, NULL))->postConstruct(true)->setExtended();
+
+    disenchanted = (new Achievement(109, L"disenchanted", 0, 0, Blocks::log, NULL))->postConstruct(true)->setExtended();
+
+    iveGotABadFeelingAboutThis = (new Achievement(110, L"ivegotABadFeelingAboutThis", 0, 0, Blocks::log, NULL))
+                                     ->postConstruct(true)
+                                     ->setExtended();
+
+    killTheBeast = (new Achievement(111, L"killTheBeast", 0, 0, Blocks::log, NULL))->postConstruct(true)->setExtended();
+
+    soundTheAlarm =
+        (new Achievement(112, L"soundTheAlarm", 0, 0, Blocks::log, NULL))->postConstruct(true)->setExtended();
+
+    wereBeingAttacked =
+        (new Achievement(113, L"wereBeingAttacked", 0, 0, Blocks::log, NULL))->postConstruct(true)->setExtended();
+#endif
 }
 
 void Achievements::init()

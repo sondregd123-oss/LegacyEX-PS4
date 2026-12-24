@@ -1,6 +1,9 @@
 #include "game/core/Stats.hpp"
 
 #include "game/core/StatsCounter.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 #include "game/world/block/Block.hpp"
 #include "game/world/block/Blocks.hpp"
@@ -43,6 +46,10 @@ Stat* Stats::mg03RingCount = NULL;
 Stat* Stats::mg03BestTimeScoreChallenge = NULL;
 Stat* Stats::mg03BestTime = NULL;
 Stat* Stats::befriendsWolf = NULL;
+#ifdef MINECRAFT_PC
+Stat* Stats::befriendsCat = NULL;
+Stat* Stats::oceanBiomesVisited = NULL;
+#endif
 Stat* Stats::totalBlocksMined = NULL;
 Stat* Stats::timePlayed = NULL;
 Stat* Stats::killsEnderdragon = NULL;
@@ -461,6 +468,28 @@ void Stats::buildAdditionalStats()
     stat = (new GeneralStat(statId++, L"armorDyed.boots"))->setArmourStat(true)->setAwardLocallyOnly()->setExtended();
     armourDyedStats[3] = stat;
     stat->postConstruct(true);
+
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        static const wchar_t* const signStatNames[] = {L"craftItem.signSpruce", L"craftItem.signBirch",
+                                                       L"craftItem.signAcacia", L"craftItem.signJungle",
+                                                       L"craftItem.signDarkOak"};
+        Item* signItems[] = {Items::spruceSign, Items::birchSign, Items::acaciaSign, Items::jungleSign,
+                             Items::darkOakSign};
+        for (int i = 0; i < 5; ++i)
+        {
+            itemStat = (new ItemStat(0x0501004B + i, signStatNames[i], Item::getId(signItems[i])))->setExtended();
+            itemCraftedStats[itemStat->getItemId()] = itemStat;
+            itemStat->postConstruct(true);
+        }
+
+        befriendsCat = (new GeneralStat(0x05010049, L"stat.befriendsCat"))->postConstruct(true);
+
+        oceanBiomesVisited =
+            (new GeneralStat(0x0501004A, L"oceanBiomesVisited"))->setAwardLocallyOnly()->postConstruct(true);
+    }
+#endif
 }
 
 Stat* Stats::get(int id)

@@ -14,6 +14,7 @@
 #include "game/core/Minecraft.hpp"
 #include "platform/pc/PcPaths.hpp"
 #include "platform/pc/PcSettings.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 
 namespace
 {
@@ -278,6 +279,92 @@ void CopyCell(BufferedImage* image, const Cell& cell, const int* source, int sou
         }
     }
 }
+
+const char* const BASE_SHEET_FOLDER = "/Common/res/TitleUpdate/res/";
+
+bool LoadBaseSheet(const char* name, int* width, int* height, int** pixels)
+{
+    *pixels = 0;
+    std::string path = PcContentRoot() + BASE_SHEET_FOLDER + name;
+    FILE* fp = fopen(path.c_str(), "rb");
+    if (fp == 0)
+    {
+        printf("[pc] original graphics: could not open %s\n", path.c_str());
+        return false;
+    }
+    fseek(fp, 0, SEEK_END);
+    long size = ftell(fp);
+    fseek(fp, 0, SEEK_SET);
+    std::vector<unsigned char> bytes;
+    if (size > 0)
+    {
+        bytes.resize((size_t)size);
+        if (fread(&bytes[0], 1, bytes.size(), fp) != bytes.size())
+            bytes.clear();
+    }
+    fclose(fp);
+    if (bytes.empty())
+        return false;
+    if (TextureUtil::LoadTextureData(&bytes[0], (unsigned int)bytes.size(), width, height, pixels) != 0 || *pixels == 0)
+    {
+        printf("[pc] original graphics: could not read %s\n", path.c_str());
+        return false;
+    }
+    return true;
+}
+
+bool CellIsEmpty(const int* pixels, int sheetWidth, int tile, int row, int column)
+{
+    for (int y = 0; y < tile; ++y)
+    {
+        for (int x = 0; x < tile; ++x)
+        {
+            unsigned int pixel = (unsigned int)pixels[(row * tile + y) * sheetWidth + column * tile + x];
+            if ((pixel >> 24) != 0)
+                return false;
+        }
+    }
+    return true;
+}
+
+void CopyBaseCells(int iconType, BufferedImage* image)
+{
+    int width = 0;
+    int height = 0;
+    int* pixels = 0;
+    if (!LoadBaseSheet(iconType == 0 ? "terrain.png" : "items.png", &width, &height, &pixels))
+        return;
+    int tile = width / kAtlasColumns;
+    int rows = tile > 0 ? height / tile : 0;
+    int imageTile = (int)image->getWidth() / kAtlasColumns;
+    int imageRows = imageTile > 0 ? (int)image->getHeight() / imageTile : 0;
+    if (rows > imageRows)
+        rows = imageRows;
+    int copied = 0;
+    for (int row = 0; row < rows; ++row)
+    {
+        for (int column = 0; column < kAtlasColumns; ++column)
+        {
+            if (CellIsEmpty(pixels, width, tile, row, column))
+                continue;
+            Cell cell = {row, column, row, column};
+            CopyCell(image, cell, pixels, width, tile);
+            ++copied;
+        }
+    }
+    free(pixels);
+    printf("[pc] original graphics: %d old %s pictures put back\n", copied, iconType == 0 ? "block" : "item");
+}
+}
+
+bool PcOriginalGraphicsAvailable()
+{
+    return PcUpdate114Enabled();
+}
+
+bool PcOriginalGraphicsOn()
+{
+    return (PcSettingsGoldenAge() & kPcGoldenAgeOriginal) != 0 && PcOriginalGraphicsAvailable() && DefaultPackSelected();
 }
 
 bool PcGoldenAgeInstalled()
@@ -319,23 +406,32 @@ void PcGoldenAgeSetGroups(int groups)
 
 void PcGoldenAgeRefresh(int previousGroups)
 {
-    const int changed = previousGroups ^ PcSettingsGoldenAge();
+    int changed = previousGroups ^ PcSettingsGoldenAge();
+    if (!PcGoldenAgeInstalled())
+        changed &= kPcGoldenAgeOriginal;
+    if (!PcOriginalGraphicsAvailable())
+        changed &= ~kPcGoldenAgeOriginal;
     Minecraft* minecraft = Minecraft::GetInstance();
-    if (changed == 0 || !PcGoldenAgeInstalled() || !DefaultPackSelected() || minecraft == 0)
+    if (changed == 0 || !DefaultPackSelected() || minecraft == 0)
         return;
-    if ((changed & (kPcGoldenAgeBlocks | kPcGoldenAgeWater | kPcGoldenAgeLava | kPcGoldenAgeItems | kPcGoldenAgeModels))
+    if ((changed & (kPcGoldenAgeBlocks | kPcGoldenAgeWater | kPcGoldenAgeLava | kPcGoldenAgeItems | kPcGoldenAgeModels
+                    | kPcGoldenAgeOriginal))
             != 0
         && minecraft->mTextures != 0)
         minecraft->mTextures->reloadAll();
-    if ((changed & (kPcGoldenAgeBlocks | kPcGoldenAgeWater)) != 0 && minecraft->mLevel != 0
+    if ((changed & (kPcGoldenAgeBlocks | kPcGoldenAgeWater | kPcGoldenAgeOriginal)) != 0 && minecraft->mLevel != 0
         && minecraft->mLevelRenderer != 0)
         minecraft->mLevelRenderer->allChanged();
 }
 
 void PcGoldenAgePatchAtlas(int iconType, BufferedImage* image)
 {
+    if (image == 0)
+        return;
+    if (PcOriginalGraphicsOn())
+        CopyBaseCells(iconType, image);
     const int group = iconType == 0 ? kPcGoldenAgeBlocks : kPcGoldenAgeItems;
-    if (image == 0 || !PcGoldenAgeOn(group))
+    if (!PcGoldenAgeOn(group))
         return;
     int width = 0;
     int height = 0;

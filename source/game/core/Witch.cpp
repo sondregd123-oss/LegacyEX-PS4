@@ -33,6 +33,12 @@
 #include "game/item/Potions.hpp"
 #include "game/entity/mob/MobEffectInstance.hpp"
 #include "game/core/EquipmentSlot.hpp"
+#ifdef MINECRAFT_PC
+#include "game/world/generation/RaidConfiguration.hpp"
+#include "game/world/generation/VillagerGolem.hpp"
+#include "game/core/SnowMan.hpp"
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 const EntityDataAccessor<bool>* Witch::DATA_USING_ITEM = NULL;
 static AttributeModifier* SPEED_MODIFIER_DRINKING =
@@ -42,6 +48,9 @@ Witch::Witch(Level* level) : Monster(level)
     fjDerivedCtorCalls();
     setSize(0.6f, 1.95f);
     mUsingTime = 0;
+#ifdef MINECRAFT_PC
+    mRaidConfiguration = PcUpdate114Enabled() ? new RaidConfiguration() : NULL;
+#endif
     mCategories |= EntityCategory::eEntityCategory_Humanoid | EntityCategory::eEntityCategory_Monster;
 }
 Entity* Witch::create(Level* level)
@@ -105,6 +114,14 @@ void Witch::registerGoals()
     mGoalSelector.addGoal(3, new RandomLookAroundGoal(this), true);
     mTargetSelector.addGoal(1, new HurtByTargetGoal(this, false, arrayWithLength<unsigned long long>()), true);
     mTargetSelector.addGoal(2, new NearestAttackableTargetGoal(this, typeid(Player), true, false, false), true);
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        mTargetSelector.addGoal(2, new NearestAttackableTargetGoal(this, typeid(VillagerGolem), true, false, false),
+                                true);
+        mTargetSelector.addGoal(2, new NearestAttackableTargetGoal(this, typeid(SnowMan), true, false, false), true);
+    }
+#endif
 }
 void Witch::defineSynchedData()
 {
@@ -136,6 +153,8 @@ void Witch::registerAttributes()
     Monster::registerAttributes();
     getAttribute(SharedMonsterAttributes::MAX_HEALTH)->setBaseValue(26.0);
     getAttribute(SharedMonsterAttributes::MOVEMENT_SPEED)->setBaseValue(0.25);
+    if (PcUpdate114Enabled())
+        getAttribute(SharedMonsterAttributes::FOLLOW_RANGE)->setBaseValue(64.0);
 }
 void Witch::aiStep()
 {
@@ -253,3 +272,46 @@ uint64_t Witch::GetType()
 {
     return EntityType::WITCH;
 }
+
+#ifdef MINECRAFT_PC
+Witch::~Witch()
+{
+    delete mRaidConfiguration;
+}
+
+void Witch::addAdditonalSaveData(CompoundTag* tag)
+{
+    Monster::addAdditonalSaveData(tag);
+    if (mRaidConfiguration != NULL)
+        mRaidConfiguration->save(tag);
+}
+
+void Witch::readAdditionalSaveData(CompoundTag* tag)
+{
+    Monster::readAdditionalSaveData(tag);
+    if (mRaidConfiguration != NULL)
+        mRaidConfiguration->load(tag);
+}
+
+void Witch::onLoadedFromSave()
+{
+    if (mRaidConfiguration != NULL)
+        mRaidConfiguration->onLoaded(this);
+}
+
+bool Witch::shouldTick()
+{
+    return (mRaidConfiguration != NULL && mRaidConfiguration->wasLoadedAsRaider()) || Monster::shouldTick();
+}
+
+void Witch::fireEvent(const std::wstring& event)
+{
+    if (mRaidConfiguration != NULL && event == L"minecraft:spawn_for_raid")
+        mRaidConfiguration->apply(this, &mGoalSelector, 3, 1.2f);
+}
+
+DwellerComponent* Witch::getDweller()
+{
+    return mRaidConfiguration != NULL ? mRaidConfiguration->getDweller() : NULL;
+}
+#endif

@@ -41,6 +41,10 @@ UIScene_CraftingMenu::UIScene_CraftingMenu(int type, void* data, UILayer* layer)
     static_cast<FJ_CraftingMenu*>(m_movie->getRootNode()->getFuiNode())->InitCraftingMenu(m_craftingMode);
     if (m_craftingMode == 0)
         m_ingredientsLayout = m_ingredientsLayoutSmall;
+#ifdef MINECRAFT_PC
+    if (m_craftingMode == 2)
+        m_ingredientsLayout = m_hasCraftingInput ? m_craftingInput : m_ingredientsLayoutSmall;
+#endif
 
     SetItemDescription(0, L"");
     SetItemDescription(1, L"");
@@ -88,6 +92,13 @@ UIScene_CraftingMenu::UIScene_CraftingMenu(int type, void* data, UILayer* layer)
         m_groupMap = &m_groupMap3x3[0][0];
         m_ingredientSlotCount = 9;
     }
+#ifdef MINECRAFT_PC
+    else if (m_craftingMode == 2)
+    {
+        m_groupMap = &m_groupMap1x1[0][0];
+        m_ingredientSlotCount = 1;
+    }
+#endif
     else
     {
         m_groupMap = &m_groupMap2x2[0][0];
@@ -103,10 +114,17 @@ UIScene_CraftingMenu::UIScene_CraftingMenu(int type, void* data, UILayer* layer)
         if (tutorial != NULL)
         {
             m_previousTutorialState = tutorial->currentState;
+#ifdef MINECRAFT_PC
+            if (m_craftingMode == 0)
+                tutorial->changeTutorialState(eTutorial_State_CraftingMenu, this);
+            else if (m_craftingMode == 1 && !m_loom)
+                tutorial->changeTutorialState(eTutorial_State_CraftingTableMenu, this);
+#else
             if (m_craftingMode == 0)
                 tutorial->changeTutorialState(eTutorial_State_CraftingMenu, this);
             else
                 tutorial->changeTutorialState(eTutorial_State_CraftingTableMenu, this);
+#endif
         }
     }
 
@@ -142,6 +160,9 @@ UIScene_CraftingMenu::UIScene_CraftingMenu(int type, void* data, UILayer* layer)
     gConsoleUIController.OverrideSFX(m_playerId, 4, true);
     gConsoleUIController.OverrideSFX(m_playerId, 5, true);
 
+#ifdef MINECRAFT_PC
+    if (!m_loom)
+#endif
     for (int tab = 0; tab < 7; ++tab)
         m_tabItems[tab] = ItemInstance::EMPTY;
 
@@ -274,6 +295,11 @@ unsigned int UIScene_CraftingMenu::mapElementsAndNames()
             m_ingredientsLayoutSmall.setupControl(this, currentNode, std::string("IngredientsLayout_Small"));
             m_controls.push_back(&m_ingredientsLayoutSmall);
         }
+#ifdef MINECRAFT_PC
+        m_hasCraftingInput = m_craftingInput.setupControl(this, currentNode, std::string("CraftingInput"));
+        if (m_hasCraftingInput)
+            m_controls.push_back(&m_craftingInput);
+#endif
         {
             m_craftingOutput.setupControl(this, currentNode, std::string("CraftingOutput"));
             m_controls.push_back(&m_craftingOutput);
@@ -687,6 +713,10 @@ void UIScene_CraftingMenu::handleReload()
     static_cast<FJ_CraftingMenu*>(m_movie->getRootNode()->getFuiNode())->InitCraftingMenu(m_craftingMode);
     if (m_craftingMode == 0)
         m_ingredientsLayout = m_ingredientsLayoutSmall;
+#ifdef MINECRAFT_PC
+    if (m_craftingMode == 2)
+        m_ingredientsLayout = m_hasCraftingInput ? m_craftingInput : m_ingredientsLayoutSmall;
+#endif
 
     m_inventory.addSlots(0, 27);
     m_hotBar.addSlots(27, 9);
@@ -708,11 +738,22 @@ void UIScene_CraftingMenu::handleReload()
     m_crafting1VSlot.addSlot(52);
     m_craftingHSlots.addSlots(59, 12);
 
+#ifdef MINECRAFT_PC
+    int verticalTabs = 4;
+    if (m_loom || m_craftingMode == 2)
+        verticalTabs = 0;
+    SetCraftingMenu(m_groupCount, verticalTabs, IUIScene_CraftingMenu::isBannerTab());
+#else
     SetCraftingMenu(m_groupCount, 4, m_currentTab == 1);
+#endif
     showTabHighlight(m_currentGroup, true);
 
     bool spinner = IUIScene_CraftingMenu::isSpinnerGroup();
+#ifdef MINECRAFT_PC
+    ShowSuperCraftingSlots(IUIScene_CraftingMenu::getNumSpinnerSlots());
+#else
     ShowSuperCraftingSlots(spinner ? (m_craftingMode == 1 ? 3 : 2) : 0);
+#endif
     ShowDescriptionPanel(spinner);
     IUIScene_CraftingMenu::UpdateTabs(false);
 
@@ -787,7 +828,11 @@ void UIScene_CraftingMenu::customDraw(const char* name, fuiRect* rect)
                     item = not_null_ptr<ItemInstance>(new ItemInstance(Items::dye, 1, DyeColor::CYAN->getItemData()));
             }
         }
+#ifdef MINECRAFT_PC
+        else if ((m_currentTab >= 1 && m_currentTab <= 3) || m_currentTab == 5)
+#else
         else if (m_currentTab >= 1 && m_currentTab <= 3)
+#endif
             item = m_tabItems[index - 1];
     }
     else if (index >= 0 && index < 27)
@@ -939,6 +984,19 @@ void UIScene_CraftingMenu::handleTouchInput(unsigned int, int touchX, int touchY
         else
         {
             const float px = static_cast<float>(touchX);
+#ifdef MINECRAFT_PC
+            if (IUIScene_CraftingMenu::getNumSpinnerSlots() == 1)
+            {
+                if (m_mainPanel.getXPos() + m_tripleSpinnerSlots[1].getXPos() < px
+                    && px < m_mainPanel.getXPos() + m_tripleSpinnerSlots[1].getXPos()
+                                + m_tripleSpinnerSlots[1].getHeight())
+                {
+                    m_touchDragging = true;
+                    return;
+                }
+            }
+            else
+#endif
             if (IUIScene_CraftingMenu::getNumSpinnerSlots() == 3)
             {
                 if (m_mainPanel.getXPos() + m_tripleSpinnerSlots[m_horizontalSlot].getXPos() < px
@@ -1021,6 +1079,11 @@ void UIScene_CraftingMenu::handleTouchInput(unsigned int, int touchX, int touchY
     {
         const float px = static_cast<float>(touchX);
         column = -1;
+#ifdef MINECRAFT_PC
+        if (IUIScene_CraftingMenu::getNumSpinnerSlots() == 1)
+            column = m_horizontalSlot;
+        else
+#endif
         if (IUIScene_CraftingMenu::getNumSpinnerSlots() == 3)
         {
             if (m_mainPanel.getXPos() + m_tripleSpinnerSlots[0].getXPos() < px

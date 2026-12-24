@@ -14,6 +14,11 @@ const SoundType* SoundType::SNOW = NULL;
 const SoundType* SoundType::LADDER = NULL;
 const SoundType* SoundType::ANVIL = NULL;
 const SoundType* SoundType::SLIME = NULL;
+const SoundType* SoundType::LANTERN = NULL;
+const SoundType* SoundType::SWEET_BERRY_BUSH = NULL;
+const SoundType* SoundType::BAMBOO = NULL;
+const SoundType* SoundType::BAMBOO_SAPLING = NULL;
+const SoundType* SoundType::SCAFFOLDING = NULL;
 
 SoundType::SoundType(float volume, float pitch, const SoundEvent* breakSound, const SoundEvent* stepSound,
                      const SoundEvent* placeSound, const SoundEvent* hitSound, const SoundEvent* fallSound)
@@ -53,6 +58,17 @@ void SoundType::StaticCtor()
                           SoundEvents::ANVIL_HIT, SoundEvents::ANVIL_FALL);
     SLIME = new SoundType(1.0f, 1.0f, SoundEvents::SLIME_BREAK, SoundEvents::SLIME_STEP, SoundEvents::SLIME_PLACE,
                           SoundEvents::SLIME_HIT, SoundEvents::SLIME_FALL);
+    LANTERN = new SoundType(1.0f, 1.0f, SoundEvents::LANTERN_BREAK, SoundEvents::LANTERN_STEP,
+                            SoundEvents::LANTERN_PLACE, SoundEvents::LANTERN_HIT, SoundEvents::LANTERN_FALL);
+    SWEET_BERRY_BUSH = new SoundType(1.0f, 1.0f, SoundEvents::SWEET_BERRY_BUSH_BREAK, NULL,
+                                     SoundEvents::SWEET_BERRY_BUSH_PLACE, SoundEvents::GRASS_HIT, NULL);
+    BAMBOO = new SoundType(1.0f, 1.0f, SoundEvents::BAMBOO_BREAK, SoundEvents::BAMBOO_STEP, SoundEvents::BAMBOO_PLACE,
+                           SoundEvents::BAMBOO_HIT, SoundEvents::BAMBOO_FALL);
+    BAMBOO_SAPLING = new SoundType(1.0f, 1.0f, SoundEvents::BAMBOO_SAPLING_BREAK, NULL,
+                                   SoundEvents::BAMBOO_SAPLING_PLACE, NULL, NULL);
+    SCAFFOLDING = new SoundType(1.0f, 1.0f, SoundEvents::SCAFFOLDING_BREAK, SoundEvents::SCAFFOLDING_STEP,
+                                SoundEvents::SCAFFOLDING_PLACE, SoundEvents::SCAFFOLDING_HIT,
+                                SoundEvents::SCAFFOLDING_FALL);
 }
 
 float SoundType::getVolume() const

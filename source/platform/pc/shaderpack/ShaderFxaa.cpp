@@ -230,7 +230,7 @@ GLuint ShaderFxaa::Target(int width, int height)
 }
 
 // LegacyEX: our main framebuffer is the GL way up like the pack's buffers, so neither path turns the image over
-void ShaderFxaa::Apply(GLuint destination, int width, int height, int level, GLenum textureUnit)
+void ShaderFxaa::Apply(GLuint destination, int x, int y, int width, int height, int level, GLenum textureUnit)
 {
     if (mProgram == 0 || mTexture == 0)
         return;
@@ -239,14 +239,14 @@ void ShaderFxaa::Apply(GLuint destination, int width, int height, int level, GLe
         Gl::BindFramebuffer(Gl::READ_FRAMEBUFFER, mFramebuffer);
         Gl::BindFramebuffer(Gl::DRAW_FRAMEBUFFER, destination);
         Gl::Disable(Gl::SCISSOR_TEST);
-        Gl::BlitFramebuffer(0, 0, mWidth, mHeight, 0, 0, width, height, Gl::COLOR_BUFFER_BIT, Gl::NEAREST);
+        Gl::BlitFramebuffer(0, 0, mWidth, mHeight, x, y, x + width, y + height, Gl::COLOR_BUFFER_BIT, Gl::NEAREST);
         Gl::BindFramebuffer(Gl::FRAMEBUFFER, 0);
         return;
     }
     Gl::BindFramebuffer(Gl::FRAMEBUFFER, destination);
     GLenum buffer = Gl::COLOR_ATTACHMENT0;
     Gl::DrawBuffers(1, &buffer);
-    Gl::Viewport(0, 0, width, height);
+    Gl::Viewport(x, y, width, height);
     Gl::UseProgram(mProgram);
     Gl::ActiveTexture(textureUnit);
     Gl::BindTexture(Gl::TEXTURE_2D, mTexture);

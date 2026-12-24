@@ -14,7 +14,11 @@
 #include "game/entity/mob/LivingEntity.hpp"
 #include "game/entity/mob/EntityDamageSource.hpp"
 #include "game/entity/mob/SharedMonsterAttributes.hpp"
+#include "game/entity/mob/EntityEvent.hpp"
+#include "game/item/AxeItem.hpp"
 #include "game/item/EnchantmentHelper.hpp"
+#include "game/item/ItemCooldowns.hpp"
+#include "game/item/Items.hpp"
 #include "game/item/ItemInstance.hpp"
 #include "game/server/MinecraftServer.hpp"
 #include "game/util/AABB.hpp"
@@ -124,6 +128,17 @@ bool Monster::doHurtTarget(boost::shared_ptr<Entity> target)
             boost::shared_ptr<Player> player = boost::static_pointer_cast<Player>(target);
             not_null_ptr<ItemInstance> mainHandItem = getMainHandItem();
             not_null_ptr<ItemInstance> useItem = player->isUsingItem() ? player->getUseItem() : ItemInstance::EMPTY;
+            if (!mainHandItem->isEmpty() && !useItem->isEmpty()
+                && dynamic_cast<AxeItem*>(mainHandItem->getItem()) != NULL && Items::shield != NULL
+                && useItem->getItem() == Items::shield)
+            {
+                float chance = 0.25f + (float)EnchantmentHelper::getBlockEfficiency(attacker) * 0.05f;
+                if (mRandom->nextFloat() < chance)
+                {
+                    player->getCooldowns()->addCooldown(Items::shield, 100);
+                    mLevel->broadcastEntityEvent(player, EntityEvent::SHIELD_DISABLED, 0);
+                }
+            }
         }
         doEnchantDamageEffects(attacker, target);
     }

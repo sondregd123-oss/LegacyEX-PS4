@@ -30,6 +30,9 @@ public:
         static Variant* LINES_Y;
         static Variant* LINES_X;
         static Variant* LINES_Z;
+#ifdef MINECRAFT_PC
+        static Variant* SMOOTH114;
+#endif
 
         Variant(int data, const std::wstring& serializedName, const std::wstring& name);
 

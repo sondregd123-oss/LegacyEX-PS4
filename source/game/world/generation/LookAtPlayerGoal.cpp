@@ -1,11 +1,15 @@
 #include "game/world/generation/LookAtPlayerGoal.hpp"
 
+#include <math.h>
+
 #include "game/entity/ai/EntitySelector.hpp"
 #include "game/entity/ai/LookControl.hpp"
 #include "game/entity/mob/Entity.hpp"
 #include "game/entity/mob/Mob.hpp"
 #include "game/util/AABB.hpp"
+#include "game/core/Mth.hpp"
 #include "game/util/Random.hpp"
+#include "game/util/Vec3.hpp"
 #include "game/world/Level.hpp"
 #include "game/world/block/Predicates.hpp"
 #include "game/world/generation/Player.hpp"
@@ -16,6 +20,12 @@ LookAtPlayerGoal::LookAtPlayerGoal(Mob* mob, const std::type_info& lookAtType, f
       mLookDistance(lookDistance),
       mProbability(0.02f),
       mLookAtType(&lookAtType)
+#ifdef MINECRAFT_PC
+      ,
+      mHasViewAngles(false),
+      mHalfHorizontalAngle(180),
+      mHalfVerticalAngle(180)
+#endif
 {
     setRequiredControlFlags(2);
     mLookTime = 0;
@@ -27,6 +37,12 @@ LookAtPlayerGoal::LookAtPlayerGoal(Mob* mob, const std::type_info& lookAtType, f
       mLookDistance(lookDistance),
       mProbability(probability),
       mLookAtType(&lookAtType)
+#ifdef MINECRAFT_PC
+      ,
+      mHasViewAngles(false),
+      mHalfHorizontalAngle(180),
+      mHalfVerticalAngle(180)
+#endif
 {
     setRequiredControlFlags(2);
     mLookTime = 0;
@@ -61,13 +77,56 @@ bool LookAtPlayerGoal::canUse()
     }
     else
     {
-        mLookAt = mMob->mLevel->getClosestEntityOfClass(
+        boost::shared_ptr<Entity> closest = mMob->mLevel->getClosestEntityOfClass(
             *mLookAtType, mMob->mBoundingBox->grow((double)mLookDistance, 3.0, (double)mLookDistance),
             mMob->shared_from_this());
+#ifdef MINECRAFT_PC
+        if (mHasViewAngles)
+        {
+            boost::shared_ptr<Entity> self = mMob->shared_from_this();
+            if (closest != NULL && isInView(closest) && !mMob->hasPassenger(closest) && !closest->hasPassenger(self))
+                mLookAt = closest;
+        }
+        else
+#endif
+            mLookAt = closest;
     }
 
     return mLookAt.lock().get() != NULL;
 }
+
+#ifdef MINECRAFT_PC
+LookAtPlayerGoal::LookAtPlayerGoal(Mob* mob, const std::type_info& lookAtType, float lookDistance, float probability,
+                                   int horizontalAngle, int verticalAngle)
+    : mMob(mob),
+      mLookAt(),
+      mLookDistance(lookDistance),
+      mProbability(probability),
+      mLookAtType(&lookAtType),
+      mHasViewAngles(true),
+      mHalfHorizontalAngle(horizontalAngle / 2),
+      mHalfVerticalAngle(verticalAngle / 2)
+{
+    setRequiredControlFlags(2);
+    mLookTime = 0;
+}
+
+bool LookAtPlayerGoal::isInView(boost::shared_ptr<Entity> entity)
+{
+    if (mHalfVerticalAngle == 360 && mHalfHorizontalAngle == 360)
+        return true;
+
+    Vec3* targetEyes = entity->getPos(0.0f)->add(0.0, entity->getEyeHeight(), 0.0);
+    Vec3* eyes = mMob->getPos(0.0f)->add(0.0, mMob->getEyeHeight(), 0.0);
+    Vec3* offset = eyes->vectorTo(targetEyes);
+    double horizontal = sqrt(offset->x * offset->x + offset->z * offset->z);
+    float yaw = static_cast<float>(atan2(offset->z, offset->x) * Mth::RAD_TO_DEG) - 90.0f - mMob->getYHeadRot();
+    float pitch = -static_cast<float>(atan2(offset->y, horizontal) * Mth::RAD_TO_DEG);
+    if (fabsf(Mth::wrapDegrees(pitch)) > static_cast<float>(mHalfVerticalAngle))
+        return false;
+    return fabsf(Mth::wrapDegrees(yaw)) <= static_cast<float>(mHalfHorizontalAngle);
+}
+#endif
 
 bool LookAtPlayerGoal::canContinueToUse()
 {

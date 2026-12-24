@@ -1,4 +1,9 @@
+#ifdef MINECRAFT_PC
+#include <cmath>
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/core/BufferBuilder.hpp"
+#include "game/core/Mth.hpp"
 
 #include <float.h>
 
@@ -57,6 +62,9 @@ BufferBuilder::BufferBuilder(int bufferSize)
 #ifdef MINECRAFT_PC
     mQuadElements = new arrayWithLength<unsigned short>(bufferSize / 8, true);
     mQuadElement = 0;
+    mFaceRotationOn = false;
+    for (int i = 0; i < 7; i++)
+        mFaceRotation[i] = 0.0f;
 #endif
 
     mUseVBO = tryVBO;
@@ -371,7 +379,12 @@ void BufferBuilder::vertexNoBounds(float x, float y, float z)
         compactVertex[2] = (short)(int)((z + mZOffset) * 1024.0f);
         compactVertex[3] = (short)packedColor;
         compactVertex[4] = (short)(int)(texU * 8192.0f);
-        compactVertex[5] = (short)(int)(mV * 8192.0f);
+#ifdef MINECRAFT_PC
+        if (PcUpdate114Enabled())
+            compactVertex[5] = (short)(int)floorf(mV * 8192.0f + 0.5f);
+        else
+#endif
+            compactVertex[5] = (short)(int)(mV * 8192.0f);
         compactVertex[6] = (short)((mBrightness << 8) | ((unsigned int)mBrightness >> 16));
         compactVertex[7] = (short)(int)(-mBaseXOffset);
 
@@ -487,8 +500,69 @@ void BufferBuilder::vertexDouble(double x, double y, double z)
 void BufferBuilder::vertexUV(float x, float y, float z, float u, float v)
 {
     tex(u, v);
+#ifdef MINECRAFT_PC
+    if (mFaceRotationOn)
+        rotateFaceVertex(x, y, z);
+#endif
     vertex(x, y, z);
 }
+
+#ifdef MINECRAFT_PC
+void BufferBuilder::setFaceRotation(float originX, float originY, float originZ, float axisX, float axisY,
+                                    float axisZ, float angle)
+{
+    mFaceRotation[0] = originX;
+    mFaceRotation[1] = originY;
+    mFaceRotation[2] = originZ;
+    mFaceRotation[3] = axisX;
+    mFaceRotation[4] = axisY;
+    mFaceRotation[5] = axisZ;
+    mFaceRotation[6] = angle;
+    mFaceRotationOn = true;
+}
+
+void BufferBuilder::clearFaceRotation()
+{
+    mFaceRotationOn = false;
+}
+
+void BufferBuilder::rotateFaceVertex(float& x, float& y, float& z)
+{
+    float originX = mFaceRotation[0];
+    float originY = mFaceRotation[1];
+    float originZ = mFaceRotation[2];
+    if (mFaceRotation[3] != 0.0f)
+    {
+        float a = y - originY;
+        float b = z - originZ;
+        float angle = mFaceRotation[6] * Mth::DEG_TO_RAD;
+        float cos = Mth::cos(angle);
+        float sin = Mth::sin(angle);
+        y = a * cos - b * sin + originY;
+        z = b * cos + a * sin + originZ;
+    }
+    if (mFaceRotation[4] != 0.0f)
+    {
+        float a = z - originZ;
+        float b = x - originX;
+        float angle = mFaceRotation[6] * Mth::DEG_TO_RAD;
+        float cos = Mth::cos(angle);
+        float sin = Mth::sin(angle);
+        z = a * cos - b * sin + originZ;
+        x = b * cos + a * sin + originX;
+    }
+    if (mFaceRotation[5] != 0.0f)
+    {
+        float a = x - originX;
+        float b = y - originY;
+        float angle = mFaceRotation[6] * Mth::DEG_TO_RAD;
+        float cos = Mth::cos(angle);
+        float sin = Mth::sin(angle);
+        x = a * cos - b * sin + originX;
+        y = b * cos + a * sin + originY;
+    }
+}
+#endif
 
 void BufferBuilder::vertexUVSkinned(float x, float y, float z, float u, float v, int index)
 {

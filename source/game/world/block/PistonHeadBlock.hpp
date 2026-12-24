@@ -72,6 +72,9 @@ public:
     virtual TextureAtlasSprite* getTexture(const Direction* direction, const BlockState* state);
     virtual void registerIcons(IconRegister* iconRegister);
     virtual EBlockRenderShape getRenderShape(const BlockState* state);
+#ifdef MINECRAFT_PC
+    virtual bool canProvideSupport(const BlockState* state, const Direction* direction, EBlockSupportType supportType);
+#endif
 
 private:
     TextureAtlasSprite* mOverrideTopTexture;

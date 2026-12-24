@@ -18,6 +18,16 @@ const std::string& PcPs4DataRoot();
 // before any other thread starts (PcPs4.cpp does it in its first static constructor).
 void PcPs4EnableLibcThreading();
 
+// Keeps a send on a closed connection from ending the app (SIGPIPE). Returns 0 when it took effect.
+int PcPs4IgnoreClosedSockets();
+
+// Gives the calling thread its own stack for crash reports, so running out of stack is logged too.
+// The memory must last as long as the thread.
+void PcPs4UseCrashStack(void* base, size_t size);
+
+// --test-crash memory|stack: crashes a new thread, to check that crashes reach the log.
+void PcPs4TestCrash(const char* kind);
+
 #endif
 
 #endif

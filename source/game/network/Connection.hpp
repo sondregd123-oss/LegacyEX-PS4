@@ -48,6 +48,9 @@ private:
 
 public:
     Socket* m_socket;
+#ifdef MINECRAFT_PC
+    bool m_pcConsoleWire;
+#endif
 
 private:
     unsigned int m_address;

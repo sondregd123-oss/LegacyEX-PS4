@@ -46,6 +46,9 @@ public:
                              std::vector<StructurePiece*>& pieces);
         void create(Random& random, int chunkX, int chunkZ, const OceanRuinConfiguration& configuration);
         virtual EStructureStart GetType();
+#ifdef MINECRAFT_PC
+        virtual void postProcess(Level* level, Random& random, BoundingBox* box);
+#endif
 
     private:
         Level* mLevel;

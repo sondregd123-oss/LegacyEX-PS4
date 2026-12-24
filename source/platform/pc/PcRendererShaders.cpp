@@ -302,12 +302,12 @@ const char PIXEL_ENTITY_EMISSIVE_ALPHA_ONLY[] = "void main()\n"
                                              "}\n";
 
 const char PRESENT_VERTEX[] = "#version 330 core\n"
+                              "layout(location = 0) in vec2 aCorner;\n"
                               "out vec2 vCoordinates;\n"
                               "void main()\n"
                               "{\n"
-                              "    vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));\n"
-                              "    vCoordinates = corner;\n"
-                              "    gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);\n"
+                              "    vCoordinates = aCorner;\n"
+                              "    gl_Position = vec4(aCorner * 2.0 - 1.0, 0.0, 1.0);\n"
                               "}\n";
 
 const char CURSOR_PIXEL[] = "#version 330 core\n"
@@ -320,14 +320,14 @@ const char CURSOR_PIXEL[] = "#version 330 core\n"
                             "}\n";
 
 const char PANEL_VERTEX[] = "#version 330 core\n"
+                            "layout(location = 0) in vec2 aCorner;\n"
                             "out vec2 vCoordinates;\n"
                             "uniform mat4 uMatrix;\n"
                             "uniform vec4 uSource;\n"
                             "void main()\n"
                             "{\n"
-                            "    vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));\n"
-                            "    vCoordinates = uSource.xy + corner * uSource.zw;\n"
-                            "    gl_Position = uMatrix * vec4(corner * 2.0 - 1.0, 0.0, 1.0);\n"
+                            "    vCoordinates = uSource.xy + aCorner * uSource.zw;\n"
+                            "    gl_Position = uMatrix * vec4(aCorner * 2.0 - 1.0, 0.0, 1.0);\n"
                             "}\n";
 
 const char PANEL_PIXEL[] = "#version 330 core\n"

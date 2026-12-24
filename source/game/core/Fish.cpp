@@ -22,6 +22,10 @@
 #include "game/world/Level.hpp"
 #include "game/world/generation/Player.hpp"
 #include "game/item/ItemId.hpp"
+#include "game/core/GenericStats.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 Fish::Fish(Level* level, bool deferredInit) : WaterAnimal(level)
 {
@@ -138,6 +142,10 @@ bool Fish::mobInteract(const boost::shared_ptr<Player>& player, InteractionHand:
         boost::shared_ptr<ItemInstance> result =
             static_cast<BucketItem*>(item->getItem())->collectFish(player, shared_from_this(), item);
         player->setItemInHand(hand, result);
+#ifdef MINECRAFT_PC
+        if (PcUpdate114Enabled())
+            player->awardStat(GenericStats::marineBiologist(), GenericStats::param_noArgs());
+#endif
         return true;
     }
     return Mob::mobInteract(player, hand);

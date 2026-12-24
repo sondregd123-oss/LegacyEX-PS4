@@ -35,6 +35,9 @@ public:
     virtual void setTame(bool tame);
     virtual void reassessTameGoals();
     virtual bool removeWhenFarAway();
+    virtual bool isTrusting();
+    virtual void setTrusting(bool trusting);
+    virtual void trust();
     virtual bool isSitting();
     virtual void setSitting(bool sitting);
     virtual std::wstring getOwnerUUID();

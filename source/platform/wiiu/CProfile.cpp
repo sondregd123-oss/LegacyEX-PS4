@@ -632,6 +632,15 @@ wchar_t* CProfile::GetMiiName(int quadrant)
     if (quadrant >= 0 && quadrant < 4 && IsSignedIn(quadrant) && s_ps4Names[quadrant][0] != 0)
         return s_ps4Names[quadrant];
 #endif
+    if (sizeof(wchar_t) != 2 && IsSignedIn(quadrant))
+    {
+        static wchar_t names[4][12];
+        wchar_t* name = names[quadrant & 3];
+        for (int index = 0; index < 11; ++index)
+            name[index] = mProfiles[quadrant].mii->mName[index];
+        name[11] = 0;
+        return name;
+    }
     return IsSignedIn(quadrant) ? (wchar_t*)mProfiles[quadrant].mii->mName : empty;
 }
 

@@ -186,6 +186,21 @@ extern "C" int SCIGetPlatformRegion(unsigned int* region)
     return result;
 }
 
+static char16_t s_keyboardText16[258];
+static char16_t s_errorViewerTitle16[512];
+static char16_t s_errorViewerMessage16[2048];
+
+static const char16_t* ToSystemText(const wchar_t* text, char16_t* buffer, size_t capacity)
+{
+    if (sizeof(wchar_t) == sizeof(char16_t) || text == 0)
+        return reinterpret_cast<const char16_t*>(text);
+    size_t length = 0;
+    for (; length + 1 < capacity && text[length] != 0; ++length)
+        buffer[length] = static_cast<char16_t>(text[length]);
+    buffer[length] = 0;
+    return buffer;
+}
+
 static KPADError s_connectionResults[4];
 static KPADStatus s_kpadStatus[4][16];
 static VPADStatus s_vpadStatus[16];
@@ -1475,8 +1490,17 @@ unsigned int CInput::RequestKeyboard(const wchar_t* title, const wchar_t* initia
     keyboardPad = pad;
     keyboardMode = mode;
     g_pInputInstance->RemapIpad(keyboardPad);
-    std::memset(keyboardText, 0, 0x200);
-    std::memcpy(keyboardText, initialText, maximumLength << 1);
+    if (sizeof(wchar_t) == 2)
+    {
+        std::memset(keyboardText, 0, 0x200);
+        std::memcpy(keyboardText, initialText, maximumLength << 1);
+    }
+    else
+    {
+        std::memset(keyboardText, 0, sizeof(keyboardText));
+        if (initialText != 0)
+            std::wcsncpy(keyboardText, initialText, maximumLength < 256 ? maximumLength : 256);
+    }
     return 0;
 }
 void CInput::DestroyKeyboard()
@@ -1629,7 +1653,7 @@ void CInput::TickKeyboard()
         appearArg.keyboardArg.configArg.languageType = static_cast<nn::swkbd::LanguageType>(GetLanguageType());
         appearArg.keyboardArg.configArg.disableNewLine = true;
         appearArg.inputFormArg.type = static_cast<nn::swkbd::InputFormType>(1);
-        appearArg.inputFormArg.initialText = reinterpret_cast<const char16_t*>(keyboardText);
+        appearArg.inputFormArg.initialText = ToSystemText(keyboardText, s_keyboardText16, 258);
         appearArg.inputFormArg.unk_0x04 = -1;
         appearArg.inputFormArg.hintText = 0;
         appearArg.inputFormArg.maxTextLength = keyboardMaximumLength;
@@ -1669,7 +1693,19 @@ void CInput::TickKeyboard()
         }
         if (nn::swkbd::IsDecideOkButton(0))
         {
-            std::wcsncpy(keyboardText, (const wchar_t*)nn::swkbd::GetInputFormString(), keyboardMaximumLength);
+            if (sizeof(wchar_t) == 2)
+            {
+                std::wcsncpy(keyboardText, (const wchar_t*)nn::swkbd::GetInputFormString(), keyboardMaximumLength);
+            }
+            else
+            {
+                const char16_t* entered = nn::swkbd::GetInputFormString();
+                unsigned int length = 0;
+                for (; length < keyboardMaximumLength && entered[length] != 0; ++length)
+                    keyboardText[length] = static_cast<wchar_t>(entered[length]);
+                for (; length < keyboardMaximumLength; ++length)
+                    keyboardText[length] = 0;
+            }
             keyboardText[keyboardMaximumLength] = 0;
             if (keyboardCallback)
             {
@@ -1825,8 +1861,8 @@ void CInput::TickErrorViewer()
         else
         {
             appearArg.errorArg.errorType = static_cast<nn::erreula::ErrorType>(2);
-            appearArg.errorArg.errorTitle = reinterpret_cast<const char16_t*>(errorViewerTitle);
-            appearArg.errorArg.errorMessage = reinterpret_cast<const char16_t*>(errorViewerMessage);
+            appearArg.errorArg.errorTitle = ToSystemText(errorViewerTitle, s_errorViewerTitle16, 512);
+            appearArg.errorArg.errorMessage = ToSystemText(errorViewerMessage, s_errorViewerMessage16, 2048);
         }
         nn::erreula::AppearErrorViewer(appearArg);
         SetErrorViewerMode(ERROR_VIEWER_ACTIVE);

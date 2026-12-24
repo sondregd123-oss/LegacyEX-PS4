@@ -1,5 +1,9 @@
 #include "game/world/block/ShulkerBoxBlock.hpp"
 #include "game/core/StringIds.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#include "game/world/block/BlockId.hpp"
+#endif
 
 #include "game/core/Direction.hpp"
 #include "game/core/DyeColor.hpp"
@@ -291,6 +295,16 @@ const DyeColor* ShulkerBoxBlock::getColorFromBlock(Block* block)
         return shulker->getDyeColor();
     return DyeColor::PURPLE;
 }
+
+#ifdef MINECRAFT_PC
+bool ShulkerBoxBlock::isColoredShulkerBoxId(int blockId)
+{
+    if (!PcUpdate114Enabled())
+        return blockId >= BlockId::WHITE_SHULKER_BOX && blockId <= BlockId::BLACK_SHULKER_BOX;
+    const unsigned int offset = static_cast<unsigned int>(blockId - BlockId::WHITE_SHULKER_BOX);
+    return offset <= 0x29 && ((0x2000000fbffULL >> offset) & 1) != 0;
+}
+#endif
 
 Block* ShulkerBoxBlock::getBlockByColor(const DyeColor* color)
 {

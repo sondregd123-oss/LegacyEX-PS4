@@ -25,7 +25,23 @@ public:
     public:
         static Variant* COBBLESTONE;
         static Variant* MOSSY;
+#ifdef MINECRAFT_PC
+        static Variant* BRICK;
+        static Variant* STONE_BRICK;
+        static Variant* MOSSY_STONE_BRICK;
+        static Variant* ANDESITE;
+        static Variant* DIORITE;
+        static Variant* GRANITE;
+        static Variant* SANDSTONE;
+        static Variant* RED_SANDSTONE;
+        static Variant* NETHER_BRICK;
+        static Variant* RED_NETHER_BRICK;
+        static Variant* END_STONE_BRICK;
+        static Variant* PRISMARINE;
+        static Variant* VALUES[14];
+#else
         static Variant* VALUES[2];
+#endif
 
         Variant(int data, const std::wstring& name, int translationKey);
         virtual std::wstring toString() const;
@@ -57,6 +73,7 @@ public:
     virtual bool isCubeShaped(const BlockState* state);
     virtual bool isPathfindable(LevelSource* levelSource, const BlockPos& pos);
     virtual bool isSolidRender(const BlockState* state) const;
+    virtual bool canHoldHangingBlock(const BlockState* state);
     virtual bool canContainLiquid(const BlockState* state) const;
     static bool isExceptionBlockForAttachingPlusPiston(Block* block);
     bool connectsTo(LevelSource* levelSource, const BlockPos& pos, const Direction* direction);
@@ -73,6 +90,9 @@ public:
     virtual TextureAtlasSprite* getTexture(const Direction* direction, const BlockState* state);
     virtual void registerIcons(IconRegister* iconRegister);
     virtual EBlockRenderShape getRenderShape(const BlockState* state);
+#ifdef MINECRAFT_PC
+    virtual bool canProvideSupport(const BlockState* state, const Direction* direction, EBlockSupportType supportType);
+#endif
 };
 
 #endif

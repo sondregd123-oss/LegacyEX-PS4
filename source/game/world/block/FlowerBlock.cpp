@@ -25,6 +25,10 @@
 #include "game/world/block/TypedBoxed.hpp"
 #include "game/item/ItemId.hpp"
 
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
+
 FlowerBlock::FlowerCategory* FlowerBlock::FlowerCategory::YELLOW = new FlowerBlock::FlowerCategory();
 FlowerBlock::FlowerCategory* FlowerBlock::FlowerCategory::RED = new FlowerBlock::FlowerCategory();
 
@@ -68,6 +72,29 @@ FlowerBlock::Flower* FlowerBlock::Flower::OXEYE_DAISY = new FlowerBlock::Flower(
     FlowerBlock::FlowerCategory::RED, 8, L"oxeye_daisy", IDS_TILE_OXEYE_DAISY, IDS_DESC_DAISY, L"flower_oxeye_daisy",
     FlowerBlock::Flower::FLOWER_OXEYE_DAISY);
 
+#ifdef MINECRAFT_PC
+FlowerBlock::Flower* FlowerBlock::Flower::CORNFLOWER = new FlowerBlock::Flower(
+    FlowerBlock::FlowerCategory::RED, 9, L"cornflower", IDS_TILE_CORNFLOWER, IDS_DESC_CORNFLOWER,
+    L"flower_cornflower", FlowerBlock::Flower::FLOWER_CORNFLOWER);
+FlowerBlock::Flower* FlowerBlock::Flower::LILY_OF_THE_VALLEY = new FlowerBlock::Flower(
+    FlowerBlock::FlowerCategory::RED, 10, L"lily_of_the_valley", IDS_TILE_LILY_OF_THE_VALLEY,
+    IDS_DESC_LILY_OF_THE_VALLEY, L"flower_lily_of_the_valley", FlowerBlock::Flower::FLOWER_LILY_OF_THE_VALLEY);
+
+FlowerBlock::Flower* FlowerBlock::Flower::FLOWERS[FlowerBlock::Flower::FLOWER_COUNT_114] = {
+    FlowerBlock::Flower::DANDELION,    FlowerBlock::Flower::POPPY,       FlowerBlock::Flower::BLUE_ORCHID,
+    FlowerBlock::Flower::ALLIUM,       FlowerBlock::Flower::HOUSTONIA,   FlowerBlock::Flower::RED_TULIP,
+    FlowerBlock::Flower::ORANGE_TULIP, FlowerBlock::Flower::WHITE_TULIP, FlowerBlock::Flower::PINK_TULIP,
+    FlowerBlock::Flower::OXEYE_DAISY,  FlowerBlock::Flower::CORNFLOWER,  FlowerBlock::Flower::LILY_OF_THE_VALLEY};
+
+FlowerBlock::Flower* FlowerBlock::Flower::YELLOW_FLOWERS[FlowerBlock::Flower::YELLOW_FLOWER_COUNT] = {
+    FlowerBlock::Flower::DANDELION};
+
+FlowerBlock::Flower* FlowerBlock::Flower::RED_FLOWERS[FlowerBlock::Flower::RED_FLOWER_COUNT_114] = {
+    FlowerBlock::Flower::POPPY,        FlowerBlock::Flower::BLUE_ORCHID, FlowerBlock::Flower::ALLIUM,
+    FlowerBlock::Flower::HOUSTONIA,    FlowerBlock::Flower::RED_TULIP,   FlowerBlock::Flower::ORANGE_TULIP,
+    FlowerBlock::Flower::WHITE_TULIP,  FlowerBlock::Flower::PINK_TULIP,  FlowerBlock::Flower::OXEYE_DAISY,
+    FlowerBlock::Flower::CORNFLOWER,   FlowerBlock::Flower::LILY_OF_THE_VALLEY};
+#else
 FlowerBlock::Flower* FlowerBlock::Flower::FLOWERS[FlowerBlock::Flower::FLOWER_COUNT] = {
     FlowerBlock::Flower::DANDELION,    FlowerBlock::Flower::POPPY,       FlowerBlock::Flower::BLUE_ORCHID,
     FlowerBlock::Flower::ALLIUM,       FlowerBlock::Flower::HOUSTONIA,   FlowerBlock::Flower::RED_TULIP,
@@ -81,6 +108,7 @@ FlowerBlock::Flower* FlowerBlock::Flower::RED_FLOWERS[FlowerBlock::Flower::RED_F
     FlowerBlock::Flower::POPPY,       FlowerBlock::Flower::BLUE_ORCHID, FlowerBlock::Flower::ALLIUM,
     FlowerBlock::Flower::HOUSTONIA,   FlowerBlock::Flower::RED_TULIP,   FlowerBlock::Flower::ORANGE_TULIP,
     FlowerBlock::Flower::WHITE_TULIP, FlowerBlock::Flower::PINK_TULIP,  FlowerBlock::Flower::OXEYE_DAISY};
+#endif
 
 FlowerBlock::Flower::Flower(FlowerCategory* category, int data, const std::wstring& name, int nameId, int descriptionId,
                             const std::wstring& iconName, EFlower id)
@@ -140,6 +168,18 @@ void FlowerBlock::Flower::registerIcons(IconRegister* iconRegister)
     mIcon = iconRegister->registerIcon(mIconName);
 }
 
+#ifdef MINECRAFT_PC
+int FlowerBlock::Flower::getFlowerCount()
+{
+    return PcUpdate114Enabled() ? (int)FLOWER_COUNT_114 : (int)FLOWER_COUNT;
+}
+
+int FlowerBlock::Flower::getRedFlowerCount()
+{
+    return PcUpdate114Enabled() ? (int)RED_FLOWER_COUNT_114 : (int)RED_FLOWER_COUNT;
+}
+#endif
+
 std::pair<FlowerBlock::Flower**, int> FlowerBlock::Flower::byCategory(const FlowerCategory* category)
 {
     if (category == FlowerCategory::YELLOW)
@@ -147,7 +187,11 @@ std::pair<FlowerBlock::Flower**, int> FlowerBlock::Flower::byCategory(const Flow
         return std::make_pair(YELLOW_FLOWERS, (int)YELLOW_FLOWER_COUNT);
     }
 
+#ifdef MINECRAFT_PC
+    return std::make_pair(RED_FLOWERS, getRedFlowerCount());
+#else
     return std::make_pair(RED_FLOWERS, (int)RED_FLOWER_COUNT);
+#endif
 }
 
 FlowerBlock::Flower* FlowerBlock::Flower::byData(const FlowerCategory* category, int data)
@@ -202,7 +246,12 @@ AbstractProperty<FlowerBlock::Flower*>* FlowerBlock::getFlowerProperty()
 
         {
             boost::unordered_set<Flower*> values;
-            for (int i = 0; i < Flower::FLOWER_COUNT; ++i)
+#ifdef MINECRAFT_PC
+            int count = Flower::getFlowerCount();
+#else
+            int count = Flower::FLOWER_COUNT;
+#endif
+            for (int i = 0; i < count; ++i)
             {
                 values.insert(Flower::FLOWERS[i]);
             }
@@ -280,7 +329,12 @@ TextureAtlasSprite* FlowerBlock::getTexture(const Direction* direction, const Bl
 
 void FlowerBlock::registerIcons(IconRegister* iconRegister)
 {
-    for (int i = 0; i < Flower::FLOWER_COUNT; ++i)
+#ifdef MINECRAFT_PC
+    int count = Flower::getFlowerCount();
+#else
+    int count = Flower::FLOWER_COUNT;
+#endif
+    for (int i = 0; i < count; ++i)
     {
         Flower* flower = Flower::FLOWERS[i];
         flower->registerIcons(iconRegister);

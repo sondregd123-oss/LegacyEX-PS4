@@ -17,6 +17,10 @@ class ClientboundOpenSignEditorPacket : public Packet,
 public:
     ClientboundOpenSignEditorPacket();
     ClientboundOpenSignEditorPacket(const BlockPos& pos);
+#ifdef MINECRAFT_PC
+    ClientboundOpenSignEditorPacket(const BlockPos& pos, int woodType);
+    int getWoodType();
+#endif
     virtual ~ClientboundOpenSignEditorPacket();
     virtual int getPacketId();
     virtual void read(DataInputStream* input);
@@ -30,6 +34,9 @@ public:
 
 private:
     BlockPos pos;
+#ifdef MINECRAFT_PC
+    int woodType;
+#endif
 };
 
 #endif

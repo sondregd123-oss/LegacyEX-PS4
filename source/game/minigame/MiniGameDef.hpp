@@ -379,6 +379,11 @@ public:
     unsigned int GetLayerCount() const;
     double GetLayerScale(float value) const;
     unsigned int GetMapSizeOverride() const;
+#ifdef MINECRAFT_PC
+    unsigned int PcMaxPlayers(unsigned int hostOptions) const;
+    bool PcHasGameSizeOption() const;
+    static int PcMapSizeCount();
+#endif
     bool HasFeatureLookBack() const;
     bool HasFeatureStartCameraAnimation() const;
     bool HasFeatureFinishLineSoundEffect() const;

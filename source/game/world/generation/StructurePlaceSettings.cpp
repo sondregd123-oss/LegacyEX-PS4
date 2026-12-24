@@ -28,6 +28,10 @@ StructurePlaceSettings::StructurePlaceSettings()
     mRandom = NULL;
     mSeed = -1LL;
     mPlaceWaterBelowSeaLevel = false;
+    mTerrainMatching = false;
+    mSkipNeighbourUpdates = false;
+    mRules = NULL;
+    mRulesRandom = NULL;
 }
 
 StructurePlaceSettings::~StructurePlaceSettings()
@@ -103,6 +107,10 @@ StructurePlaceSettings* StructurePlaceSettings::copy()
     settings->mRandom = mRandom;
     settings->mSeed = mSeed;
     settings->mPlaceWaterBelowSeaLevel = mPlaceWaterBelowSeaLevel;
+    settings->mTerrainMatching = mTerrainMatching;
+    settings->mSkipNeighbourUpdates = mSkipNeighbourUpdates;
+    settings->mRules = mRules;
+    settings->mRulesRandom = mRulesRandom;
     settings->mSwapAuxValues = mSwapAuxValues;
     return settings;
 }
@@ -383,4 +391,45 @@ void StructurePlaceSettings::placeWaterBelowSeaLevel(bool placeWater)
 bool StructurePlaceSettings::isPlacingWaterBelowSeaLevel() const
 {
     return mPlaceWaterBelowSeaLevel;
+}
+
+void StructurePlaceSettings::setTerrainMatching(bool terrainMatching)
+{
+    mTerrainMatching = terrainMatching;
+}
+
+void StructurePlaceSettings::setSkipNeighbourUpdates(bool skip)
+{
+    mSkipNeighbourUpdates = skip;
+}
+
+bool StructurePlaceSettings::isSkipNeighbourUpdates() const
+{
+    return mSkipNeighbourUpdates;
+}
+
+bool StructurePlaceSettings::isTerrainMatching() const
+{
+    return mTerrainMatching;
+}
+
+void StructurePlaceSettings::setRules(const StructureRuleList* rules, Random* random)
+{
+    mRules = rules;
+    mRulesRandom = random;
+}
+
+const StructureRuleList* StructurePlaceSettings::getRules() const
+{
+    return mRules;
+}
+
+Random* StructurePlaceSettings::getRulesRandom() const
+{
+    return mRulesRandom;
+}
+
+void StructurePlaceSettings::setIgnoreStructureBlocks(bool ignore)
+{
+    mIgnoreStructureBlocks = ignore;
 }

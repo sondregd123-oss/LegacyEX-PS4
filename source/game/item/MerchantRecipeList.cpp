@@ -3,16 +3,35 @@
 #include "game/core/DataInputStream.hpp"
 #include "game/core/DataOutputStream.hpp"
 #include "game/data/CompoundTag.hpp"
+#include "game/core/Mth.hpp"
 #include "game/data/ListTag.hpp"
 #include "game/item/ItemInstance.hpp"
 #include "game/item/MerchantRecipe.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
+
+static const std::wstring TIER_XP_REQUIREMENTS_KEY(L"TierXpRequirements");
+
+static bool useTradeTiers()
+{
+#ifdef MINECRAFT_PC
+    return PcUpdate114Enabled();
+#else
+    return false;
+#endif
+}
 
 MerchantRecipeList::MerchantRecipeList() : std::vector<MerchantRecipe*>()
 {
+    for (int i = 0; i < TIER_COUNT; ++i)
+        mTierXpRequirements[i] = 0;
 }
 
 MerchantRecipeList::MerchantRecipeList(CompoundTag* tag) : std::vector<MerchantRecipe*>()
 {
+    for (int i = 0; i < TIER_COUNT; ++i)
+        mTierXpRequirements[i] = 0;
     load(tag);
 }
 
@@ -30,6 +49,13 @@ void MerchantRecipeList::load(CompoundTag* tag)
     for (int i = 0; i < recipes->size(); ++i)
     {
         std::vector<MerchantRecipe*>::push_back(new MerchantRecipe(recipes->getCompound(i)));
+    }
+
+    if (tag->contains(TIER_XP_REQUIREMENTS_KEY, Tag::TAG_INT_ARRAY))
+    {
+        arrayWithLength<int> requirements = tag->getIntArray(TIER_XP_REQUIREMENTS_KEY);
+        for (unsigned int i = 0; i < requirements.length && i < TIER_COUNT; ++i)
+            mTierXpRequirements[i] = requirements.data[i];
     }
 }
 
@@ -116,6 +142,21 @@ MerchantRecipe* MerchantRecipeList::getMatchingRecipeFor(not_null_ptr<ItemInstan
 
 void MerchantRecipeList::writeToStream(DataOutputStream* stream)
 {
+    if (useTradeTiers())
+    {
+        stream->writeByte(static_cast<unsigned char>(std::vector<MerchantRecipe*>::size()));
+        for (unsigned int i = 0; i < std::vector<MerchantRecipe*>::size(); ++i)
+        {
+            CompoundTag* tag = std::vector<MerchantRecipe*>::at(i)->createTag();
+            stream->writeNbt(tag);
+            delete tag;
+        }
+        stream->writeByte(5);
+        for (int i = 0; i < 5; ++i)
+            stream->writeInt(mTierXpRequirements[i]);
+        return;
+    }
+
     stream->writeByte(static_cast<unsigned char>(std::vector<MerchantRecipe*>::size()));
     for (unsigned int i = 0; i < std::vector<MerchantRecipe*>::size(); ++i)
     {
@@ -142,6 +183,27 @@ void MerchantRecipeList::push_back(MerchantRecipe* recipe)
 MerchantRecipeList* MerchantRecipeList::createFromStream(DataInputStream* stream)
 {
     MerchantRecipeList* result = new MerchantRecipeList();
+    if (useTradeTiers())
+    {
+        int recipeCount = stream->readByte() & 0xff;
+        for (int i = 0; i < recipeCount; ++i)
+        {
+            CompoundTag* tag = stream->readNbt();
+            if (tag == NULL)
+                continue;
+            result->push_back(new MerchantRecipe(tag));
+            delete tag;
+        }
+        int tierCount = stream->readByte() & 0xff;
+        for (int i = 0; i < tierCount; ++i)
+        {
+            int requirement = stream->readInt();
+            if (i < TIER_COUNT)
+                result->mTierXpRequirements[i] = requirement;
+        }
+        return result;
+    }
+
     int count = stream->readByte();
     for (int i = 0; i < count; ++i)
     {
@@ -174,7 +236,41 @@ CompoundTag* MerchantRecipeList::createTag()
         recipes->add(std::vector<MerchantRecipe*>::at(i)->createTag());
     }
     tag->put(L"Recipes", recipes);
+    if (useTradeTiers())
+    {
+        arrayWithLength<int> requirements(TIER_COUNT, true);
+        for (int i = 0; i < TIER_COUNT; ++i)
+            requirements.data[i] = mTierXpRequirements[i];
+        tag->putIntArray(TIER_XP_REQUIREMENTS_KEY, requirements);
+    }
     return tag;
+}
+
+void MerchantRecipeList::setTierXpRequirement(int tier, int experience)
+{
+    mTierXpRequirements[Mth::clamp(tier, 0, TIER_COUNT - 1)] = experience;
+}
+
+int MerchantRecipeList::getTierXpRequirement(int tier)
+{
+    return mTierXpRequirements[Mth::clamp(tier, 0, TIER_COUNT - 1)];
+}
+
+int MerchantRecipeList::getTierForXp(int experience)
+{
+    if (experience < mTierXpRequirements[0] || experience < mTierXpRequirements[1])
+        return 0;
+    if (experience < mTierXpRequirements[2])
+        return 1;
+    if (experience < mTierXpRequirements[3])
+        return 2;
+    return experience < mTierXpRequirements[4] ? 3 : 4;
+}
+
+void MerchantRecipeList::setSpecialPrice(int specialPrice)
+{
+    for (unsigned int i = 0; i < std::vector<MerchantRecipe*>::size(); ++i)
+        std::vector<MerchantRecipe*>::at(i)->updatePrice(specialPrice);
 }
 
 MerchantRecipe* MerchantRecipeList::at(unsigned int index)

@@ -1,3 +1,4 @@
+#include "platform/pc/PcTextKeyboard.hpp"
 #include "platform/pc/PcMultiplayerMenu.hpp"
 
 #include "platform/pc/PcLobbyClient.hpp"
@@ -5,6 +6,7 @@
 #include "platform/pc/PcOs.hpp"
 
 #include "game/core/ConsoleUIController.hpp"
+#include "game/ui/UIScene_MessageBox.hpp"
 #include "game/core/L10N.hpp"
 #include "game/core/StringIds.hpp"
 #include "game/ui/UILayer.hpp"
@@ -36,6 +38,11 @@ int s_alertTitle = 0;
 int s_alertText = 0;
 int s_alertPad = 0;
 int s_alertParameter = 0;
+unsigned int lceShown = 0;
+bool typedAddress = false;
+bool lceFromButton = false;
+bool linkNoticeUp = false;
+int lcePad = 0;
 
 std::string Trim(const std::string& text)
 {
@@ -114,6 +121,7 @@ int AddressEntered(void*, bool accepted)
     s_lastAddress = std::wstring(address.begin(), address.end());
     if (!address.empty())
         RememberAddress(address);
+    typedAddress = true;
     PcOnlineConnectionSetAddress(address);
     return 0;
 }
@@ -138,6 +146,48 @@ int HostingReturned(void*, int, C4JStorage::EMessageResult result)
         return 0;
     PcMultiplayerAskAddress(s_pad);
     return 0;
+}
+
+int LceNameEntered(void*, bool accepted)
+{
+    if (!accepted)
+        return 0;
+    wchar_t text[33];
+    memset(text, 0, sizeof(text));
+    g_pInput->GetText(text, 32);
+    PcLobbyClientLinkLceOnline(text);
+    return 0;
+}
+
+int LceLinkReturned(void*, int, C4JStorage::EMessageResult result)
+{
+    if (result == C4JStorage::EMessageResult_Accept && PcLobbyClientLceOnlineOffer() != 0)
+    {
+        g_pInput->RequestKeyboard(L"LCEOnline Username", L"", lcePad, 32, LceNameEntered, 0,
+                                  C_4JInput::EKeyboardMode_0);
+        PcTextKeyboardSetLabel(L"Your LCEOnline Username:");
+        return 0;
+    }
+    if (!lceFromButton)
+        return 0;
+    if (PcOnlineConnectionIsFriendsLobby())
+        gConsoleUIController.NavigateToScene(lcePad, EUIScene_PcFriendsMenu, NULL, EUILayer_Scene,
+                                             EUIGroup_PlayerDefault);
+    else
+        OpenHostingBox(lcePad);
+    return 0;
+}
+
+void AskLceOnline(int pad, bool fromButton)
+{
+    lceShown = PcLobbyClientLceOnlineOffer();
+    lceFromButton = fromButton;
+    lcePad = pad;
+    static int buttons[2];
+    buttons[0] = ePcString_Link;
+    buttons[1] = IDS_CONFIRM_CANCEL;
+    gConsoleUIController.RequestAlertMessage(ePcString_LinkLceOnline, ePcString_LinkLceOnlineDescription, buttons, 2,
+                                             pad, LceLinkReturned, 0, 0, true);
 }
 
 std::wstring LocalAddresses()
@@ -168,6 +218,11 @@ std::wstring LocalAddresses()
 void PcOpenMultiplayerHosting(int pad)
 {
     s_showAddresses = false;
+    if (PcLobbyClientLceOnlineOffer() != 0)
+    {
+        AskLceOnline(pad, true);
+        return;
+    }
     if (PcOnlineConnectionIsFriendsLobby())
     {
         gConsoleUIController.NavigateToScene(pad, EUIScene_PcFriendsMenu, NULL, EUILayer_Scene, EUIGroup_PlayerDefault);
@@ -277,9 +332,22 @@ void PcShowAlertSoon(int titleId, int textId, int pad)
 
 void PcMultiplayerMenuTick()
 {
+    unsigned int offer = PcLobbyClientLceOnlineOffer();
+    if (typedAddress && offer != 0 && offer != lceShown && gConsoleUIController.FindScene(EUIScene_MainMenu) != 0)
+    {
+        AskLceOnline(gProfile->GetPrimaryPad(), false);
+        return;
+    }
+    if (linkNoticeUp && PcLobbyClientState() != ePcLobby_Linking)
+    {
+        linkNoticeUp = false;
+        if (PcLobbyClientState() == ePcLobby_Connected)
+            PcMessageBoxClose(ePcString_SendFriendRequest);
+    }
     std::wstring notice;
     if (PcLobbyClientTakeNotice(&notice))
     {
+        linkNoticeUp = PcLobbyClientState() == ePcLobby_Linking;
         static wchar_t text[1100];
         static int ok;
         size_t n = 0;

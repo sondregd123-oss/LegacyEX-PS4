@@ -147,7 +147,11 @@ private:
     int m_timedSplashIcon;
     bool m_resultSplashShown;
     bool m_timedSplashLocked;
+#ifdef MINECRAFT_PC
+    int m_gameModePlayerSlots[16];
+#else
     int m_gameModePlayerSlots[8];
+#endif
     int m_ghostPlayerSlot;
     int m_lastCheckpointIds[4];
     bool m_checkpointsInitialised;

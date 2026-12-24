@@ -62,6 +62,9 @@ public:
     const DyeColor* getDyeColor();
     static const DyeColor* getColorFromBlock(Block* block);
     static Block* getBlockByColor(const DyeColor* color);
+#ifdef MINECRAFT_PC
+    static bool isColoredShulkerBoxId(int blockId);
+#endif
     static not_null_ptr<ItemInstance> getColoredItemInstance(const DyeColor* color);
     virtual const BlockState* rotate(const BlockState* state, Rotation* rotation);
     virtual const BlockState* mirror(const BlockState* state, Mirror* mirror);

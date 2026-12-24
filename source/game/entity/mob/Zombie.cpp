@@ -36,6 +36,10 @@
 #include "game/world/generation/MoveThroughVillageGoal.hpp"
 #include "game/world/generation/Villager.hpp"
 #include "game/world/generation/VillagerGolem.hpp"
+#include "game/core/WanderingTrader.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/core/Turtle.hpp"
 #include "game/world/generation/ZombieVillager.hpp"
 #include "game/entity/mob/EntityDataSerializers.hpp"
@@ -147,6 +151,11 @@ void Zombie::addBehaviourGoals()
     mTargetSelector.addGoal(2, new NearestAttackableTargetGoal(this, typeid(Player), true, false, false), true);
     mTargetSelector.addGoal(2, new NearestAttackableTargetGoal(this, typeid(Villager), false, false, false), true);
     mTargetSelector.addGoal(2, new NearestAttackableTargetGoal(this, typeid(VillagerGolem), true, false, false), true);
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        mTargetSelector.addGoal(2, new NearestAttackableTargetGoal(this, typeid(WanderingTrader), true, false, true),
+                                true);
+#endif
     mTargetSelector.addGoal(5,
                             new NearestAttackableTargetGoal(this, typeid(Turtle), 10, true, false,
                                                             Turtle::BABY_ON_LAND_SELECTOR, false, false),
@@ -439,6 +448,9 @@ void Zombie::killed(boost::shared_ptr<LivingEntity> entity)
                                              new ZombieGroupData(false, false, true), std::wstring(L""));
 
             zombieVillager->setProfession(villager->getProfession());
+            if (Villager::useTradeTiers())
+                zombieVillager->setVillagerData(villager->getVillagerProfession(), villager->getBiomeId(),
+                                                villager->getSkinId());
             zombieVillager->setBaby(villager->isBaby());
             zombieVillager->setNoAi(villager->isNoAi());
             if (villager->hasCustomName())

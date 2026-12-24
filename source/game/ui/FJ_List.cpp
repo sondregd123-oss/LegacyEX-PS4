@@ -706,6 +706,15 @@ void FJ_List::PcHoverItem(int y)
         }
     }
 }
+
+bool FJ_List::PcActiveItemY(float* y)
+{
+    int i = m_activeItem;
+    if (i < 0 || i >= (int)m_items.size() || !m_items[i]->isVisible())
+        return false;
+    *y = m_items[i]->getY() + GetListItemHeight(i) / 2;
+    return true;
+}
 #endif
 
 uint32_t FJ_List::CanTouchFocus(int, int y)
@@ -807,6 +816,18 @@ uint32_t FJ_List::GetTopItem()
 }
 
 #ifdef MINECRAFT_PC
+void FJ_List::PcShowAllItems()
+{
+    int height = 0;
+    for (unsigned int i = 0; i < m_items.size(); i++)
+        height += Math::round(GetListItemHeight((int)i)) + m_verticalSpacing;
+    if (height > m_touchSize)
+        m_touchSize = height;
+    m_topItem = 0;
+    ScrollList(false, true, false);
+    HandleScrollListArrows(false);
+}
+
 void FJ_List::PcWrapEnds()
 {
     if (m_items.size() < 2)

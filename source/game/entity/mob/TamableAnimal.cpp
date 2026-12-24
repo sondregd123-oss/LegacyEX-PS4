@@ -19,6 +19,10 @@
 #include "game/world/generation/Player.hpp"
 #include "game/world/Level.hpp"
 
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
+
 const EntityDataAccessor<unsigned char>* TamableAnimal::DATA_FLAGS = NULL;
 const EntityDataAccessor<std::wstring>* TamableAnimal::DATA_OWNER_UUID = NULL;
 
@@ -74,6 +78,10 @@ void TamableAnimal::addAdditonalSaveData(CompoundTag* tag)
         tag->putString(L"OwnerUUID", getOwnerUUID());
 
     tag->putBoolean(L"Sitting", isSitting());
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        tag->putBoolean(L"Trusting", isTrusting());
+#endif
 }
 
 void TamableAnimal::readAdditionalSaveData(CompoundTag* tag)
@@ -95,6 +103,10 @@ void TamableAnimal::readAdditionalSaveData(CompoundTag* tag)
         mSitGoal->wantToSit(tag->getBoolean(L"Sitting"));
     }
     setSitting(tag->getBoolean(L"Sitting"));
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled() && tag->contains(L"Trusting") && tag->getBoolean(L"Trusting"))
+        setTrusting(true);
+#endif
 }
 
 bool TamableAnimal::canBeLeashed(const boost::shared_ptr<Player>& player)
@@ -156,7 +168,27 @@ void TamableAnimal::reassessTameGoals()
 
 bool TamableAnimal::removeWhenFarAway()
 {
-    return !isTame() && Animal::removeWhenFarAway();
+    return !isTame() && !isTrusting() && Animal::removeWhenFarAway();
+}
+
+bool TamableAnimal::isTrusting()
+{
+    return (mEntityData->get(DATA_FLAGS) & 8) != 0;
+}
+
+void TamableAnimal::setTrusting(bool trusting)
+{
+    unsigned char flags = mEntityData->get(DATA_FLAGS);
+    if (trusting)
+        mEntityData->set(DATA_FLAGS, static_cast<unsigned char>(flags | 8), true);
+    else
+        mEntityData->set(DATA_FLAGS, static_cast<unsigned char>(flags & 247), true);
+    reassessTameGoals();
+}
+
+void TamableAnimal::trust()
+{
+    setTrusting(true);
 }
 
 bool TamableAnimal::isSitting()
@@ -240,7 +272,11 @@ void TamableAnimal::die(const DamageSource* source)
         }
     }
 
+#ifdef MINECRAFT_PC
+    Mob::die(source);
+#else
     LivingEntity::die(source);
+#endif
 }
 
 InteractionResult::EInteractionResult TamableAnimal::interactAt(const boost::shared_ptr<Player>& player, Vec3* pos,

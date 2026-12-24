@@ -4,6 +4,9 @@
 
 #include "game/data/CompoundTag.hpp"
 #include "game/data/ListTag.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 static const std::wstring SHULKER_BOX_IDS[16] = {
     L"minecraft:white_shulker_box",      L"minecraft:orange_shulker_box", L"minecraft:magenta_shulker_box",
@@ -19,6 +22,10 @@ ItemShulkerBoxColorFix::~ItemShulkerBoxColorFix()
 
 int ItemShulkerBoxColorFix::getVersion()
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        return 1023;
+#endif
     return 813;
 }
 
@@ -56,6 +63,11 @@ CompoundTag* ItemShulkerBoxColorFix::fix(CompoundTag* tag)
             }
         }
     }
+
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled() && tag->getString(L"id") == L"minecraft:purple_shulker_box")
+        tag->putString(L"id", L"minecraft:undyed_shulker_box");
+#endif
 
     return tag;
 }

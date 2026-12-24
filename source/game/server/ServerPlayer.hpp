@@ -1,4 +1,3 @@
-
 #ifndef GAME_SERVER_SERVERPLAYER_HPP
 #define GAME_SERVER_SERVERPLAYER_HPP
 
@@ -11,6 +10,7 @@
 #include <vector>
 #include <boost/shared_ptr.hpp>
 #include <boost/unordered_set.hpp>
+#include <boost/weak_ptr.hpp>
 #include "game/network/net_minecraft_world_inventory__ContainerListener.hpp"
 #include "game/world/chunk/ChunkPos.hpp"
 #include "game/world/biome/arrayWithLength.hpp"
@@ -31,6 +31,8 @@ class MobEffectInstance;
 class ServerGamePacketListenerImpl;
 class ServerLevel;
 class ServerPlayerGameMode;
+class ServerBossEvent;
+class VillageDwelling;
 class Stat;
 class Biome;
 class BlockEntity;
@@ -68,6 +70,15 @@ public:
     Biome* mLastBiome;
     int64_t mChunkRequestTime;
     double* mLevitationSourceY;
+    long long mLastShieldDownTime;
+#ifdef MINECRAFT_PC
+    ServerBossEvent* mRaidBar;
+    boost::weak_ptr<VillageDwelling> mRaidBarVillage;
+    bool mRaidBarShown;
+    bool mRaidBarCountsRaiders;
+    void tickRaidBar();
+    void resetRaidBar();
+#endif
     float mLastRecordedHealth;
     int32_t mLastRecordedFood;
     int32_t mLastRecordedAir;
@@ -165,7 +176,12 @@ public:
     virtual int openContainer(boost::shared_ptr<Container> container);
     virtual int openTrading(boost::shared_ptr<Merchant> merchant, const std::wstring& name, int entityId);
     virtual int openHorseInventory(boost::shared_ptr<AbstractHorse> horse, boost::shared_ptr<Container> container);
-    virtual void openItemInstanceGui(not_null_ptr<ItemInstance> item, InteractionHand::EInteractionHand hand);
+    virtual void openItemInstanceGui(not_null_ptr<ItemInstance> item, InteractionHand::EInteractionHand hand,
+                                     boost::shared_ptr<LecternBlockEntity> lectern);
+#ifdef MINECRAFT_PC
+    void openLecternBook(not_null_ptr<ItemInstance> item, InteractionHand::EInteractionHand hand,
+                         boost::shared_ptr<LecternBlockEntity> lectern);
+#endif
     void doCloseContainer();
     virtual void closeContainer();
     void broadcastCarriedItem();

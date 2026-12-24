@@ -1,5 +1,8 @@
 #include "game/ui/UIScene_LoadMenu.hpp"
 #include "game/core/StringIds.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 #include <cwchar>
 
@@ -27,6 +30,7 @@
 #include "game/ui/fuiFile.hpp"
 #include "game/ui/fuiRenderNode.hpp"
 #include "game/world/LevelGenerationOptions.hpp"
+#include "game/world/WorldSize.hpp"
 #include "game/world/LevelRuleset.hpp"
 #include "game/core/System.hpp"
 #ifdef MINECRAFT_PC
@@ -659,6 +663,16 @@ void UIScene_LoadMenu::tick()
         return;
 
     m_thumbnailLoaded = false;
+#ifdef MINECRAFT_PC
+    if (PcUpdate114RefusesSave(m_thumbnailData, m_thumbnailSize))
+    {
+        gConsoleUIController.NavigateBack(m_playerId, false, EUIScene_LoadCreateJoinMenu, EUILayer_Count);
+        int messageParameter = static_cast<int>(IDS_CONFIRM_OK);
+        gConsoleUIController.RequestErrorMessage(0x1A9D7DBA, 0xDDDDCA08, &messageParameter, 1,
+                                                 static_cast<unsigned int>(m_playerId), NULL, NULL, NULL, true);
+        return;
+    }
+#endif
     m_levelIcon.setTextureName(m_thumbnailName.c_str(), true);
 
     CMinecraftApp::PngTagData tagData;
@@ -681,6 +695,10 @@ void UIScene_LoadMenu::tick()
         m_description.setLabel(UIString(text), false, false);
     }
 
+#ifdef MINECRAFT_PC
+    m_launchData.mCurrentWorldSize = eWorldSize_Classic;
+    m_launchData.mWorldSize = eWorldSize_Classic;
+#endif
     if ((tagData.flags & CMinecraftApp::PngTagData::eFlag_HostOptions) != 0)
     {
         unsigned int hostOptions = tagData.hostOptions;
@@ -690,7 +708,12 @@ void UIScene_LoadMenu::tick()
         m_launchData.mTNT = gApp.GetGameHostOption(hostOptions, eGameHostOption_TNT) != 0;
         m_launchData.mHostPrivileges = gApp.GetGameHostOption(hostOptions, eGameHostOption_CheatsEnabled) != 0;
         m_launchData.mDisableSaving = gApp.GetGameHostOption(hostOptions, eGameHostOption_DisableSaving) != 0;
+#ifdef MINECRAFT_PC
+        m_launchData.mCurrentWorldSize = WorldSize::fromOption(
+            static_cast<int>(gApp.GetGameHostOption(hostOptions, eGameHostOption_WorldSize)));
+#else
         m_launchData.mCurrentWorldSize = gApp.GetGameHostOption(hostOptions, eGameHostOption_WorldSize);
+#endif
         m_launchData.mWorldSize = m_launchData.mCurrentWorldSize;
         m_launchData.mMobGriefing = gApp.GetGameHostOption(hostOptions, eGameHostOption_MobGriefing) != 0;
         m_launchData.mKeepInventory = gApp.GetGameHostOption(hostOptions, eGameHostOption_KeepInventory) != 0;
@@ -701,6 +724,10 @@ void UIScene_LoadMenu::tick()
                                             != 0;
         m_launchData.mDoDaylightCycle = gApp.GetGameHostOption(hostOptions, eGameHostOption_DoDaylightCycle) != 0;
         m_launchData.mDoWeatherCycle = gApp.GetGameHostOption(hostOptions, eGameHostOption_DoWeatherCycle) != 0;
+#ifdef MINECRAFT_PC
+        m_launchData.mImmediateRespawn = gApp.GetGameHostOption(hostOptions, eGameHostOption_ImmediateRespawn) != 0;
+        m_launchData.mSwordBlocking = (tagData.pcOptions & PC_OPTION_SWORD_BLOCKING) != 0;
+#endif
         if (!m_launchData.mHostPrivileges)
         {
             m_launchData.mKeepInventory = false;

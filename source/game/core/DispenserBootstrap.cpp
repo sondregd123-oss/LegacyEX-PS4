@@ -1,8 +1,10 @@
 #include "game/core/DispenserBootstrap.hpp"
+#include "game/world/block/CampfireBlock.hpp"
 #include "game/world/LevelEvent.hpp"
 #include "game/core/EntityType.hpp"
 #include "game/world/generation/Player.hpp"
 
+#include <typeinfo>
 #include <boost/shared_ptr.hpp>
 
 #include "game/client/audio/SoundEvents.hpp"
@@ -41,9 +43,14 @@
 #include "game/world/block/BlockEntity.hpp"
 #include "game/world/block/BlockItem.hpp"
 #include "game/world/block/BlockPos.hpp"
+#include "game/core/Sheep.hpp"
+#include "game/util/AABB.hpp"
 #include "game/world/block/BlockSource.hpp"
 #include "game/world/block/BlockState.hpp"
 #include "game/world/block/Blocks.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/world/block/DirectionalBlock.hpp"
 #include "game/world/block/DirectionProperty.hpp"
 #include "game/world/block/DispenserBlock.hpp"
@@ -383,11 +390,49 @@ void DispenserBootstrap::StaticCtor()
                                      Blocks::tnt->defaultBlockState()->setValue(TntBlock::EXPLODE, true));
                 level->removeBlock(position);
             }
+#ifdef MINECRAFT_PC
+            else if (level->getBlockState(position)->getBlock() == Blocks::campfire)
+            {
+                CampfireBlock::relight(level, position);
+            }
+#endif
             else
                 outcome = eOUTCOME_Failure;
             return item;
         }
     };
+#ifdef MINECRAFT_PC
+    class ShearsDispenseBehavior : public OptionalDispenseItemBehavior
+    {
+    public:
+        virtual ~ShearsDispenseBehavior() {}
+        virtual not_null_ptr<ItemInstance> execute(BlockSource* source, not_null_ptr<ItemInstance> item,
+                                                   eOUTCOME& outcome)
+        {
+            Level* level = source->getWorld();
+            BlockPos position = source->getPos().relative(source->getBlockState()->getValue(DispenserBlock::FACING));
+            outcome = eOUTCOME_Failure;
+            std::vector<boost::shared_ptr<Entity> >* sheepList =
+                level->getEntitiesOfClass(typeid(Sheep), AABB::newTemp(position));
+            if (sheepList == NULL)
+                return item;
+            for (std::vector<boost::shared_ptr<Entity> >::iterator it = sheepList->begin(); it != sheepList->end();
+                 ++it)
+            {
+                boost::shared_ptr<Sheep> sheep = boost::dynamic_pointer_cast<Sheep>(*it);
+                if (!sheep->isSheared() && !sheep->isBaby())
+                {
+                    sheep->shear();
+                    if (item->hurt(1, level->mRandom))
+                        item->setCount(0);
+                }
+                outcome = eOUTCOME_Success;
+            }
+            delete sheepList;
+            return item;
+        }
+    };
+#endif
     class DyeDispenseBehavior : public OptionalDispenseItemBehavior
     {
     public:
@@ -554,6 +599,14 @@ void DispenserBootstrap::StaticCtor()
         DispenserBlock::DISPENSER_REGISTRY.add(Item::byBlock(ShulkerBoxBlock::getBlockByColor(*it)),
                                                new ShulkerBoxDispenseBehavior());
     }
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        DispenserBlock::DISPENSER_REGISTRY.add(Item::byBlock(Blocks::undyed_shulker_box),
+                                               new ShulkerBoxDispenseBehavior());
+        DispenserBlock::DISPENSER_REGISTRY.add(Items::shears, new ShearsDispenseBehavior());
+    }
+#endif
 }
 
 DispenserBootstrap::BoatDispenseBehavior::BoatDispenseBehavior(Boat::Type type) : mType(type)

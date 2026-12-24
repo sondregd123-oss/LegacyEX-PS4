@@ -13,3 +13,10 @@ int LevelStorage::getAuxValueForMap(PlayerUID uid, int dimension, int x, int z, 
 {
     return 0;
 }
+
+#ifdef MINECRAFT_PC
+int LevelStorage::getAuxValueForLockedMap(PlayerUID, int, int*)
+{
+    return 0;
+}
+#endif

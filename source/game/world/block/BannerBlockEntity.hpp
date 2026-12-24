@@ -50,6 +50,10 @@ public:
     static BlockEntity* create();
     const DyeColor* getBaseColor();
     static bool fjCanAddPatternsToItem(const not_null_ptr<ItemInstance>& item);
+#ifdef MINECRAFT_PC
+    int getType();
+    static const std::wstring TAG_TYPE;
+#endif
 
     static const std::wstring TAG_BASE;
     static const std::wstring TAG_PATTERNS;
@@ -65,6 +69,9 @@ private:
     std::vector<const DyeColor*>* mColorList;
     std::wstring mTextureHashName;
     boost::shared_ptr<CensoredString> mCustomName;
+#ifdef MINECRAFT_PC
+    int mType;
+#endif
 };
 
 #endif

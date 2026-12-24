@@ -28,6 +28,10 @@ public:
         const BannerPattern* matchPatterns(boost::shared_ptr<CraftingContainer> craftingContainer);
         virtual bool matches(boost::shared_ptr<CraftingContainer> craftingContainer, Level* level);
         virtual not_null_ptr<ItemInstance> assemble(boost::shared_ptr<CraftingContainer> craftingContainer);
+#ifdef MINECRAFT_PC
+        not_null_ptr<ItemInstance> assembleLoom(boost::shared_ptr<CraftingContainer> craftingContainer,
+                                                int patternId);
+#endif
         virtual int size();
         virtual ItemInstance* getResultItem();
         virtual ItemInstance* getIngredientItem(int column, int row);

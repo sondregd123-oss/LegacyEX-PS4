@@ -213,6 +213,7 @@ public:
     static Item* banner;
     static Item* endCrystal;
     static Item* elytra;
+    static Item* shield;
     static Item* chorusFruit;
     static Item* chorusFruitPopped;
     static Item* beetrootSeeds;
@@ -226,6 +227,16 @@ public:
     static Item* trident;
     static Item* kelp;
     static Item* driedKelp;
+    static Item* sweetBerries;
+    static Item* bannerPattern;
+    static Item* crossbow;
+    static Item* bamboo;
+    static Item* scaffolding;
+    static Item* spruceSign;
+    static Item* birchSign;
+    static Item* acaciaSign;
+    static Item* jungleSign;
+    static Item* darkOakSign;
     static Item* fishBucket;
     static Item* salmonBucket;
     static Item* tropicalBucket;

@@ -7,12 +7,25 @@
 #include "game/ui/FJ_MobEffect.hpp"
 #include "game/util/Math.hpp"
 
-static const int s_effectSlots[28] = {-1, 12, 9,  2,  14, 11, 5,  3,  6,  13, 16, 7,  8,  1,
-                                      0,  4,  10, 15, 17, 18, 19, 20, 21, 22, 23, -1, 25, 24};
+static const int s_effectSlots[30] = {-1, 12, 9,  2,  14, 11, 5,  3,  6,  13, 16, 7,  8,  1,  0,
+                                      4,  10, 15, 17, 18, 19, 20, 21, 22, 23, -1, 25, 24, 27, 26};
+
+static int EffectSlot(int icon)
+{
+    if (icon < 0 || icon >= 30)
+        return -1;
+    return s_effectSlots[icon];
+}
+
+bool FJ_InventoryMenu::HasEffectEntry(int slot)
+{
+    return slot >= 0 && slot < m_effectEntries;
+}
 
 FJ_InventoryMenu::FJ_InventoryMenu(fuiRenderNode* renderNode) : FJ_AbstractContainerDocument(renderNode)
 {
     m_inventoryHidden = false;
+    m_effectEntries = 0;
 }
 
 FJ_AbstractContainerDocument* FJ_InventoryMenu::Create(fuiRenderNode* renderNode)
@@ -28,10 +41,14 @@ unsigned int FJ_InventoryMenu::getType()
 void FJ_InventoryMenu::InitEffectsGroup()
 {
     char name[64];
-    for (int index = 0; index < 27; ++index)
+    m_effectEntries = 0;
+    for (int index = 0; index < MAX_EFFECT_ENTRIES; ++index)
     {
         std::sprintf(name, "EffectsGroup.Effect%d", index + 1);
         m_effectNodes[index] = getChildByName(std::string(name));
+        if (m_effectNodes[index] == NULL)
+            break;
+        m_effectEntries = index + 1;
         m_effectNodes[index]->asFJ_MobEffect()->SetupEffectType(index + 2);
         m_effectNodes[index]->setVisible(false);
         m_effectActive[index] = 0;
@@ -74,7 +91,7 @@ void FJ_InventoryMenu::RepositionEffects()
     int y = m_effectTopY;
     int spacing = m_effectTopY - m_effectNextY;
     int active = 0;
-    for (int index = 0; index < 27; ++index)
+    for (int index = 0; index < m_effectEntries; ++index)
     {
         if (m_effectActive[index] != 0)
         {
@@ -86,7 +103,7 @@ void FJ_InventoryMenu::RepositionEffects()
     {
         spacing = Math::round(static_cast<float>(m_effectTopY - m_effectBottomY) / static_cast<float>(active - 1));
     }
-    for (int index = 0; index < 27; ++index)
+    for (int index = 0; index < m_effectEntries; ++index)
     {
         if (m_effectActive[index] != 0)
         {
@@ -141,7 +158,9 @@ void FJ_InventoryMenu::AddEffect(int effect, const std::wstring& name, int durat
 {
     if (effect != 0)
     {
-        const int slot = s_effectSlots[effect];
+        const int slot = EffectSlot(effect);
+        if (!HasEffectEntry(slot))
+            return;
         m_effectNodes[slot]->asFJ_MobEffect()->Init(name, duration);
         m_effectNodes[slot]->setVisible(true);
         m_effectActive[slot] = 1;
@@ -157,14 +176,16 @@ unsigned int FJ_InventoryMenu::UpdateEffects(int count, int* effects)
     {
         for (int index = 0; index + 1 < count; index += 2)
         {
-            const int slot = s_effectSlots[effects[index]];
+            const int slot = EffectSlot(effects[index]);
             const int duration = effects[index + 1];
+            if (!HasEffectEntry(slot))
+                continue;
             m_effectNodes[slot]->asFJ_MobEffect()->SetDuration(duration);
             changed = 1;
             m_effectRefreshed[slot] = 1;
         }
     }
-    for (unsigned int index = 0; index < 27; ++index)
+    for (int index = 0; index < m_effectEntries; ++index)
     {
         if (m_effectActive[index] != 0 && m_effectRefreshed[index] == 0)
         {

@@ -12,7 +12,11 @@
 #include "game/world/block/Material.hpp"
 #include "game/world/generation/Player.hpp"
 
+#ifdef MINECRAFT_PC
+static arrayWithLength<Block*> BLOCKS(26, false);
+#else
 static arrayWithLength<Block*> BLOCKS(22, false);
+#endif
 
 void AxeItem::staticCtor()
 {
@@ -38,6 +42,12 @@ void AxeItem::staticCtor()
     BLOCKS.data[19] = Blocks::dark_oak_pressure_plate;
     BLOCKS.data[20] = Blocks::jungle_pressure_plate;
     BLOCKS.data[21] = Blocks::spruce_pressure_plate;
+#ifdef MINECRAFT_PC
+    BLOCKS.data[22] = Blocks::scaffolding;
+    BLOCKS.data[23] = Blocks::wood;
+    BLOCKS.data[24] = Blocks::composter;
+    BLOCKS.data[25] = Blocks::campfire;
+#endif
 }
 
 AxeItem::AxeItem(const Item::Tier* tier) : DiggerItem(tier, BLOCKS)
@@ -69,7 +79,11 @@ InteractionResult::EInteractionResult AxeItem::useOn(boost::shared_ptr<Player> p
 
     const BlockState* state = level->getBlockState(pos);
     Block* block = state->getBlock();
+#ifdef MINECRAFT_PC
+    if (block->isStrippable(state) && !Minecraft::InMiniGame(eMiniGameId_Any, true))
+#else
     if (block->isStrippable() && !Minecraft::InMiniGame(eMiniGameId_Any, true))
+#endif
     {
         if (!simulate)
         {

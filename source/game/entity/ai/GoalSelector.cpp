@@ -65,6 +65,19 @@ void GoalSelector::removeGoal(Goal* goal)
     }
 }
 
+#ifdef MINECRAFT_PC
+void GoalSelector::stopAllGoals()
+{
+    while (!mGoals.empty())
+    {
+        InternalGoal* goal = mGoals.front();
+        goal->mIsRunning = false;
+        goal->mGoal->stop();
+        mGoals.erase(mGoals.begin());
+    }
+}
+#endif
+
 bool GoalSelector::isControlFlagDisabled(int controlFlag)
 {
     return (mDisabledControlFlags & controlFlag) > 0;

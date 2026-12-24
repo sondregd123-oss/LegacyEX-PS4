@@ -130,7 +130,8 @@ void QuadrupedModel::setupAnim(float limbSwing, float limbSwingAmount, float age
 {
     mHead->mXRot = headPitch * Mth::DEG_TO_RAD;
     mHead->mYRot = netHeadYaw * Mth::DEG_TO_RAD;
-    mBody->mXRot = 90.0f * Mth::DEG_TO_RAD;
+    if (mBody->mCubeXRot == 0.0f)
+        mBody->mXRot = 90.0f * Mth::DEG_TO_RAD;
 
     mLeg0->mXRot = Mth::cos(limbSwing * 0.6662f) * 1.4f * limbSwingAmount;
     mLeg1->mXRot = Mth::cos(limbSwing * 0.6662f + 3.1415927f) * 1.4f * limbSwingAmount;

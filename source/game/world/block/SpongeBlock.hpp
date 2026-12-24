@@ -34,6 +34,10 @@ public:
     virtual BlockStateDefinition* createBlockStateDefinition();
     virtual void animateTick(const BlockState* state, Level* level, const BlockPos& pos, Random* random);
     virtual void registerIcons(IconRegister* iconRegister);
+#ifdef MINECRAFT_PC
+    virtual void tick(Level* level, const BlockPos& pos, const BlockState* state, Random* random);
+    void scheduleDrying(Level* level, const BlockPos& pos, const BlockState* state);
+#endif
     virtual TextureAtlasSprite* getTexture(const Direction* direction, const BlockState* state);
 
 private:

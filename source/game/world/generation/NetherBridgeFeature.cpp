@@ -4,8 +4,10 @@
 
 #include "game/core/CMinecraftApp.hpp"
 #include "game/util/Random.hpp"
+#include "game/world/Dimension.hpp"
 #include "game/world/Level.hpp"
 #include "game/world/LevelData.hpp"
+#include "game/world/WorldSize.hpp"
 #include "game/world/LevelGenerationOptions.hpp"
 #include "game/world/block/BlockPos.hpp"
 #include "game/world/chunk/ChunkPos.hpp"
@@ -49,17 +51,74 @@ std::vector<Biome::MobSpawnerData*>* NetherBridgeFeature::getBridgeEnemies()
 }
 
 #ifdef MINECRAFT_PC
+bool NetherBridgeFeature::isRegionFortressChunk(int chunkX, int chunkZ)
+{
+    static const int REGION_FORTRESS_NETHER_WIDTH = 30;
+
+    if (!level->getLevelData()->getNativeStructures() || level->mDimension->getXZSize() <= REGION_FORTRESS_NETHER_WIDTH)
+        return false;
+
+    int regionX = chunkX & ~15;
+    int regionZ = chunkZ & ~15;
+    random.setSeed(static_cast<long long>((chunkX >> 4) ^ regionZ) ^ level->getSeed());
+    random.nextInt();
+    if (random.nextInt(3) != 0 || regionX + 4 + random.nextInt(8) != chunkX)
+        return false;
+    return (regionZ | 4) + random.nextInt(8) == chunkZ;
+}
+
+void NetherBridgeFeature::logRegionFortresses()
+{
+    if (!level->getLevelData()->getNativeStructures())
+        return;
+
+    int half = level->mDimension->getXZSize() / 2;
+    printf("[pc] world: native nether fortresses at (nether block x, z): (%d, %d)", mCachedChunk->x * 16 + 8,
+           mCachedChunk->z * 16 + 8);
+    for (int chunkX = -half; chunkX < half; ++chunkX)
+    {
+        for (int chunkZ = -half; chunkZ < half; ++chunkZ)
+        {
+            if (isRegionFortressChunk(chunkX, chunkZ))
+                printf(" (%d, %d)", chunkX * 16 + 8, chunkZ * 16 + 8);
+        }
+    }
+    printf("\n");
+    fflush(stdout);
+}
+
 void NetherBridgeFeature::PlaceGridFortresses()
+{
+    LevelData* levelData = level->getLevelData();
+    int earlierNetherWidth = 0;
+    for (int index = eWorldSize_Classic; index < eWorldSize_Count; ++index)
+    {
+        const EWorldSize size = static_cast<EWorldSize>(index);
+        if (!levelData->hadWorldSize(size))
+            continue;
+        placeGridFortressesForSize(WorldSize::getWidth(size), WorldSize::getHellScale(size), earlierNetherWidth);
+        earlierNetherWidth = WorldSize::getNetherWidth(WorldSize::getWidth(size), WorldSize::getHellScale(size));
+    }
+    placeGridFortressesForSize(levelData->getXZSize(), levelData->getHellScale(), earlierNetherWidth);
+
+    if (mGridChunks.empty())
+        return;
+    printf("[pc] world: nether fortresses at (nether block x, z): (%d, %d)", mCachedChunk->x * 16 + 8,
+           mCachedChunk->z * 16 + 8);
+    for (std::vector<ChunkPos*>::const_iterator it = mGridChunks.begin(); it != mGridChunks.end(); ++it)
+        printf(" (%d, %d)", (*it)->x * 16 + 8, (*it)->z * 16 + 8);
+    printf("\n");
+    fflush(stdout);
+}
+
+void NetherBridgeFeature::placeGridFortressesForSize(int worldSize, int hellScale, int earlierNetherWidth)
 {
     const int largeWidth = 320;
     const int cellChunks = 20;
-    LevelData* levelData = level->getLevelData();
-    if (levelData->getXZSize() < largeWidth || levelData->getHellScale() <= 0)
+    if (worldSize < largeWidth || hellScale <= 0 || level->getLevelData()->getNativeStructures())
         return;
-    const int half = levelData->getXZSize() / levelData->getHellScale() / 2;
+    const int half = worldSize / hellScale / 2;
     const int cells = half * 2 / cellChunks;
-    printf("[pc] world: nether fortresses at (nether block x, z): (%d, %d)", mCachedChunk->x * 16 + 8,
-           mCachedChunk->z * 16 + 8);
     for (int cellX = 0; cellX < cells; ++cellX)
     {
         for (int cellZ = 0; cellZ < cells; ++cellZ)
@@ -74,12 +133,10 @@ void NetherBridgeFeature::PlaceGridFortresses()
                                ^ (static_cast<long long>(cellZ) * 132897987541LL) ^ 0x4E657468LL);
             const int x = originX + 4 + cellRandom.nextInt(cellChunks - 8);
             const int z = originZ + 4 + cellRandom.nextInt(cellChunks - 8);
-            mGridChunks.push_back(new ChunkPos(x, z));
-            printf(" (%d, %d)", x * 16 + 8, z * 16 + 8);
+            if (!WorldSize::reachesEarlierChunks(x, z, earlierNetherWidth))
+                mGridChunks.push_back(new ChunkPos(x, z));
         }
     }
-    printf("\n");
-    fflush(stdout);
 }
 #endif
 
@@ -97,6 +154,7 @@ bool NetherBridgeFeature::isFeatureChunk(int chunkX, int chunkZ, bool flatWorld)
         mCachedBuildings = true;
 #ifdef MINECRAFT_PC
         PlaceGridFortresses();
+        logRegionFortresses();
 #endif
     }
 #ifdef MINECRAFT_PC
@@ -110,6 +168,10 @@ bool NetherBridgeFeature::isFeatureChunk(int chunkX, int chunkZ, bool flatWorld)
         return true;
     if (chunkX == mCachedChunk->x && chunkZ == mCachedChunk->z)
         return true;
+#ifdef MINECRAFT_PC
+    if (isRegionFortressChunk(chunkX, chunkZ))
+        return true;
+#endif
     return false;
 }
 

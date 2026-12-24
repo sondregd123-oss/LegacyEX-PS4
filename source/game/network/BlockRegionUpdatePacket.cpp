@@ -11,6 +11,63 @@
 #include "game/world/Level.hpp"
 #include "game/world/block/Block.hpp"
 #include "game/core/MemSect.hpp"
+#ifdef MINECRAFT_PC
+#include "game/data/HierarchicalElementStorage.hpp"
+#include "platform/pc/PcRebornLink.hpp"
+#include "platform/pc/PcWire.hpp"
+#endif
+
+#ifdef MINECRAFT_PC
+static arrayWithLength<unsigned char> PcCompress(const unsigned char* data, unsigned int length)
+{
+    unsigned int compressedSize = 0x30000;
+    unsigned char* compressedData = new unsigned char[compressedSize];
+    unsigned int rleSize = 0;
+    Compression::getCompression()->CompressLZXRLE(compressedData, &compressedSize, const_cast<unsigned char*>(data),
+                                                  length, &rleSize);
+    arrayWithLength<unsigned char> result;
+    result.data = new unsigned char[compressedSize];
+    std::memcpy(result.data, compressedData, compressedSize);
+    result.length = compressedSize;
+    delete[] compressedData;
+    return result;
+}
+
+void BlockRegionUpdatePacket::PcMakeConsoleData(Level* level, const arrayWithLength<unsigned char>& rawData)
+{
+    arrayWithLength<unsigned char> consoleRaw;
+    if (mFullChunk)
+    {
+        if (rawData.length < 12)
+            return;
+        consoleRaw.data = new unsigned char[rawData.length];
+        consoleRaw.length = rawData.length;
+        std::memcpy(consoleRaw.data, rawData.data, rawData.length);
+        unsigned int elementBytes;
+        std::memcpy(&elementBytes, rawData.data, 4);
+        consoleRaw.data[0] = (unsigned char)(elementBytes >> 24);
+        consoleRaw.data[1] = (unsigned char)(elementBytes >> 16);
+        consoleRaw.data[2] = (unsigned char)(elementBytes >> 8);
+        consoleRaw.data[3] = (unsigned char)elementBytes;
+        for (int at = 4; at < 12; at += 2)
+        {
+            unsigned short bytes;
+            std::memcpy(&bytes, rawData.data + at, 2);
+            consoleRaw.data[at] = (unsigned char)(bytes >> 8);
+            consoleRaw.data[at + 1] = (unsigned char)bytes;
+        }
+    }
+    else
+    {
+        HierarchicalElementStorage::PcSetBigEndianRegions(true);
+        consoleRaw = level->getBlocksAndData(mX, mY, mZ, mWidth, mHeight, mDepth, false);
+        HierarchicalElementStorage::PcSetBigEndianRegions(false);
+    }
+    if (consoleRaw.length != 0)
+        mPcConsoleData = PcCompress(consoleRaw.data, consoleRaw.length);
+    delete[] consoleRaw.data;
+}
+#endif
 
 BlockRegionUpdatePacket::BlockRegionUpdatePacket()
 {
@@ -23,6 +80,10 @@ BlockRegionUpdatePacket::BlockRegionUpdatePacket()
     mFullChunk = false;
     shouldDelay = true;
     mChanges = new std::vector<LevelChunk::BlockChange>;
+#ifdef MINECRAFT_PC
+    mPcConsoleData.data = NULL;
+    mPcConsoleData.length = 0;
+#endif
 }
 
 BlockRegionUpdatePacket::BlockRegionUpdatePacket(int x, int y, int z, int width, int height, int depth, Level* level,
@@ -38,6 +99,10 @@ BlockRegionUpdatePacket::BlockRegionUpdatePacket(int x, int y, int z, int width,
     shouldDelay = true;
     mChanges = new std::vector<LevelChunk::BlockChange>;
     mHasBlockChanges = false;
+#ifdef MINECRAFT_PC
+    mPcConsoleData.data = NULL;
+    mPcConsoleData.length = 0;
+#endif
 
     if (level->mDimension->getType() == DimensionType::OVERWORLD)
         mDimension = 0;
@@ -91,6 +156,10 @@ BlockRegionUpdatePacket::BlockRegionUpdatePacket(int x, int y, int z, int width,
         }
         else
         {
+#ifdef MINECRAFT_PC
+            if (PcRebornHasStations())
+                PcMakeConsoleData(level, rawData);
+#endif
             unsigned int compressedSize = 0x30000;
             unsigned char* compressedData = new unsigned char[compressedSize];
             unsigned int rleSize = 0;
@@ -111,6 +180,9 @@ BlockRegionUpdatePacket::~BlockRegionUpdatePacket()
 {
     delete[] mData.data;
     delete mChanges;
+#ifdef MINECRAFT_PC
+    delete[] mPcConsoleData.data;
+#endif
 }
 
 void BlockRegionUpdatePacket::read(DataInputStream* input)
@@ -178,8 +250,18 @@ void BlockRegionUpdatePacket::write(DataOutputStream* output)
     output->writeByte(static_cast<unsigned char>((mWidth - 1) & 0xff));
     output->writeByte(static_cast<unsigned char>((mHeight - 1) & 0xff));
     output->writeByte(static_cast<unsigned char>((mDepth - 1) & 0xff));
-    output->writeInt(mSize | (mDimension << 30));
-    output->write(mData, 0, mSize);
+#ifdef MINECRAFT_PC
+    if (PcWireConsole() && mPcConsoleData.data != NULL)
+    {
+        output->writeInt((int)mPcConsoleData.length | (mDimension << 30));
+        output->write(mPcConsoleData, 0, mPcConsoleData.length);
+    }
+    else
+#endif
+    {
+        output->writeInt(mSize | (mDimension << 30));
+        output->write(mData, 0, mSize);
+    }
     output->writeChar(static_cast<char>(mChanges->size()));
     for (std::vector<LevelChunk::BlockChange>::const_iterator it = mChanges->begin(); it != mChanges->end(); ++it)
     {

@@ -32,10 +32,21 @@
 #include "game/world/Dimension.hpp"
 #include "game/world/DimensionType.hpp"
 #include "game/core/MemSect.hpp"
+#ifdef MINECRAFT_PC
+#include "game/core/Difficulty.hpp"
+#include "game/util/Vec3.hpp"
+#include "game/world/generation/VillageManager.hpp"
+#ifdef MINECRAFT_PC
+#include "game/world/generation/PillagerOutpostFeature.hpp"
+#endif
+#endif
 
 NaturalMobSpawner::NaturalMobSpawner(int chunkRadius, ServerLevel* level)
 {
     mLastSpawnTime = 0;
+#ifdef MINECRAFT_PC
+    mNextPatrolTime = 0;
+#endif
     int radius = chunkRadius / 2;
     mLevel = level;
     mMinChunk = -radius;
@@ -305,6 +316,24 @@ unsigned int NaturalMobSpawner::tick(ServerLevel* level, bool spawnEnemies, bool
                         if (spawnerData == NULL)
                             break;
                     }
+#ifdef MINECRAFT_PC
+                    if (spawnerData->mEntityBaseClass == EntityType::PILLAGER
+                        && !findOutpostSpawn(level, spawnerData, pos))
+                        continue;
+                    x = pos.x;
+                    y = pos.y;
+                    z = pos.z;
+                    if (spawnerData->mEntityBaseClass == EntityType::PILLAGER_PATROL)
+                    {
+                        if (spawnPatrol(level, category, spawnerData, pos, sharedSpawn, groupDatas, instanceCount,
+                                        clusterSize))
+                        {
+                            chunkDone = true;
+                            break;
+                        }
+                        continue;
+                    }
+#endif
                     if (!level->canMobSpawnAt(category, spawnerData, pos))
                         continue;
 
@@ -369,6 +398,10 @@ unsigned int NaturalMobSpawner::tick(ServerLevel* level, bool spawnEnemies, bool
                         {
                             mMobCache.removeFromCache(mob);
                             mob->setDespawnProtected();
+#ifdef MINECRAFT_PC
+                            if (PillagerOutpostFeature::IsCaptainSpawn(spawnerData))
+                                mob->setSharedFlag(Entity::FLAG_CAPTAIN, true);
+#endif
                             groupData = mob->finalizeMobSpawn(level->getCurrentDifficultyAt(BlockPos(mob)), groupData,
                                                               L"");
                             groupDatas.insert(groupData);
@@ -422,6 +455,132 @@ unsigned int NaturalMobSpawner::tick(ServerLevel* level, bool spawnEnemies, bool
 
     return spawned;
 }
+
+#ifdef MINECRAFT_PC
+bool NaturalMobSpawner::findOutpostSpawn(ServerLevel* level, Biome::MobSpawnerData* spawnerData,
+                                         MutableBlockPos& pos)
+{
+    std::vector<BoundingBox> areas =
+        level->getChunkAt(pos)->getSpawnAreas(LevelChunk::SPAWN_AREA_PILLAGER_OUTPOST);
+    if (areas.empty())
+        return true;
+    const BoundingBox& area = areas.size() == 1 ? areas[0] : areas[level->mRandom->nextInt(areas.size())];
+    int x = level->mRandom->nextInt(area.x0, area.x1);
+    int y = level->mRandom->nextInt(area.y0, area.y1);
+    int z = level->mRandom->nextInt(area.z0, area.z1);
+    pos.set(x, y, z);
+
+    bool captain = PillagerOutpostFeature::IsCaptainSpawn(spawnerData);
+    if (level->countInstanceOfInRange(EntityType::PILLAGER, true, 60, x, y, z, Entity::FLAG_CAPTAIN, captain)
+        >= spawnerData->mMaxCount)
+        return false;
+    int inArea = level->countInstanceOfInColumns(EntityType::PILLAGER, true, area);
+    return level->mRandom->nextInt(100) >= inArea * 25;
+}
+
+bool NaturalMobSpawner::spawnPatrol(ServerLevel* level, MobCategory* category, Biome::MobSpawnerData* spawnerData,
+                                    const BlockPos& pos, const BlockPos& sharedSpawn,
+                                    boost::unordered_set<const MobGroupData*>& groupDatas,
+                                    unsigned int& instanceCount, int& clusterSize)
+{
+    long long seconds = level->getGameTime() / 20;
+    if (seconds < 6000 || seconds <= mNextPatrolTime)
+        return false;
+    if (level->mRandom->nextInt(100) >= 21)
+    {
+        mNextPatrolTime = seconds + level->mRandom->nextInt(300, 360);
+        return false;
+    }
+
+    const Difficulty* difficulty = level->getDifficulty();
+    if (difficulty == Difficulty::PEACEFUL)
+        return false;
+    if (difficulty == Difficulty::EASY && level->getBrightness(pos) >= 8.0f)
+        return false;
+
+    for (size_t i = 0; i < level->mPlayers.size(); ++i)
+    {
+        boost::shared_ptr<Player> player = level->mPlayers[i];
+        if (player->mRemoved)
+            continue;
+        Vec3* playerPos = player->getPos(0.0f);
+        double dx = playerPos->x - pos.x;
+        double dy = playerPos->y - pos.y;
+        double dz = playerPos->z - pos.z;
+        if (dx * dx + dy * dy + dz * dz > 48.0 * 48.0)
+            continue;
+        VillageManager* villages = level->getVillageManager();
+        if (villages != NULL && villages->getClosestVillage(BlockPos(playerPos), 10) != NULL)
+            return false;
+    }
+
+    float spawnX = pos.x + 0.5f;
+    float spawnZ = pos.z + 0.5f;
+    if (level->hasNearPlayer(spawnX, pos.y, spawnZ, 24.0))
+        return false;
+    if (sharedSpawn.distSqr(spawnX, pos.y, spawnZ) < 24.0 * 24.0)
+        return false;
+
+    int count = level->mRandom->nextInt(2, 5);
+    MobGroupData* groupData = NULL;
+    for (int member = 0; member < count; ++member)
+    {
+        unsigned long long type = EntityType::PILLAGER;
+        if (difficulty == Difficulty::HARD && level->mRandom->nextInt(100) < 20)
+            type = EntityType::VINDICATION_ILLAGER;
+        if (!level->canMobSpawnAt(category, spawnerData, pos))
+            continue;
+        if (!isSpawnPositionOk(MobSpawnPlacements::getPlacementType(type), level, pos, 0, 0))
+            continue;
+
+        MemSect(29);
+        boost::shared_ptr<Mob> mob = mMobCache.getTestMob(level, type);
+        MemSect(0);
+        unsigned long long mobType = mob->GetType();
+        if (!category->isSingleType() && (mobType & (EntityType::MONSTER | EntityType::CREATURE_CATEGORY)) != 0)
+        {
+            if ((mobType & EntityType::MONSTER) != 0)
+            {
+                MobCategory* mobCategory = MobCategory::getCategory(mobType);
+                if (mobCategory != category
+                    && level->countInstanceOf(mobType, true, NULL, NULL) >= mobCategory->getMaxInstancesPerLevel())
+                    continue;
+            }
+            else if (level->countInstanceOf(mobType, true, NULL, NULL) >= category->getMaxInstancesPerLevel() / 2)
+            {
+                continue;
+            }
+        }
+
+        mob->moveTo(spawnX, pos.y, spawnZ, level->mRandom->nextFloat() * 360.0f, 0.0f);
+        if (!mob->checkSpawnObstruction())
+            continue;
+        mob->checkDespawn();
+        if (mob->mRemoved)
+        {
+            mob->mRemoved = false;
+            continue;
+        }
+        mMobCache.removeFromCache(mob);
+        mob->setDespawnProtected();
+        if (member == 0)
+            mob->setSharedFlag(Entity::FLAG_CAPTAIN, true);
+        groupData = mob->finalizeMobSpawn(level->getCurrentDifficultyAt(BlockPos(mob)), groupData, L"");
+        groupDatas.insert(groupData);
+        if (mob->checkSpawnObstruction())
+        {
+            level->addEntity(mob);
+            ++instanceCount;
+            ++clusterSize;
+        }
+        else
+        {
+            mob->remove();
+        }
+    }
+    return true;
+}
+#endif
 
 void NaturalMobSpawner::spawnMobsForChunkGeneration(Level* level, Biome* biome, int x, int y, int z, int count,
                                                     Random* random)

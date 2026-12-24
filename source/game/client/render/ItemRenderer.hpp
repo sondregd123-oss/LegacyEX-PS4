@@ -49,6 +49,11 @@ public:
     void fillRect(Tesselator* tesselator, int x, int y, int width, int height, int rgb, int alpha);
     void renderGuiItemDecorations(Font* font, not_null_ptr<ItemInstance> item, int x, int y,
                                   const std::wstring& countText, int colour, float alpha);
+#ifdef MINECRAFT_PC
+    void renderGuiItemDecorations(Font* font, not_null_ptr<ItemInstance> item, int x, int y,
+                                  const std::wstring& countText, int colour, float alpha,
+                                  const std::wstring& struckCountText);
+#endif
     void renderGuiItemDecorations(Font* font, not_null_ptr<ItemInstance> item, int x, int y, float alpha);
     void blit(float x, float y, TextureAtlasSprite* sprite, float width, float height);
     void blitGlint(int id, float x, float y, float width, float height);

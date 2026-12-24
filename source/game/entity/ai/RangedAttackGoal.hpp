@@ -18,6 +18,10 @@ public:
                      float attackRadius);
     RangedAttackGoal(RangedAttackMob* rangedAttackMob, Mob* mob, double speedModifier, int attackIntervalMin,
                      int attackIntervalMax, float attackRadius);
+#ifdef MINECRAFT_PC
+    RangedAttackGoal(RangedAttackMob* rangedAttackMob, Mob* mob, double speedModifier, int attackIntervalMin,
+                     int attackIntervalMax, float attackRadius, bool crossbow);
+#endif
     virtual bool canUse();
     virtual bool canContinueToUse();
     virtual void stop();
@@ -37,6 +41,9 @@ private:
     int mAttackIntervalMax;
     float mAttackRadius;
     float mAttackRadiusSqr;
+#ifdef MINECRAFT_PC
+    bool mCrossbow;
+#endif
     boost::weak_ptr<LivingEntity> mTarget;
 };
 

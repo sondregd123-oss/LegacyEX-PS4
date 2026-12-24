@@ -139,7 +139,22 @@ public:
         ESceneSection_ClassicCraftingInventory,
         ESceneSection_ClassicCraftingResult,
         ESceneSection_ClassicCraftingGrid,
-        ESceneSection_ClassicCraftingMax
+        ESceneSection_ClassicCraftingMax,
+#ifdef MINECRAFT_PC
+        ESceneSection_GrindstoneHotbar,
+        ESceneSection_GrindstoneInventory,
+        ESceneSection_GrindstoneIngredient,
+        ESceneSection_GrindstoneIngredient2,
+        ESceneSection_GrindstoneResult,
+        ESceneSection_GrindstoneMax,
+        ESceneSection_CartographyHotbar,
+        ESceneSection_CartographyInventory,
+        ESceneSection_CartographyIngredient,
+        ESceneSection_CartographyIngredient2,
+        ESceneSection_CartographyResult,
+        ESceneSection_CartographyName,
+        ESceneSection_CartographyMax,
+#endif
     };
 
     enum ETapState
@@ -187,6 +202,13 @@ public:
 #ifdef MINECRAFT_PC
     void PcContainerExtras();
     virtual bool PcAllowsHotbarSwap() { return true; }
+    void PcMouseExtras();
+    int PcPointerSlot();
+    void PcStartDrag(int button, bool spread);
+    void PcStopSpread();
+    void PcQuickMoveAll(Slot* clicked);
+    Slot* PcOffhandToSwap(int slotIndex);
+    void PcSwapWithOffhand(int slotIndex);
     virtual void PcWheelAndDrag(int wheelSteps, bool leftHeld) {}
 #endif
     virtual unsigned int CanHaveFocus(ESceneSection section);

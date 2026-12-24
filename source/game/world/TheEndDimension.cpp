@@ -62,17 +62,28 @@ int TheEndDimension::getXZSize()
     return mModernEnd ? 128 : 18;
 }
 
+#ifdef MINECRAFT_PC
+void TheEndDimension::updateAreaCount(LevelData* levelData)
+{
+    static const int MASSIVE_WORLD_WIDTH = 640;
+    static const int LARGE_WORLD_WIDTH = 320;
+    int worldSize = levelData->getXZSize();
+    if (levelData->getNativeStructures())
+        areaCount = 2;
+    else if (worldSize >= MASSIVE_WORLD_WIDTH)
+        areaCount = 9;
+    else if (worldSize >= LARGE_WORLD_WIDTH)
+        areaCount = 5;
+    else
+        areaCount = 2;
+}
+#endif
+
 void TheEndDimension::init()
 {
     mBiomeSource = new FixedBiomeSource(Biome::THE_END, 0.5f);
 #ifdef MINECRAFT_PC
-    int worldSize = mLevel->getLevelData()->getXZSize();
-    if (worldSize >= 640)
-        areaCount = 9;
-    else if (worldSize >= 320)
-        areaCount = 5;
-    else
-        areaCount = 2;
+    updateAreaCount(mLevel->getLevelData());
 #endif
     CompoundTag* data = mLevel->getLevelData()->getDimensionData(DimensionType::THE_END);
     mModernEnd = mLevel->getLevelData()->getModernEnd();

@@ -36,6 +36,12 @@
 #include "game/world/block/CommandBlockEntity.hpp"
 #include "game/world/block/ShulkerBoxBlockEntity.hpp"
 #include "game/world/block/BedBlockEntity.hpp"
+#include "game/world/block/BarrelBlockEntity.hpp"
+#include "game/world/block/BlastFurnaceBlockEntity.hpp"
+#include "game/world/block/BellBlockEntity.hpp"
+#include "game/world/block/LecternBlockEntity.hpp"
+#include "game/world/block/CampfireBlockEntity.hpp"
+#include "game/world/block/SmokerBlockEntity.hpp"
 #include "game/world/block/CauldronBlockEntity.hpp"
 #include "game/world/block/ConduitBlockEntity.hpp"
 
@@ -285,6 +291,12 @@ void BlockEntity::staticCtor()
     Register(25, BedBlockEntity::create, BlockEntityType::BED, L"bed");
     Register(26, CauldronBlockEntity::create, BlockEntityType::CAULDRON, L"cauldron");
     Register(27, ConduitBlockEntity::create, BlockEntityType::CONDUIT, L"conduit");
+    Register(28, LecternBlockEntity::create, BlockEntityType::LECTERN, L"lectern");
+    Register(29, BellBlockEntity::create, BlockEntityType::BELL, L"bell");
+    Register(30, BlastFurnaceBlockEntity::create, BlockEntityType::BLAST_FURNACE, L"blastfurnace");
+    Register(31, SmokerBlockEntity::create, BlockEntityType::SMOKER, L"smoker");
+    Register(32, CampfireBlockEntity::create, BlockEntityType::CAMPFIRE, L"campfire");
+    Register(33, BarrelBlockEntity::create, BlockEntityType::BARREL, L"barrel");
 #ifdef MINECRAFT_PC
     PcModHooksAddBlockEntities();
 #endif

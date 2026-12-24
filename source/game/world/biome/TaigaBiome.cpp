@@ -1,5 +1,8 @@
 #include "game/world/biome/TaigaBiome.hpp"
 #include "game/core/EntityType.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 #include "game/core/PIXNamedEvents.hpp"
 #include "game/util/Random.hpp"
@@ -16,6 +19,7 @@
 #include "game/world/block/TallGrassBlock.hpp"
 #include "game/world/block/TypedBoxed.hpp"
 #include "game/world/chunk/ChunkPrimer.hpp"
+#include "game/world/generation/CentralSpikedFeature.hpp"
 #include "game/world/generation/DoublePlantFeature.hpp"
 #include "game/world/generation/MegaPineTreeFeature.hpp"
 #include "game/world/generation/PineFeature.hpp"
@@ -28,6 +32,10 @@ TaigaBiome::TaigaBiome(EBiomeIDs biomeId, EType type, BiomeProperties* propertie
 {
     mWolves.push_back(new MobSpawnerData(8, EntityType::WOLF, 4, 4));
     mCreatures.push_back(new MobSpawnerData(4, EntityType::RABBIT, 2, 3));
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        mMonsters.push_back(new MobSpawnerData(100, EntityType::PILLAGER_PATROL, 2, 5));
+#endif
 
     mDecorator->treesPerChunk = 10;
 
@@ -87,6 +95,16 @@ void TaigaBiome::decorate(Level* level, Random& random, const BlockPos& pos)
             BlockBlobFeature(Blocks::mossy_cobblestone, 0).place(level, random, blobPos);
         }
     }
+#ifdef MINECRAFT_PC
+    else if (PcUpdate114Enabled()
+             && (getTemperatureCategory() != eTemperatureCategory_Cold || random.nextInt(12) == 0))
+    {
+        int z = random.nextInt(16);
+        int x = random.nextInt(16);
+        BlockPos bushPos = level->getHeightmapPos(pos.offset(x, 0, z));
+        CentralSpikedFeature(Blocks::sweet_berry_bush).place(level, random, bushPos);
+    }
+#endif
 
     DOUBLE_PLANT_FEATURE->setNextPlantType(gDoublePlantFern);
 

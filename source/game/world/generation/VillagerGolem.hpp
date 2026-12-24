@@ -13,7 +13,9 @@ class DamageSource;
 class DataFixerUpper;
 class EntityTooltipDataHolder;
 class Level;
+class DwellerComponent;
 class Village;
+class VillageDwelling;
 class Entity;
 template <class T> class EntityDataAccessor;
 
@@ -23,6 +25,7 @@ class VillagerGolem : public Golem
 {
 public:
     VillagerGolem(Level* level);
+    virtual ~VillagerGolem();
 
     static Entity* create(Level* level);
     static void addDataWalkers(DataFixerUpper* fixer);
@@ -55,6 +58,11 @@ public:
     virtual unsigned int GetInteractTooltip(const EntityTooltipDataHolder& tooltipData);
     virtual unsigned int GetHitTooltip(const EntityTooltipDataHolder& tooltipData);
     virtual uint64_t GetType();
+#ifdef MINECRAFT_PC
+    virtual void fireEvent(const std::wstring& event);
+    virtual DwellerComponent* getDweller();
+    boost::shared_ptr<VillageDwelling> getDwellingVillage();
+#endif
 
 private:
     static const EntityDataAccessor<unsigned char>* DATA_PLAYER_CREATED_ID;
@@ -62,6 +70,11 @@ private:
     boost::weak_ptr<Village> mVillage;
     int mAttackAnimationTick;
     int mOfferFlowerTick;
+#ifdef MINECRAFT_PC
+    DwellerComponent* mDweller;
+    boost::weak_ptr<VillageDwelling> mDwellingVillage;
+    bool mHasDwellerComponent;
+#endif
 };
 
 #endif

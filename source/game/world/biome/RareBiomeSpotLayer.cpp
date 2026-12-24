@@ -4,7 +4,21 @@
 #include "game/world/biome/Biome.hpp"
 #include "game/core/PIXNamedEvents.hpp"
 
-RareBiomeSpotLayer::RareBiomeSpotLayer(long long seed, boost::shared_ptr<Layer> parent) : Layer(seed)
+RareBiomeSpotLayer::RareBiomeSpotLayer(long long seed, boost::shared_ptr<Layer> parent)
+    : Layer(seed),
+      mFromBiomeId(Biome::PLAINS->id),
+      mToBiomeId(Biome::SUNFLOWER_PLAINS->id),
+      mChance(57)
+{
+    this->parent = parent;
+}
+
+RareBiomeSpotLayer::RareBiomeSpotLayer(long long seed, boost::shared_ptr<Layer> parent, int fromBiomeId,
+                                       int toBiomeId, int chance)
+    : Layer(seed),
+      mFromBiomeId(fromBiomeId),
+      mToBiomeId(toBiomeId),
+      mChance(chance)
 {
     this->parent = parent;
 }
@@ -29,9 +43,9 @@ arrayWithLength<int> RareBiomeSpotLayer::getArea(int x, int z, int width, int he
 
             int parentBiomeId = parentArea[j + 1 + (i + 1) * (width + 2)];
 
-            if (nextRandom(57) == 0 && parentBiomeId == Biome::PLAINS->id)
+            if (nextRandom(mChance) == 0 && parentBiomeId == mFromBiomeId)
             {
-                area[j + i * width] = Biome::SUNFLOWER_PLAINS->id;
+                area[j + i * width] = mToBiomeId;
             }
             else
             {

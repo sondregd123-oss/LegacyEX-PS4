@@ -81,6 +81,8 @@
 #include "game/ui/UIScene_DebugCreateSchematic.hpp"
 #ifdef MINECRAFT_PC
 #include "platform/pc/PcFriendsMenu.hpp"
+#include "game/ui/UIScene_CartographyMenu.hpp"
+#include "game/ui/UIScene_GrindstoneMenu.hpp"
 #include "platform/pc/PcGlideSections.hpp"
 #include "platform/pc/PcTextureOverride.hpp"
 #endif
@@ -363,6 +365,10 @@ bool UILayer::updateFocusState(bool requestFocus)
         case EUIScene_BeaconMenu:
         case EUIScene_HorseInventoryMenu:
         case EUIScene_ClassicCraftingMenu:
+#ifdef MINECRAFT_PC
+        case EUIScene_GrindstoneMenu:
+        case EUIScene_CartographyMenu:
+#endif
             m_containerMenuDisplayed = true;
             m_ignoreAutosaveMenuDisplayed = true;
             break;
@@ -516,6 +522,12 @@ bool UILayer::NavigateToScene(int player, EUIScene scene, void* data)
         break;
     case EUIScene_PcFriendsMenu:
         created = new UIScene_PcFriendsMenu(player, data, this);
+        break;
+    case EUIScene_GrindstoneMenu:
+        created = new UIScene_GrindstoneMenu(player, data, this);
+        break;
+    case EUIScene_CartographyMenu:
+        created = new UIScene_CartographyMenu(player, data, this);
         break;
 #endif
     case EUIScene_DebugFillArea:

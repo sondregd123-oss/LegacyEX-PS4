@@ -1,4 +1,5 @@
 #include "platform/pc/PcNetworkSession.hpp"
+#include "platform/pc/PcRebornLink.hpp"
 
 #include "platform/pc/PcAccount.hpp"
 #include "platform/pc/PcContent.hpp"
@@ -118,6 +119,27 @@ unsigned long long MakeStationId()
     return id != 0 ? id : 1;
 }
 
+void SetWireName(char16_t* wire, size_t capacity, const std::wstring& name)
+{
+    size_t index = 0;
+    for (; index + 1 < capacity && index < name.size(); ++index)
+        wire[index] = static_cast<char16_t>(name[index]);
+    for (; index < capacity; ++index)
+        wire[index] = 0;
+}
+
+std::wstring WireName(const char16_t* wire, size_t capacity)
+{
+    std::wstring name;
+    for (size_t index = 0; index < capacity && wire[index] != 0; ++index)
+        name.push_back(static_cast<wchar_t>(wire[index]));
+    return name;
+}
+
+static_assert(sizeof(NQRNetworkManager::PlayerSyncData) == 80, "the room list is sent between games as it is");
+static_assert(sizeof(GameSessionData) == 1412, "the session data is sent between games as it is");
+static_assert(PcNetworkSession::kMaxRoomPlayers == GameSessionData::MAX_SESSION_PLAYERS, "one room slot per player");
+
 int CountPlayers(unsigned int mask)
 {
     int n = 0;
@@ -137,6 +159,7 @@ PcNetworkSession* PcNetworkSession::s_lanSession = 0;
 
 PcNetworkSession::ClientJoinData::ClientJoinData() : playerMask(0)
 {
+    static_assert(sizeof(ClientJoinData) == 256, "the join request is sent between games as it is");
     std::memset(onlineIds, 0, sizeof(onlineIds));
     std::memset(displayNames, 0, sizeof(displayNames));
 }
@@ -377,8 +400,7 @@ void PcNetworkSession::FillLocalSlot(PlayerSyncData& slot, int user)
     gProfile->GetXUID(user, &slot, false);
     std::wstring mii = gProfile->GetMiiName(user);
     std::wstring name = gProfile->GetDisplayName(user);
-    std::memset(slot.m_szMiiName, 0, sizeof(slot.m_szMiiName));
-    std::wcsncpy(slot.m_szMiiName, mii.c_str(), sizeof(slot.m_szMiiName) / sizeof(wchar_t) - 1);
+    SetWireName(slot.m_szMiiName, 11, mii);
     std::memset(slot.m_szNetworkName, 0, sizeof(slot.m_szNetworkName));
     std::wcstombs(slot.m_szNetworkName, name.c_str(), kMaxNetworkNameLength);
 }
@@ -496,8 +518,8 @@ NQRNetworkPlayer* PcNetworkSession::CreateRoomPlayer(int i, NQRNetworkPlayer::eN
     if (type == NQRNetworkPlayer::eNQRNetworkPlayerType_Local
         || (m_host && type == NQRNetworkPlayer::eNQRNetworkPlayerType_Host))
         gProfile->GetXUID(slot.m_uiLocalPlayerIndex, &uid, false);
-    NQRNetworkPlayer* p = new NQRNetworkPlayer(this, type, m_host, slot.m_uiStationId, slot.m_uiLocalPlayerIndex,
-                                                    &uid, slot.m_szNetworkName, slot.m_szMiiName);
+    NQRNetworkPlayer* p = new NQRNetworkPlayer(this, type, m_host, slot.m_uiStationId, slot.m_uiLocalPlayerIndex, &uid,
+                                               slot.m_szNetworkName, WireName(slot.m_szMiiName, 11).c_str());
     p->ConnectionComplete();
     p->SmallIdAllocated((unsigned char)slot.m_uiSmallId);
     m_players.push_back(p);
@@ -662,7 +684,7 @@ void PcNetworkSession::SendJoinData(unsigned int mask)
         {
             gProfile->GetXUID(i, &data.playerUIDs[i], false);
             std::wstring mii = gProfile->GetMiiName(i);
-            std::wcsncpy(data.displayNames[i], mii.c_str(), 10);
+            SetWireName(data.displayNames[i], 11, mii);
             std::wstring name = gProfile->GetDisplayName(i);
             std::wcstombs(data.onlineIds[i], name.c_str(), kMaxNetworkNameLength);
         }
@@ -753,7 +775,7 @@ bool PcNetworkSession::AddRemotePlayersAndSync(unsigned long long stationId, con
         slot.m_uiSmallId = AllocateSmallId(&slot);
         slot.m_uiStationId = stationId;
         slot.m_uiLocalPlayerIndex = userIndex;
-        std::wcsncpy(slot.m_szMiiName, joinData.displayNames[userIndex], 10);
+        SetWireName(slot.m_szMiiName, 11, WireName(joinData.displayNames[userIndex], 10));
         std::strncpy(slot.m_szNetworkName, joinData.onlineIds[userIndex], kMaxNetworkNameLength);
         slot.m_uiStationId = stationId;
         MakeNetworkNameUnique(slot);
@@ -761,7 +783,7 @@ bool PcNetworkSession::AddRemotePlayersAndSync(unsigned long long stationId, con
         PlayerUID uid = joinData.playerUIDs[userIndex];
         NQRNetworkPlayer* player = new NQRNetworkPlayer(this, NQRNetworkPlayer::eNQRNetworkPlayerType_Remote, true,
                                                         stationId, userIndex, &uid, slot.m_szNetworkName,
-                                                        slot.m_szMiiName);
+                                                        WireName(slot.m_szMiiName, 11).c_str());
         player->ConnectionComplete();
         m_players.push_back(player);
         ++insertIndex;
@@ -945,8 +967,27 @@ bool PcNetworkSession::HostContentMatches(unsigned long long hostId)
     return false;
 }
 
+bool PcNetworkSession::IsRebornSmallId(int smallId)
+{
+    PcNetworkSession* session = s_lanSession;
+    if (session == 0)
+        return false;
+    bool reborn = false;
+    EnterCriticalSection(&session->m_playerMutex);
+    const int count = session->m_roomPlayers[0].m_uiPlayerCountMinusOne + 1;
+    for (int index = 0; index < count; ++index)
+    {
+        if (static_cast<int>(session->m_roomPlayers[index].m_uiSmallId) == smallId)
+            reborn = PcRebornIsStation(session->m_roomPlayers[index].m_uiStationId);
+    }
+    LeaveCriticalSection(&session->m_playerMutex);
+    return reborn;
+}
+
 bool PcNetworkSession::GuestContentMatches(unsigned long long station, unsigned int mask)
 {
+    if (PcRebornIsStation(station))
+        return true;
     std::vector<unsigned char> hello;
     m_transport.GetPeerHelloData(station, &hello);
     PcContentIdentity guest;

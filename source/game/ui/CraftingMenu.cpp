@@ -65,7 +65,11 @@ void CraftingMenu::slotsChanged()
             {
                 Block* block = Block::byItem(ingredient->getItem());
                 const int blockId = Block::getId(block);
+#ifdef MINECRAFT_PC
+                if (ShulkerBoxBlock::isColoredShulkerBoxId(blockId))
+#else
                 if (blockId >= BlockId::WHITE_SHULKER_BOX && blockId <= BlockId::BLACK_SHULKER_BOX)
+#endif
                     ingredientColor = static_cast<ShulkerBoxBlock*>(block)->getDyeColor()->getBlockData();
                 else if (ingredient->getItem() == Items::bed)
                     ingredientColor = ingredient->getAuxValue();
@@ -90,8 +94,14 @@ void CraftingMenu::removed(boost::shared_ptr<Player> player)
 
 bool CraftingMenu::stillValid(boost::shared_ptr<Player> player)
 {
+#ifdef MINECRAFT_PC
+    Block* block = m_level->getBlockState(m_playerPos)->getBlock();
+    if (block != Blocks::crafting_table && (block == NULL || (block != Blocks::loom && block != Blocks::stonecutter)))
+        return false;
+#else
     if (m_level->getBlockState(m_playerPos)->getBlock() != Blocks::crafting_table)
         return false;
+#endif
     if (player->distanceAsIfHitscanned(m_playerPos, *player->mBoundingBox)
         > SharedConstants::CONTAINER_INTERACT_DISTANCE_SQR)
         return false;

@@ -28,6 +28,7 @@
 #include "platform/pc/PcDebugOverlay.hpp"
 #include "platform/pc/PcDisplay.hpp"
 #include "platform/pc/PcScripts.hpp"
+#include "platform/pc/PcSettings.hpp"
 #include "platform/pc/PcNativeMods.hpp"
 #include "platform/pc/PcTextKeyboard.hpp"
 #endif
@@ -74,6 +75,7 @@ bool IsChatSpace(wchar_t character)
 
 void WrapChatLine(Font* font, const std::wstring& text, int width, std::vector<std::wstring>* lines)
 {
+    std::wstring colour;
     std::wstring::size_type start = 0;
     while (start < text.length())
     {
@@ -105,7 +107,10 @@ void WrapChatLine(Font* font, const std::wstring& text, int width, std::vector<s
             end = lastSpace;
         while (end > start && IsChatSpace(text[end - 1]))
             --end;
-        lines->push_back(text.substr(start, end - start));
+        lines->push_back(colour + text.substr(start, end - start));
+        for (std::wstring::size_type i = start; i + 1 < end; ++i)
+            if (text[i] == L'\u00A7')
+                colour = text.substr(i, 2);
         start = end;
         while (start < text.length() && IsChatSpace(text[start]))
             ++start;
@@ -570,7 +575,7 @@ void Gui::render(float partialTick, bool hideGui, int width, int height)
         GlStateManager::enableAlphaTest();
         GlStateManager::enableDepthTest();
     }
-    if (!mMinecraft->mPlayer->isAlive())
+    if (!mMinecraft->mPlayer->isAlive() && gApp.GetGameHostOption(eGameHostOption_ImmediateRespawn) == 0)
     {
         GlStateManager::disableDepthTest();
         GlStateManager::disableAlphaTest();
@@ -676,7 +681,7 @@ void Gui::renderChat(int playerIndex, int screenHeight)
 
     std::vector<std::wstring> lineText;
     std::vector<float> lineOpacity;
-    const unsigned int maxLines = open ? CHAT_LINES_OPEN : CHAT_LINES_CLOSED;
+    const unsigned int maxLines = PcSettingsNativeChat() ? 0 : (open ? CHAT_LINES_OPEN : CHAT_LINES_CLOSED);
     for (unsigned int i = 0; i < mMessages[playerIndex].size() && lineText.size() < maxLines; ++i)
     {
         const float opacity = open ? 1.0f : getOpacity(playerIndex, i);
@@ -886,8 +891,20 @@ void Gui::addMessage(const std::wstring& message, int playerIndex, bool overlay,
         {
             ++split;
         }
+#ifdef MINECRAFT_PC
+        if (split == 0 || split > text.length())
+            split = searchEnd;
+#endif
         addMessage(text.substr(0, split), playerIndex, overlay, filtered, true, false);
+#ifdef MINECRAFT_PC
+        std::wstring colour;
+        for (unsigned int i = 0; i + 1 < split; ++i)
+            if (text[i] == L'\u00A7')
+                colour = text.substr(i, 2);
+        text = colour + text.substr(split);
+#else
         text = text.substr(split);
+#endif
         wrapped = true;
     }
 

@@ -105,7 +105,7 @@ bool PcDebugOverlayLines(Minecraft* minecraft, std::vector<std::wstring>* left, 
 #ifdef PC_PS4
     left->push_back(L"Minecraft Legacy Edition (PS4 port)");
 #else
-    left->push_back(L"Minecraft Legacy Edition (PC port)");
+    left->push_back(L"Minecraft Legacy Edition (PC Port)");
 #endif
     left->push_back(Format(L"%d fps", s_fps));
     left->push_back(L"");

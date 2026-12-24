@@ -1,4 +1,9 @@
 #include "game/world/block/SpongeBlock.hpp"
+#ifdef MINECRAFT_PC
+#include "game/core/Mth.hpp"
+#include "game/world/biome/Biome.hpp"
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/core/StringIds.hpp"
 #include "game/world/LevelEvent.hpp"
 
@@ -99,6 +104,20 @@ void SpongeBlock::tryAbsorbWater(Level* level, const BlockPos& pos, const BlockS
 
 void SpongeBlock::onPlace(Level* level, const BlockPos& pos, const BlockState* state)
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        if (level->getBiome(pos)->getBiomeType() == Biome::eBiomeType_Hell)
+        {
+            if (state->getValue(WET))
+            {
+                level->setBlock(pos, defaultBlockState(), Block::UPDATE_ALL, false);
+            }
+            return;
+        }
+        scheduleDrying(level, pos, state);
+    }
+#endif
     tryAbsorbWater(level, pos, state);
 }
 
@@ -106,6 +125,12 @@ void SpongeBlock::neighborChanged(const BlockState* state, Level* level, const B
                                   const BlockPos& fromPos)
 {
     tryAbsorbWater(level, pos, state);
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        scheduleDrying(level, pos, state);
+    }
+#endif
     Block::neighborChanged(state, level, pos, block, fromPos);
 }
 
@@ -188,3 +213,41 @@ TextureAtlasSprite* SpongeBlock::getTexture(const Direction*, const BlockState* 
 {
     return state->getValue(WET) ? mWetIcon : mIcon;
 }
+
+#ifdef MINECRAFT_PC
+void SpongeBlock::scheduleDrying(Level* level, const BlockPos& pos, const BlockState* state)
+{
+    if (level->getBiome(pos)->getTemperatureCategory() == Biome::eTemperatureCategory_Warm && state->getValue(WET))
+    {
+        level->addToTickNextTick(pos, this, Mth::nextInt(level->mRandom, 90, 180) * 20);
+    }
+}
+
+void SpongeBlock::tick(Level* level, const BlockPos& pos, const BlockState* state, Random* random)
+{
+    if (!PcUpdate114Enabled() || level->mIsClientSide)
+    {
+        return;
+    }
+
+    if (level->getBiome(pos)->getTemperatureCategory() != Biome::eTemperatureCategory_Warm || !state->getValue(WET))
+    {
+        return;
+    }
+
+    if (removeWaterBreadthFirstSearch(level, pos))
+    {
+        level->levelEvent(LevelEvent::PARTICLES_DESTROY_BLOCK, pos, Block::getId(Blocks::water));
+        return;
+    }
+
+    if (!level->isRainingAt(pos))
+    {
+        level->setBlock(pos, defaultBlockState(), Block::UPDATE_ALL, false);
+    }
+    else
+    {
+        scheduleDrying(level, pos, state);
+    }
+}
+#endif

@@ -1,3 +1,6 @@
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcWire.hpp"
+#endif
 #include "game/network/UpdateGameRuleProgressPacket.hpp"
 
 #include <cstring>
@@ -67,6 +70,14 @@ void UpdateGameRuleProgressPacket::write(DataOutputStream* output)
     output->writeByte(mAuxValue);
     output->writeInt(mDataTag);
     output->writeInt(static_cast<int>(mPayload.length));
+#ifdef MINECRAFT_PC
+    if (PcWireConsole() && mPayload.length % 4 == 0)
+    {
+        for (unsigned int offset = 0; offset < mPayload.length; offset += 4)
+            output->writeInt(*(int*)(mPayload.data + offset));
+        return;
+    }
+#endif
     output->writeBytes(mPayload);
 }
 

@@ -1,4 +1,9 @@
 #include "game/world/block/AnvilBlock.hpp"
+#ifdef MINECRAFT_PC
+#include "game/core/Minecraft.hpp"
+#include "game/minigame/EMiniGameId.hpp"
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/network/ClientboundContainerOpenPacket.hpp"
 #include "game/core/StringIds.hpp"
 #include "game/world/LevelEvent.hpp"
@@ -218,3 +223,14 @@ std::wstring AnvilBlock::Anvil::getDisplayName()
 {
     return std::wstring(L10N::GetString(Blocks::anvil->getDescriptionId(-1)));
 }
+
+#ifdef MINECRAFT_PC
+EPistonPushReaction AnvilBlock::getPistonPushReaction(const BlockState* state)
+{
+    if (PcUpdate114Enabled() && !Minecraft::InMiniGame(eMiniGameId_Any, false))
+    {
+        return PISTON_PUSH_NORMAL;
+    }
+    return FallingBlock::getPistonPushReaction(state);
+}
+#endif

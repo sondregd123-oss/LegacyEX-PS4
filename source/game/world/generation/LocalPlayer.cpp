@@ -43,6 +43,9 @@
 #include "game/core/ConsoleUIController.hpp"
 #include "platform/wiiu/CProfile.hpp"
 #include "game/core/StatsCounter.hpp"
+#include "game/world/biome/Biome.hpp"
+#include "game/core/Stats.hpp"
+#include "game/core/Stat.hpp"
 #include "game/core/Difficulty.hpp"
 #include "game/core/CommonStats.hpp"
 #include "game/entity/mob/Animal.hpp"
@@ -113,6 +116,8 @@
 #include "game/world/LevelGenerationOptions.hpp"
 #include "game/world/LevelRuleset.hpp"
 #include "game/ui/AnvilMenu.hpp"
+#include "game/ui/CartographyMenu.hpp"
+#include "game/ui/GrindstoneMenu.hpp"
 #include "game/ui/BrewingStandMenu.hpp"
 #include "game/ui/EnchantmentMenu.hpp"
 #include "game/util/AABB.hpp"
@@ -126,6 +131,9 @@
 #ifdef MINECRAFT_PC
 #include "platform/pc/PcModViews.hpp"
 #include "platform/pc/PcNativeMods.hpp"
+#include "platform/pc/PcUpdate114.hpp"
+#include "game/core/L10N.hpp"
+#include "game/core/HumanoidArm.hpp"
 #include "game/ui/BrewingStandMenu.hpp"
 #include "game/ui/AnvilMenu.hpp"
 #include "game/ui/BeaconMenu.hpp"
@@ -176,6 +184,12 @@ LocalPlayer::LocalPlayer(Minecraft* minecraft, Level* level, User* user, int dim
     mSprinting = 0;
     mSprintDelay = 0;
     mAutoJumpTime = 0;
+#ifdef MINECRAFT_PC
+    mScaffoldingSneakTicks = 0;
+    mScaffoldingSneakApplied = false;
+    mShieldRefused = false;
+    mShieldMessageDelay = 0;
+#endif
     mViewXRotO = 0.0f;
     mSprintPending = false;
     mLastSentZ = 0.0;
@@ -273,6 +287,19 @@ void LocalPlayer::tick()
         --mRightClickDelay;
     double oldX = mX;
     Player::tick();
+
+#ifdef MINECRAFT_PC
+    if (mShieldMessageDelay > 0)
+        --mShieldMessageDelay;
+    bool wantsShield = PcUpdate114Enabled() && gApp.GetSwordBlocking() && isSneaking()
+                       && getShieldItem() != ItemInstance::EMPTY;
+    if (wantsShield && !mShieldRefused && mShieldMessageDelay == 0)
+    {
+        displayClientMessage(ePcString_SwordBlockingShields, true);
+        mShieldMessageDelay = 100;
+    }
+    mShieldRefused = wantsShield;
+#endif
 
     Vec3* newPos = Vec3::newTemp(mX, mY, mZ);
     if (canMoveOrBeMovedFromTo(oldX, oldY, oldZ, mX, mY, mZ, newPos))
@@ -563,7 +590,8 @@ int LocalPlayer::openContainer(boost::shared_ptr<Container> container)
     {
         AbstractContainerMenu* menu = NULL;
         boost::shared_ptr<Player> self = boost::dynamic_pointer_cast<Player>(shared_from_this());
-        if (typeId == ClientboundContainerOpenPacket::FURNACE)
+        if (typeId == ClientboundContainerOpenPacket::FURNACE || typeId == ClientboundContainerOpenPacket::SMOKER
+            || typeId == ClientboundContainerOpenPacket::BLAST_FURNACE)
             menu = new FurnaceMenu(mInventory, container);
         else if (typeId == ClientboundContainerOpenPacket::BREWING_STAND)
             menu = new BrewingStandMenu(mInventory, container);
@@ -594,6 +622,10 @@ int LocalPlayer::openContainer(boost::shared_ptr<Container> container)
         result = static_cast<int>(gApp.LoadHopperMenu(mUserIndex, mInventory, container));
     else if (typeId == ClientboundContainerOpenPacket::FURNACE)
         result = static_cast<int>(gApp.LoadFurnaceMenu(mUserIndex, mInventory, container));
+#ifdef MINECRAFT_PC
+    else if (typeId == ClientboundContainerOpenPacket::SMOKER || typeId == ClientboundContainerOpenPacket::BLAST_FURNACE)
+        result = static_cast<int>(gApp.LoadFurnaceMenu(mUserIndex, mInventory, container));
+#endif
     else if (typeId == ClientboundContainerOpenPacket::BREWING_STAND)
         result = static_cast<int>(gApp.LoadBrewingStandMenu(mUserIndex, mInventory, container));
     else if (typeId == ClientboundContainerOpenPacket::BEACON)
@@ -624,7 +656,10 @@ int LocalPlayer::startBlockInteraction(InteractionObject& interaction)
     int hiddenType = interaction.getTypeId(false);
     if (PcNativeModsHideMenus() && mUserIndex == 0
         && (hiddenType == ClientboundContainerOpenPacket::WORKBENCH || hiddenType == ClientboundContainerOpenPacket::ENCHANTMENT
-            || hiddenType == ClientboundContainerOpenPacket::REPAIR_TABLE))
+            || hiddenType == ClientboundContainerOpenPacket::REPAIR_TABLE || hiddenType == ClientboundContainerOpenPacket::LOOM
+            || hiddenType == ClientboundContainerOpenPacket::STONECUTTER
+            || hiddenType == ClientboundContainerOpenPacket::GRINDSTONE
+            || hiddenType == ClientboundContainerOpenPacket::CARTOGRAPHY_TABLE))
     {
         BlockPos at((int)mX, (int)mY, (int)mZ);
         AbstractContainerMenu* menu;
@@ -632,6 +667,10 @@ int LocalPlayer::startBlockInteraction(InteractionObject& interaction)
             menu = new EnchantmentMenu(mInventory, mLevel, at);
         else if (hiddenType == ClientboundContainerOpenPacket::REPAIR_TABLE)
             menu = new AnvilMenu(mInventory, mLevel, at, boost::dynamic_pointer_cast<Player>(shared_from_this()));
+        else if (hiddenType == ClientboundContainerOpenPacket::GRINDSTONE)
+            menu = new GrindstoneMenu(mInventory, mLevel, at, boost::dynamic_pointer_cast<Player>(shared_from_this()));
+        else if (hiddenType == ClientboundContainerOpenPacket::CARTOGRAPHY_TABLE)
+            menu = new CartographyMenu(mInventory, mLevel, at, boost::dynamic_pointer_cast<Player>(shared_from_this()));
         else
             menu = new CraftingMenu(mInventory, mLevel, at);
         if (hiddenMenu != NULL && mContainerMenu == hiddenMenu)
@@ -647,6 +686,27 @@ int LocalPlayer::startBlockInteraction(InteractionObject& interaction)
         result = (int)gApp.LoadCrafting3x3Menu(mUserIndex, boost::dynamic_pointer_cast<LocalPlayer>(shared_from_this()),
                                                (int)mX, (int)mY, (int)mZ);
     }
+#ifdef MINECRAFT_PC
+    else if (interaction.getTypeId(false) == ClientboundContainerOpenPacket::LOOM)
+    {
+        result = (int)gApp.LoadLoomMenu(mUserIndex, boost::dynamic_pointer_cast<LocalPlayer>(shared_from_this()),
+                                        (int)mX, (int)mY, (int)mZ);
+    }
+    else if (interaction.getTypeId(false) == ClientboundContainerOpenPacket::STONECUTTER)
+    {
+        result = (int)gApp.LoadStonecutterMenu(mUserIndex,
+                                               boost::dynamic_pointer_cast<LocalPlayer>(shared_from_this()),
+                                               (int)mX, (int)mY, (int)mZ);
+    }
+    else if (interaction.getTypeId(false) == ClientboundContainerOpenPacket::GRINDSTONE)
+    {
+        result = (int)gApp.LoadGrindstoneMenu(mUserIndex, mInventory, mLevel, (int)mX, (int)mY, (int)mZ);
+    }
+    else if (interaction.getTypeId(false) == ClientboundContainerOpenPacket::CARTOGRAPHY_TABLE)
+    {
+        result = (int)gApp.LoadCartographyMenu(mUserIndex, mInventory, mLevel, (int)mX, (int)mY, (int)mZ);
+    }
+#endif
     else if (interaction.getTypeId(false) == ClientboundContainerOpenPacket::ENCHANTMENT)
     {
         result = (int)gApp.LoadEnchantingMenu(mUserIndex, mInventory, (int)mX, (int)mY, (int)mZ, mLevel,
@@ -665,17 +725,26 @@ int LocalPlayer::startBlockInteraction(InteractionObject& interaction)
     return result;
 }
 
-void LocalPlayer::openItemInstanceGui(not_null_ptr<ItemInstance> item, InteractionHand::EInteractionHand hand)
+void LocalPlayer::openItemInstanceGui(not_null_ptr<ItemInstance> item, InteractionHand::EInteractionHand hand,
+                                      boost::shared_ptr<LecternBlockEntity> lectern)
 {
     bool opened = false;
     Item* book = item->getItem();
     if (book == Items::writtenBook)
     {
-        opened = gApp.LoadWritingBookMenu(mUserIndex, item, false);
+        opened = gApp.LoadWritingBookMenu(mUserIndex, item, false, lectern);
     }
     else if (book == Items::writableBook)
     {
-        gApp.LoadWritingBookMenu(mUserIndex, item, true);
+        bool canEdit = true;
+#ifdef MINECRAFT_PC
+        if (lectern != NULL)
+        {
+            not_null_ptr<ItemInstance> held = getItemInHand(hand);
+            canEdit = !held->isEmpty() && held == item;
+        }
+#endif
+        gApp.LoadWritingBookMenu(mUserIndex, item, canEdit, lectern);
         opened = true;
     }
 
@@ -1013,6 +1082,39 @@ void LocalPlayer::aiStep()
         }
     }
 
+#ifdef MINECRAFT_PC
+    if (!mAbilities.mFlying)
+    {
+        if (mInput->mSneakHeld && (isAboveScaffolding() || isInScaffolding()))
+        {
+            if (mScaffoldingSneakTicks++ >= 5)
+            {
+                mInput->mSneaking = true;
+                mScaffoldingSneakApplied = true;
+                descendScaffolding();
+                setDescendingScaffolding(true);
+            }
+            else
+            {
+                setDescendingScaffolding(false);
+            }
+            if (mScaffoldingSneakApplied != mInput->mSneakHeld)
+            {
+                mInput->mSneaking = !mInput->mSneaking;
+                mScaffoldingSneakApplied = true;
+            }
+        }
+        else
+        {
+            setDescendingScaffolding(false);
+            if (mScaffoldingSneakTicks >= 6)
+                mInput->mSneaking = false;
+            mScaffoldingSneakTicks = 0;
+            mScaffoldingSneakApplied = false;
+        }
+    }
+#endif
+
     if (!isFallFlying() || !isCreative() || !mInput->mJumping)
     {
         mGlideDistance = 0.0;
@@ -1261,6 +1363,23 @@ void LocalPlayer::awardStat(Stat* stat, arrayWithLength<unsigned char> params)
         return;
     }
 
+#ifdef MINECRAFT_PC
+    if (std::find(Stat::stats->begin(), Stat::stats->end(), stat) == Stat::stats->end())
+    {
+        static const int GLIDE_SUBTYPES[14] = {4, 5, 6, 4, 7, 8, 4, 9, 10, 11, 12, 13, 14, 15};
+        LevelGenerationOptions* options = gApp.getLevelGenerationOptions();
+        if (options == NULL)
+            return;
+        int map = (int)options->getThemeId() - 2;
+        if (map < 0 || map > 13 || ((0x3fb7 >> map) & 1) == 0)
+            return;
+        if (count < 30000 && stat == Stats::mg03BestTime)
+            return;
+        mMinecraft->mStats[mUserIndex]->award(stat, (StatsCounter::ESubTypes)GLIDE_SUBTYPES[map], count, false);
+        return;
+    }
+#endif
+
     StatsCounter* stats = mMinecraft->mStats[mUserIndex];
     stats->award(stat, static_cast<StatsCounter::ESubTypes>(mLevel->getDifficulty()->getId()), count, true);
 
@@ -1269,6 +1388,11 @@ void LocalPlayer::awardStat(Stat* stat, arrayWithLength<unsigned char> params)
         if (stats->getTotalValue(gStats->get_tamedEntity(EntityType::WOLF)) > 4)
             awardStat(GenericStats::leaderOfThePack(), GenericStats::param_noArgs());
     }
+
+#ifdef MINECRAFT_PC
+    if (stat != NULL && stat == Stats::befriendsCat && stats->getTotalValue(stat) > 19)
+        awardStat(GenericStats::plethoraOfCats(), GenericStats::param_noArgs());
+#endif
 
     Stat* toolStats[4][5] = {
         {gStats->get_itemsCrafted(Item::VALIDgetId(Items::woodenShovel)),
@@ -1343,6 +1467,31 @@ void LocalPlayer::awardStat(Stat* stat, arrayWithLength<unsigned char> params)
     static Stat* signCrafted = gStats->get_itemsCrafted(Item::VALIDgetId(Items::sign));
     static Stat* wallSignPlaced = gStats->get_blocksPlaced(Block::getId(Blocks::wall_sign));
     static Stat* standingSignPlaced = gStats->get_blocksPlaced(Block::getId(Blocks::standing_sign));
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        static Stat* woodSignCrafted[] = {gStats->get_itemsCrafted(Item::VALIDgetId(Items::spruceSign)),
+                                          gStats->get_itemsCrafted(Item::VALIDgetId(Items::birchSign)),
+                                          gStats->get_itemsCrafted(Item::VALIDgetId(Items::acaciaSign)),
+                                          gStats->get_itemsCrafted(Item::VALIDgetId(Items::jungleSign)),
+                                          gStats->get_itemsCrafted(Item::VALIDgetId(Items::darkOakSign))};
+        bool signStat = stat == signCrafted || stat == wallSignPlaced || stat == standingSignPlaced;
+        for (int i = 0; i < 5; ++i)
+        {
+            if (stat == woodSignCrafted[i])
+                signStat = true;
+        }
+        if (signStat)
+        {
+            int crafted = stats->getTotalValue(signCrafted);
+            for (int i = 0; i < 5; ++i)
+                crafted += stats->getTotalValue(woodSignCrafted[i]);
+            if (crafted > 0 && stats->getTotalValue(wallSignPlaced) + stats->getTotalValue(standingSignPlaced) > 0)
+                awardStat(GenericStats::itsASign(), GenericStats::param_itsASign());
+        }
+    }
+    else
+#endif
     if (stat == signCrafted || stat == wallSignPlaced || stat == standingSignPlaced)
     {
         if (stats->getTotalValue(signCrafted) > 0
@@ -1398,6 +1547,25 @@ void LocalPlayer::awardStat(Stat* stat, arrayWithLength<unsigned char> params)
         if (biomes >= 17)
             awardStat(GenericStats::adventuringTime(), GenericStats::param_adventuringTime());
     }
+
+#ifdef MINECRAFT_PC
+    if (biomeStat && Stats::oceanBiomesVisited != NULL)
+    {
+        int biomeId = mLevel->getBiome(BlockPos(shared_from_this()))->id;
+        int bit = -1;
+        if (biomeId == Biome::eBiomeIDs_Ocean)
+            bit = 0;
+        else if (biomeId >= Biome::eBiomeIDs_WarmOcean && biomeId <= Biome::eBiomeIDs_DeepFrozenOcean)
+            bit = biomeId - Biome::eBiomeIDs_WarmOcean + 1;
+        if (bit >= 0)
+        {
+            unsigned int oceans = stats->getValue(Stats::oceanBiomesVisited, StatsCounter::eSubtype0) | (1u << bit);
+            stats->award(Stats::oceanBiomesVisited, StatsCounter::eSubtype0, oceans, false);
+            if ((oceans & 0x1ff) == 0x1ff)
+                awardStat(GenericStats::sailThe7Seas(), GenericStats::param_noArgs());
+        }
+    }
+#endif
 }
 
 int LocalPlayer::GetThirdPersonView(bool firstPerson)
@@ -1857,7 +2025,15 @@ unsigned int LocalPlayer::creativeModeHandleMouseClick(int button, bool pressed)
 
         unsigned char handled = handleMouseClick(button);
 
-        if (!isSprinting() && !isPassenger() && !isSleeping())
+        bool mayRepeat = !isSprinting() && !isPassenger() && !isSleeping();
+#ifdef MINECRAFT_PC
+        if (mayRepeat && PcUpdate114Enabled())
+        {
+            not_null_ptr<ItemInstance> item = getMainArm() == HumanoidArm::RIGHT ? getMainHandItem() : getOffhandItem();
+            mayRepeat = item->isEmpty() || item->getItem()->allowsRepeatUse();
+        }
+#endif
+        if (mayRepeat)
         {
             if (!handled)
             {
@@ -2323,6 +2499,22 @@ void LocalPlayer::PcCloseHiddenMenu()
     Player::closeContainer();
     delete hiddenMenu;
     hiddenMenu = NULL;
+}
+#endif
+
+#ifdef MINECRAFT_PC
+void LocalPlayer::PcSwapHands()
+{
+    if (isSpectator() || mInventoryMenu == NULL)
+        return;
+    not_null_ptr<ItemInstance> mainHand = getItemInHand(InteractionHand::eInteractionHand_MainHand);
+    not_null_ptr<ItemInstance> offHand = getItemInHand(InteractionHand::eInteractionHand_OffHand);
+    if (mainHand->isEmpty() && offHand->isEmpty())
+        return;
+    if (!mainHand->isEmpty() && !PcOffhandTakes(this, mainHand))
+        return;
+    mPacketListener->send(boost::shared_ptr<Packet>(new ServerboundPlayerActionPacket(
+        ServerboundPlayerActionPacket::SWAP_ITEM_WITH_OFFHAND, BlockPos::ZERO, Direction::DOWN, 0)));
 }
 #endif
 

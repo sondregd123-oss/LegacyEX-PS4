@@ -183,6 +183,9 @@ public:
 
     int setDataRegion(arrayWithLength<unsigned char> data, int x0, int y0, int z0, int x1, int y1, int z1, int offset,
                       void (*changedCallback)(int, int, int, void*, int), void* callbackData, int callbackValue);
+#ifdef MINECRAFT_PC
+    static void PcSetBigEndianRegions(bool on);
+#endif
     int getDataRegion(arrayWithLength<unsigned char> data, int x0, int y0, int z0, int x1, int y1, int z1, int offset);
 
     bool isRenderChunkEmpty(int baseY, int* highestNonEmptyY);

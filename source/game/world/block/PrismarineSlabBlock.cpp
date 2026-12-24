@@ -17,12 +17,30 @@
 #include "game/world/block/Predicates.hpp"
 #include "game/world/block/TypedBoxed.hpp"
 #include "game/core/Direction.hpp"
+#include "game/world/block/SandStoneBlock.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 
 PrismarineSlabBlock::Variant* PrismarineSlabBlock::Variant::ROUGH = NULL;
 PrismarineSlabBlock::Variant* PrismarineSlabBlock::Variant::BRICKS = NULL;
 PrismarineSlabBlock::Variant* PrismarineSlabBlock::Variant::DARK = NULL;
+#ifdef MINECRAFT_PC
+PrismarineSlabBlock::Variant* PrismarineSlabBlock::Variant::MOSSY_COBBLESTONE = NULL;
+PrismarineSlabBlock::Variant* PrismarineSlabBlock::Variant::SMOOTH_SANDSTONE = NULL;
+PrismarineSlabBlock::Variant* PrismarineSlabBlock::Variant::RED_NETHER_BRICK = NULL;
+static PrismarineSlabBlock::Variant* gPrismarineSlabVariants[6];
+#else
 static PrismarineSlabBlock::Variant* gPrismarineSlabVariants[3];
+#endif
 EnumProperty<PrismarineSlabBlock::Variant*>* PrismarineSlabBlock::VARIANT = NULL;
+
+static int VariantCount()
+{
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        return 6;
+#endif
+    return 3;
+}
 
 PrismarineSlabBlock::Variant::Variant(int data, const std::wstring& name, int nameId, int descriptionId,
                                       const std::wstring& serializedName)
@@ -41,7 +59,7 @@ int PrismarineSlabBlock::Variant::getData()
 
 PrismarineSlabBlock::Variant* PrismarineSlabBlock::Variant::byData(int data)
 {
-    if (static_cast<unsigned int>(data) >= 3)
+    if (static_cast<unsigned int>(data) >= static_cast<unsigned int>(VariantCount()))
     {
         data = 0;
     }
@@ -79,15 +97,30 @@ void PrismarineSlabBlock::blockStaticCtor()
     gPrismarineSlabVariants[0] = Variant::ROUGH;
     gPrismarineSlabVariants[1] = Variant::BRICKS;
     gPrismarineSlabVariants[2] = Variant::DARK;
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        Variant::MOSSY_COBBLESTONE = new Variant(3, L"mossy_cobblestone_slab", IDS_TILE_SLAB_MOSSY_COBBLESTONE,
+                                                 IDS_DESC_SLAB_2, L"cobblestone_mossy");
+        Variant::SMOOTH_SANDSTONE = new Variant(4, L"smooth_sandstone_slab", IDS_TILE_SLAB_SANDSTONE_SMOOTH,
+                                                IDS_DESC_SLAB_2, L"sandstone_top");
+        Variant::RED_NETHER_BRICK = new Variant(5, L"red_netherbrick_slab", IDS_TILE_SLAB_RED_NETHER_BRICK,
+                                                IDS_DESC_SLAB_2, L"red_nether_brick");
+        gPrismarineSlabVariants[3] = Variant::MOSSY_COBBLESTONE;
+        gPrismarineSlabVariants[4] = Variant::SMOOTH_SANDSTONE;
+        gPrismarineSlabVariants[5] = Variant::RED_NETHER_BRICK;
+    }
+#endif
 
     std::wstring name(L"variant");
     EnumProperty<Variant*>* variant;
     Predicate<Variant*>* filter = Predicates<Variant*>::alwaysTrue;
     {
         boost::unordered_set<Variant*> values;
-        values.insert(gPrismarineSlabVariants[0]);
-        values.insert(gPrismarineSlabVariants[1]);
-        values.insert(gPrismarineSlabVariants[2]);
+        for (int i = 0; i < VariantCount(); i++)
+        {
+            values.insert(gPrismarineSlabVariants[i]);
+        }
         variant = EnumProperty<Variant*>::create(name, typeid(Variant), values, filter);
     }
     VARIANT = variant;
@@ -180,12 +213,27 @@ BlockStateDefinition* PrismarineSlabBlock::createBlockStateDefinition()
 TextureAtlasSprite* PrismarineSlabBlock::getTexture(const Direction* direction, const BlockState* state)
 {
     Variant* variant = state->getValue(VARIANT);
+#ifdef MINECRAFT_PC
+    if (variant == Variant::MOSSY_COBBLESTONE)
+    {
+        return Blocks::mossy_cobblestone->getTexture(direction);
+    }
+    if (variant == Variant::SMOOTH_SANDSTONE)
+    {
+        int data = SandStoneBlock::SMOOTH114->getData();
+        return Blocks::sandstone->getTexture(direction, Blocks::sandstone->getBlockState(data));
+    }
+    if (variant == Variant::RED_NETHER_BRICK)
+    {
+        return Blocks::red_nether_brick->getTexture(direction);
+    }
+#endif
     return Blocks::prismarine->getTexture(direction, Blocks::prismarine->getBlockState(variant->getData()));
 }
 
 void PrismarineSlabBlock::registerIcons(IconRegister* iconRegister)
 {
-    for (int i = 0; i < 3; ++i)
+    for (int i = 0; i < VariantCount(); ++i)
     {
         Variant* variant = gPrismarineSlabVariants[i];
         variant->registerIcons(iconRegister);

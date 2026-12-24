@@ -59,6 +59,10 @@ public:
     virtual CompoundTag* getUpdateTagForPistonMovement();
     virtual std::wstring getDisplayName();
     virtual uint64_t GetType();
+#ifdef MINECRAFT_PC
+    virtual void playOpenSound(Level* level);
+    virtual void playCloseSound(Level* level);
+#endif
 
     static void addDataWalkers(DataFixerUpper* fixer);
     boost::shared_ptr<ChestBlockEntity> getNeighbour();

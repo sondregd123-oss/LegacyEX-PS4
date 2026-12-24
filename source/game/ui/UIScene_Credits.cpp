@@ -19,6 +19,9 @@
 #include "game/core/GameSettings.hpp"
 #include "game/core/XLanguage.hpp"
 #include "game/client/render/Renderer.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcDisplay.hpp"
+#endif
 
 extern ConsoleUIController gConsoleUIController;
 
@@ -662,6 +665,10 @@ UIScene_Credits::UIScene_Credits(int type, void*, UILayer* layer) : UIScene(type
     }
     m_creditCount += GetDLCCreditsCount();
 
+#ifdef MINECRAFT_PC
+    ((FJ_CreditsMenu*)m_movie->getRootNode()->getFuiNode())->SetFadeScale(PcGetUiCoverScale());
+#endif
+
     m_currentCredit = -1;
     for (int credit = 0; credit < PRELOADED_CREDIT_COUNT; ++credit)
     {
@@ -884,6 +891,40 @@ int UIScene_Credits::getSceneType()
 {
     return EUIScene_Credits;
 }
+
+#ifdef MINECRAFT_PC
+const int CREDITS_BACKGROUND = 0;
+const int CREDITS_TEXT = 1;
+const int CREDITS_FADE = 2;
+const int CREDITS_LOGO = 3;
+const int CREDITS_PARTS = 4;
+
+void UIScene_Credits::render(int width, int height, C4JRender::eViewportType viewport)
+{
+    if (m_reloading || !m_hasTicked || m_movie == 0)
+        return;
+
+    FJ_CreditsMenu* menu = (FJ_CreditsMenu*)m_movie->getRootNode()->getFuiNode();
+    if (viewport != C4JRender::eViewportType_FullScreen || !PcHasUiBars())
+    {
+        menu->SetFadeScale(1.0f);
+        UIScene::render(width, height, viewport);
+        return;
+    }
+
+    menu->SetFadeScale(PcGetUiCoverScale());
+    for (int part = 0; part < CREDITS_PARTS; part++)
+    {
+        for (int i = 0; i < CREDITS_PARTS; i++)
+            menu->getRenderNodeChildAt(i)->setVisibility(i == part);
+        PcSetCoverUiPass(part == CREDITS_BACKGROUND || part == CREDITS_FADE);
+        UIScene::render(width, height, viewport);
+    }
+    PcSetCoverUiPass(false);
+    for (int i = 0; i < CREDITS_PARTS; i++)
+        menu->getRenderNodeChildAt(i)->setVisibility(true);
+}
+#endif
 
 void UIScene_Credits::setLogoLanguage(int language)
 {

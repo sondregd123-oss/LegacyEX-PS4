@@ -101,7 +101,7 @@ int Utf8ToUnicode(const char* source, wchar_t* destination, unsigned int capacit
             unsigned int second = static_cast<unsigned char>(source[1]);
             unsigned int third = static_cast<unsigned char>(source[2]);
 
-            *output = static_cast<wchar_t>(lead * 0x1000 + second * 0x40 + third - 0x2080);
+            *output = static_cast<wchar_t>((lead * 0x1000 + second * 0x40 + third - 0x2080) & 0xffff);
             ++output;
             source += 2;
             --left;

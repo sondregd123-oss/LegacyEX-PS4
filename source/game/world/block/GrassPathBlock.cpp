@@ -1,4 +1,7 @@
 #include "game/world/block/GrassPathBlock.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/core/StringIds.hpp"
 
 #include "game/core/Direction.hpp"
@@ -161,3 +164,14 @@ void GrassPathBlock::registerIcons(IconRegister* iconRegister)
     mIcon = iconRegister->registerIcon(L"grass_path_side");
     mTopIcon = iconRegister->registerIcon(L"grass_path_top");
 }
+
+#ifdef MINECRAFT_PC
+bool GrassPathBlock::isTopSolidBlocking(const BlockState* state)
+{
+    if (PcUpdate114Enabled())
+    {
+        return true;
+    }
+    return Block::isTopSolidBlocking(state);
+}
+#endif

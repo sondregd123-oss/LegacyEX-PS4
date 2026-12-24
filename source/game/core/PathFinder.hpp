@@ -25,6 +25,7 @@ public:
     Path* findPath(LevelSource* levelSource, Mob* mob, Entity* entity, float maxDistance);
     Path* findDirectPath(LevelSource* levelSource, Mob* mob, const BlockPos& pos, float maxDistance);
     void setNodeEvaluator(NodeEvaluator* nodeEvaluator);
+    void setMaxVisitedNodes(int maxVisitedNodes);
 
 private:
     friend class PathNavigationListener;
@@ -32,6 +33,7 @@ private:
     BinaryHeap openSet;
     arrayWithLength<Node*>* mNeighbors;
     NodeEvaluator* mNodeEvaluator;
+    int mMaxVisitedNodes;
 };
 
 #endif

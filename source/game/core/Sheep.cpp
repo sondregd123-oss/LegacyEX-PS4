@@ -214,6 +214,25 @@ void Sheep::setSheared(bool sheared)
     }
 }
 
+#ifdef MINECRAFT_PC
+void Sheep::shear()
+{
+    setSheared(true);
+
+    int count = mRandom->nextInt(3) + 1;
+    for (int i = 0; i < count; ++i)
+    {
+        boost::shared_ptr<ItemEntity> wool = spawnAtLocation(
+            not_null_ptr<ItemInstance>(new ItemInstance(Blocks::wool, 1, getColor()->getBlockData())), 1.0f);
+        wool->mYd += mRandom->nextFloat() * 0.05f;
+        wool->mXd += (mRandom->nextFloat() - mRandom->nextFloat()) * 0.1f;
+        wool->mZd += (mRandom->nextFloat() - mRandom->nextFloat()) * 0.1f;
+    }
+
+    playSound(SoundEvents::SHEEP_SHEAR, 1.0f, 1.0f);
+}
+#endif
+
 const DyeColor* Sheep::getColor()
 {
     return DyeColor::byBlockData(mEntityData->get(gSheepSheared) & 0x0f);

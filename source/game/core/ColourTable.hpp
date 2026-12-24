@@ -512,7 +512,22 @@ enum eMinecraftColour
     eMinecraftColour_Glide_Ghost_Slow,
     eMinecraftColour_Glide_Ghost_Medium,
     eMinecraftColour_Glide_Ghost_Fast,
-    eMinecraftColour_Cauldron_Water
+    eMinecraftColour_Cauldron_Water,
+#ifdef MINECRAFT_PC
+    eMinecraftColour_Shulker_Box_Undyed,
+    eMinecraftColour_Mob_Cat_Colour1,
+    eMinecraftColour_Mob_Cat_Colour2,
+    eMinecraftColour_Mob_Panda_Colour1,
+    eMinecraftColour_Mob_Panda_Colour2,
+    eMinecraftColour_Mob_Pillager_Colour1,
+    eMinecraftColour_Mob_Pillager_Colour2,
+    eMinecraftColour_Mob_Ravager_Colour1,
+    eMinecraftColour_Mob_Ravager_Colour2,
+    eMinecraftColour_Mob_Wandering_Trader_Colour1,
+    eMinecraftColour_Mob_Wandering_Trader_Colour2,
+    eMinecraftColour_Effect_BadOmen,
+    eMinecraftColour_Effect_VillageHero,
+#endif
 };
 
 class ColourTable
@@ -525,7 +540,11 @@ public:
         unsigned int waterFogDistance;
     };
 
+#ifdef MINECRAFT_PC
+    static const int NUM_COLOURS = 519;
+#else
     static const int NUM_COLOURS = 506;
+#endif
 
     ColourTable(unsigned char* data, unsigned int length);
     ColourTable(ColourTable* source, unsigned char* data, unsigned int length);

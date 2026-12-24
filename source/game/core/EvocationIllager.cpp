@@ -1,6 +1,8 @@
 #include "game/core/EvocationIllager.hpp"
 #include "game/world/generation/Player.hpp"
 #include "game/core/EntityType.hpp"
+#include "game/world/block/Predicate.hpp"
+#include "game/entity/mob/AgableMob.hpp"
 #include <algorithm>
 #include <cmath>
 #include <typeinfo>
@@ -29,6 +31,11 @@
 #include "game/world/generation/LookAtPlayerGoal.hpp"
 #include "game/world/generation/Villager.hpp"
 #include "game/world/generation/VillagerGolem.hpp"
+#include "game/core/WanderingTrader.hpp"
+#ifdef MINECRAFT_PC
+#include "game/world/generation/RaidConfiguration.hpp"
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 extern SpellcasterIllager::IllagerSpell* gSpell1;
 extern SpellcasterIllager::IllagerSpell* gSpell2;
@@ -39,9 +46,25 @@ EvocationIllager::EvocationIllager(Level* level) : SpellcasterIllager(level), mW
     fjDerivedCtorCalls();
     setSize(0.6f, 1.95f);
     mExperienceReward = 10;
+#ifdef MINECRAFT_PC
+    mRaidConfiguration = PcUpdate114Enabled() ? new RaidConfiguration() : NULL;
+#endif
     mCategories |= EntityCategory::eEntityCategory_Villager | EntityCategory::eEntityCategory_Humanoid
                    | EntityCategory::eEntityCategory_Monster;
 }
+class EvokerNotBabySelector : public Predicate<boost::shared_ptr<Entity> >
+{
+public:
+    virtual bool apply(boost::shared_ptr<Entity> entity) const
+    {
+        if (!eTYPE_DERIVED_FROM(EntityType::AGABLE_MOB, entity->GetType()))
+            return true;
+        return !boost::static_pointer_cast<AgableMob>(entity)->isBaby();
+    }
+};
+
+static EvokerNotBabySelector sNotBabySelector;
+
 void EvocationIllager::registerGoals()
 {
     Mob::registerGoals();
@@ -60,17 +83,31 @@ void EvocationIllager::registerGoals()
     mTargetSelector.addGoal(
         2, (new NearestAttackableTargetGoal(this, typeid(Player), true, false, false))->setUnseenMemoryTicks(300),
         true);
-    mTargetSelector.addGoal(
-        3, (new NearestAttackableTargetGoal(this, typeid(Villager), true, false, false))->setUnseenMemoryTicks(300),
-        true);
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        mTargetSelector.addGoal(3,
+                                (new NearestAttackableTargetGoal(this, typeid(Villager), 10, true, false,
+                                                                 &sNotBabySelector, false, false))
+                                    ->setUnseenMemoryTicks(300),
+                                true);
+    else
+#endif
+        mTargetSelector.addGoal(
+            3, (new NearestAttackableTargetGoal(this, typeid(Villager), true, false, false))->setUnseenMemoryTicks(300),
+            true);
     mTargetSelector.addGoal(3, new NearestAttackableTargetGoal(this, typeid(VillagerGolem), true, false, false), true);
     mTargetSelector.addGoal(3, new NearestAttackableTargetGoal(this, typeid(SnowMan), true, false, false), true);
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        mTargetSelector.addGoal(3, new NearestAttackableTargetGoal(this, typeid(WanderingTrader), true, false, true),
+                                true);
+#endif
 }
 void EvocationIllager::registerAttributes()
 {
     Monster::registerAttributes();
     getAttribute(SharedMonsterAttributes::MOVEMENT_SPEED)->setBaseValue(0.5);
-    getAttribute(SharedMonsterAttributes::FOLLOW_RANGE)->setBaseValue(12.0);
+    getAttribute(SharedMonsterAttributes::FOLLOW_RANGE)->setBaseValue(PcUpdate114Enabled() ? 64.0 : 12.0);
     getAttribute(SharedMonsterAttributes::MAX_HEALTH)->setBaseValue(24.0);
 }
 void EvocationIllager::defineSynchedData()
@@ -84,12 +121,50 @@ void EvocationIllager::addDataWalkers(DataFixerUpper* fixer)
 void EvocationIllager::readAdditionalSaveData(CompoundTag* tag)
 {
     SpellcasterIllager::readAdditionalSaveData(tag);
+#ifdef MINECRAFT_PC
+    if (mRaidConfiguration != NULL)
+        mRaidConfiguration->load(tag);
+#endif
 }
 void EvocationIllager::addAdditonalSaveData(CompoundTag* tag)
 {
     SpellcasterIllager::addAdditonalSaveData(tag);
     tag->putInt(L"SpellTicks", getSpellCastingTime());
+#ifdef MINECRAFT_PC
+    if (mRaidConfiguration != NULL)
+        mRaidConfiguration->save(tag);
+#endif
 }
+
+#ifdef MINECRAFT_PC
+EvocationIllager::~EvocationIllager()
+{
+    delete mRaidConfiguration;
+}
+
+void EvocationIllager::onLoadedFromSave()
+{
+    if (mRaidConfiguration != NULL)
+        mRaidConfiguration->onLoaded(this);
+}
+
+bool EvocationIllager::shouldTick()
+{
+    return (mRaidConfiguration != NULL && mRaidConfiguration->wasLoadedAsRaider()) || SpellcasterIllager::shouldTick();
+}
+
+void EvocationIllager::fireEvent(const std::wstring& event)
+{
+    if (mRaidConfiguration != NULL && event == L"minecraft:spawn_for_raid")
+        mRaidConfiguration->apply(this, &mGoalSelector, 6, 0.7f);
+}
+
+DwellerComponent* EvocationIllager::getDweller()
+{
+    return mRaidConfiguration != NULL ? mRaidConfiguration->getDweller() : NULL;
+}
+#endif
+
 ResourceLocation* EvocationIllager::getDefaultLootTable()
 {
     return &BuiltInLootTables::EVOCATION_ILLAGER;

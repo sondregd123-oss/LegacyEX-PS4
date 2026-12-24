@@ -107,6 +107,25 @@ public:
     static Achievement* castaway;
     static Achievement* sleepWithTheFishes;
     static Achievement* echolocation;
+#ifdef MINECRAFT_PC
+    static Achievement* doABarrelRoll;
+    static Achievement* marineBiologist;
+    static Achievement* ahoy;
+    static Achievement* topOfTheWorld;
+    static Achievement* whereHaveYouBeen;
+    static Achievement* zoologist;
+    static Achievement* atlantis;
+    static Achievement* organizationalWizard;
+    static Achievement* fruitOnTheLoom;
+    static Achievement* plethoraOfCats;
+    static Achievement* sailThe7Seas;
+    static Achievement* buyLowSellHigh;
+    static Achievement* disenchanted;
+    static Achievement* iveGotABadFeelingAboutThis;
+    static Achievement* killTheBeast;
+    static Achievement* soundTheAlarm;
+    static Achievement* wereBeingAttacked;
+#endif
 };
 
 #endif

@@ -1,6 +1,7 @@
 #ifndef PLATFORM_PC_PCSCRIPTS_HPP
 #define PLATFORM_PC_PCSCRIPTS_HPP
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -37,6 +38,7 @@ void PcScriptsHostPlayerJoined(ServerPlayer* player);
 void PcScriptsHostPlayerLeaving(ServerPlayer* player);
 bool PcScriptsHostChat(ServerPlayer* player, std::wstring* message);
 bool PcScriptsHostCommand(ServerPlayer* player, const std::wstring& line);
+void PcScriptsHostCommandList(std::map<std::string, std::string>* list);
 bool PcScriptsHostBlockBreak(ServerPlayer* player, ServerLevel* level, const BlockPos& pos);
 bool PcScriptsHostBlockPlace(ServerPlayer* player, ServerLevel* level, const BlockPos& pos, Block* block, int data);
 

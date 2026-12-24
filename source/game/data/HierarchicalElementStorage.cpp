@@ -2204,6 +2204,15 @@ int HierarchicalElementStorage::setDataRegion(arrayWithLength<unsigned char> dat
     return (int)((unsigned char*)source - (unsigned char*)elements);
 }
 
+#ifdef MINECRAFT_PC
+static thread_local bool pcBigEndianRegions = false;
+
+void HierarchicalElementStorage::PcSetBigEndianRegions(bool on)
+{
+    pcBigEndianRegions = on;
+}
+#endif
+
 int HierarchicalElementStorage::getDataRegion(arrayWithLength<unsigned char> data, int x0, int y0, int z0, int x1,
                                               int y1, int z1, int offset)
 {
@@ -2233,6 +2242,19 @@ int HierarchicalElementStorage::getDataRegion(arrayWithLength<unsigned char> dat
             }
         }
     }
+
+#ifdef MINECRAFT_PC
+    if (pcBigEndianRegions)
+    {
+        for (unsigned short* element = elements; element != destination; ++element)
+        {
+            const unsigned short value = *element;
+            unsigned char* bytes = (unsigned char*)element;
+            bytes[0] = (unsigned char)(value >> 8);
+            bytes[1] = (unsigned char)value;
+        }
+    }
+#endif
 
     return (int)((unsigned char*)destination - (unsigned char*)elements);
 }

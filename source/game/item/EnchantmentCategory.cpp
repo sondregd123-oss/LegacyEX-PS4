@@ -5,6 +5,7 @@
 #include "game/core/BowCategory.hpp"
 #include "game/core/BreakableCategory.hpp"
 #include "game/core/ChestArmorCategory.hpp"
+#include "game/core/CrossbowCategory.hpp"
 #include "game/core/DiggerCategory.hpp"
 #include "game/core/FeetArmorCategory.hpp"
 #include "game/core/FishingRodCategory.hpp"
@@ -29,6 +30,7 @@ const EnchantmentCategory* EnchantmentCategory::BREAKABLE = new BreakableCategor
 const EnchantmentCategory* EnchantmentCategory::BOW = new BowCategory();
 const EnchantmentCategory* EnchantmentCategory::WEARABLE = new WearableCategory();
 const EnchantmentCategory* EnchantmentCategory::TRIDENT = new TridentCategory();
+const EnchantmentCategory* EnchantmentCategory::CROSSBOW = new CrossbowCategory();
 
 EnchantmentCategory::EnchantmentCategory()
 {

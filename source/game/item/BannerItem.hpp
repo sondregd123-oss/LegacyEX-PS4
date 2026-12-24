@@ -38,6 +38,11 @@ public:
     static void appendHoverTextFromBannerBlockEntityTag(not_null_ptr<ItemInstance> itemInstance,
                                                         std::vector<HtmlString>* lines);
     static ItemInstance* makeBanner(const DyeColor* color, ListTag* patterns);
+#ifdef MINECRAFT_PC
+    static ItemInstance* makeBanner(const DyeColor* color, ListTag* patterns, bool ominous);
+    static bool isPlainBanner(const not_null_ptr<ItemInstance>& itemInstance);
+    static int getBannerType(const not_null_ptr<ItemInstance>& itemInstance);
+#endif
     static int getFirstPatternName(not_null_ptr<ItemInstance> itemInstance);
 };
 

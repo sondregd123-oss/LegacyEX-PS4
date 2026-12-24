@@ -2,6 +2,9 @@
 
 #include "game/entity/mob/MobEffect.hpp"
 #include "game/util/ResourceLocation.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 MobEffect* MobEffects::MOVEMENT_SPEED = NULL;
 MobEffect* MobEffects::MOVEMENT_SLOWDOWN = NULL;
@@ -32,6 +35,8 @@ MobEffect* MobEffects::LUCK = NULL;
 MobEffect* MobEffects::UNLUCK = NULL;
 MobEffect* MobEffects::CONDUIT_POWER = NULL;
 MobEffect* MobEffects::SLOW_FALLING = NULL;
+MobEffect* MobEffects::BAD_OMEN = NULL;
+MobEffect* MobEffects::HERO_OF_THE_VILLAGE = NULL;
 
 MobEffect* MobEffects::get(const std::wstring& name)
 {
@@ -69,4 +74,11 @@ void MobEffects::staticCtor()
     UNLUCK = get(L"unluck");
     CONDUIT_POWER = get(L"conduit_power");
     SLOW_FALLING = get(L"slow_falling");
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        BAD_OMEN = get(L"bad_omen");
+        HERO_OF_THE_VILLAGE = get(L"village_hero");
+    }
+#endif
 }

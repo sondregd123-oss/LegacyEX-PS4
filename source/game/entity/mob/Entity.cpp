@@ -92,6 +92,7 @@
 #include "platform/wiiu/TLSStorageCafe.hpp"
 #ifdef MINECRAFT_PC
 #include "platform/pc/PcModViews.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 #endif
 
 class ServerPlayer;
@@ -353,6 +354,9 @@ Entity::Entity(Level* level, bool createEntityData) : mPistonDeltas(NULL), mPist
     mFireCacheMaxY = 0;
     mFireCacheMaxZ = 0;
     mLavaCacheResult = false;
+#ifdef MINECRAFT_PC
+    mInLavaCauldron = false;
+#endif
     mLavaCacheMinX = 0;
     mLavaCacheMinY = 0;
     mLavaCacheMinZ = 0;
@@ -413,7 +417,11 @@ void Entity::_init(bool createEntityData, Level* level)
     mVerticalCollision = false;
     mCollision = false;
     mHurtMarked = false;
+#ifdef MINECRAFT_PC
+    mStuckMultiplier = 0.0f;
+#else
     mIsInWeb = false;
+#endif
     mBlocksSpawning = true;
     mRemoved = false;
     mBbWidth = 0.6f;
@@ -835,6 +843,14 @@ void Entity::lavaHurt()
         return;
     }
 
+#ifdef MINECRAFT_PC
+    if (mInLavaCauldron)
+    {
+        hurt(DamageSource::ON_FIRE, 1.0f);
+        setSecondsOnFire(5);
+        return;
+    }
+#endif
     hurt(DamageSource::LAVA, 4.0f);
     setSecondsOnFire(15);
 }
@@ -1161,6 +1177,14 @@ void Entity::move(MoverType type, double x, double y, double z, bool pushedByPis
     double startY = mY;
     double startZ = mZ;
 
+#ifdef MINECRAFT_PC
+    if (mStuckMultiplier > 1.1920929e-07f || mStuckMultiplier < -1.1920929e-07f)
+    {
+        x *= mStuckMultiplier;
+        y *= 0.05000000074505806;
+        z *= mStuckMultiplier;
+        mStuckMultiplier = 0.0f;
+#else
     if (mIsInWeb)
     {
         mIsInWeb = false;
@@ -1168,6 +1192,7 @@ void Entity::move(MoverType type, double x, double y, double z, bool pushedByPis
         x *= 0.25;
         y *= 0.05000000074505806;
         z *= 0.25;
+#endif
 
         mXd = 0.0;
         mYd = 0.0;
@@ -1564,8 +1589,21 @@ void Entity::move(MoverType type, double x, double y, double z, bool pushedByPis
             landingBlock->stepOn(mLevel, landingPos, shared_from_this());
         }
 
+#ifdef MINECRAFT_PC
+        bool climbingScaffolding = isInScaffolding() && std::fabs(mYd) > 0.0;
+        if (climbingScaffolding)
+        {
+            mMoveDist += (float)std::fabs(mYd * 0.3);
+        }
+        else
+        {
+            mWalkDist += Mth::sqrt(walkedX * walkedX + walkedZ * walkedZ) * 0.6f;
+            mMoveDist += Mth::sqrt(walkedX * walkedX + walkedY * walkedY + walkedZ * walkedZ) * 0.6f;
+        }
+#else
         mWalkDist += Mth::sqrt(walkedX * walkedX + walkedZ * walkedZ) * 0.6f;
         mMoveDist += Mth::sqrt(walkedX * walkedX + walkedY * walkedY + walkedZ * walkedZ) * 0.6f;
+#endif
 
         if (mMoveDist > (float)mNextStep && landingBlock->mMaterial != Material::AIR)
         {
@@ -1575,6 +1613,12 @@ void Entity::move(MoverType type, double x, double y, double z, bool pushedByPis
             {
                 playUnderwaterSound(landingPos, landingBlock);
             }
+#ifdef MINECRAFT_PC
+            else if (climbingScaffolding)
+            {
+                playSound(SoundEvents::SCAFFOLDING_STEP, 1.0f, 1.0f);
+            }
+#endif
             else
             {
                 playStepSound(landingPos, landingBlock);
@@ -2391,6 +2435,10 @@ int Entity::getFireTransitionStartTick() const
     return mFireTransitionStartTick;
 }
 
+void Entity::blockedByShield(boost::shared_ptr<LivingEntity>)
+{
+}
+
 void Entity::markHurt()
 {
     mHurtMarked = true;
@@ -2559,6 +2607,48 @@ void Entity::setAirSupply(int airSupply)
     mEntityData->set(DATA_AIR_SUPPLY_ID, airSupply, true);
 }
 
+#ifdef MINECRAFT_PC
+bool Entity::isInScaffolding()
+{
+    return getSharedFlag(FLAG_IN_SCAFFOLDING);
+}
+
+void Entity::setInScaffolding(bool inScaffolding)
+{
+    setSharedFlag(FLAG_IN_SCAFFOLDING, inScaffolding);
+}
+
+bool Entity::isAboveScaffolding()
+{
+    return getSharedFlag(FLAG_ABOVE_SCAFFOLDING);
+}
+
+void Entity::setAboveScaffolding(bool aboveScaffolding)
+{
+    setSharedFlag(FLAG_ABOVE_SCAFFOLDING, aboveScaffolding);
+}
+
+bool Entity::isDescendingScaffolding()
+{
+    return getSharedFlag(FLAG_DESCENDING_SCAFFOLDING);
+}
+
+void Entity::setDescendingScaffolding(bool descending)
+{
+    setSharedFlag(FLAG_DESCENDING_SCAFFOLDING, descending);
+}
+
+bool Entity::isLying()
+{
+    return getSharedFlag(FLAG_LYING);
+}
+
+void Entity::setLying(bool lying)
+{
+    setSharedFlag(FLAG_LYING, lying);
+}
+#endif
+
 bool Entity::getSharedFlag(int flag)
 {
     if (!mEntityData)
@@ -2629,6 +2719,11 @@ CompoundTag* Entity::saveWithoutId(CompoundTag* tag)
     {
         tag->putBoolean(std::wstring(L"Glowing"), mGlowing);
     }
+
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled() && getSharedFlag(FLAG_CAPTAIN))
+        tag->putBoolean(std::wstring(L"IllagerCaptain"), true);
+#endif
 
     if (!mTags.empty())
     {
@@ -2802,6 +2897,10 @@ void Entity::load(CompoundTag* tag)
     setSilent(tag->getBoolean(std::wstring(L"Silent")));
     setNoGravity(tag->getBoolean(std::wstring(L"NoGravity")));
     setGlowing(tag->getBoolean(std::wstring(L"Glowing")));
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        setSharedFlag(FLAG_CAPTAIN, tag->getBoolean(std::wstring(L"IllagerCaptain")));
+#endif
 
     if (tag->contains(std::wstring(L"Tags"), 9))
     {
@@ -3685,6 +3784,31 @@ void Entity::spawnEatParticles(const ItemInstance& itemInstance, int count)
 {
 }
 
+#ifdef MINECRAFT_PC
+const SoundEvent* Entity::getEatingSound()
+{
+    return SoundEvents::GENERIC_EAT;
+}
+
+int Entity::getChargeAmount()
+{
+    return 0;
+}
+
+void Entity::setChargeAmount(int)
+{
+}
+#endif
+
+#ifdef MINECRAFT_PC
+void Entity::makeStuckInWeb(float multiplier)
+{
+    mStuckMultiplier = multiplier;
+    mFallDistance = 0.0f;
+    mFallTicks = 0;
+    mFallCount++;
+}
+#else
 void Entity::makeStuckInWeb()
 {
     mFallDistance = 0.0f;
@@ -3692,6 +3816,7 @@ void Entity::makeStuckInWeb()
     mIsInWeb = true;
     mFallCount++;
 }
+#endif
 
 std::wstring Entity::getName()
 {

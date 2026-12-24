@@ -47,6 +47,9 @@
 #include "game/client/render/LavaParticle.hpp"
 #include "game/client/render/FootstepParticle.hpp"
 #include "game/client/render/PlayerCloudParticle.hpp"
+#include "game/client/render/CampfireSmokeParticle.hpp"
+#include "game/client/render/SneezeParticle.hpp"
+#include "game/client/render/KnockbackRoarParticle.hpp"
 #include "game/client/render/RedDustParticle.hpp"
 #include "game/client/render/FallingDustParticle.hpp"
 #include "game/client/render/BreakingItemParticle.hpp"
@@ -168,6 +171,8 @@ void ParticleEngine::registerProviders()
     registerParticle(PARTICLE_LAVA->getId(), new LavaParticle::Provider());
     registerParticle(PARTICLE_FOOTSTEP->getId(), new FootstepParticle::Provider());
     registerParticle(PARTICLE_CLOUD->getId(), new PlayerCloudParticle::Provider());
+    registerParticle(PARTICLE_CAMPFIRE_COSY_SMOKE->getId(), new CampfireSmokeParticle::Provider());
+    registerParticle(PARTICLE_CAMPFIRE_SIGNAL_SMOKE->getId(), new CampfireSmokeParticle::SignalProvider());
     registerParticle(PARTICLE_RED_DUST->getId(), new RedDustParticle::Provider());
     registerParticle(PARTICLE_FALLING_DUST->getId(), new FallingDustParticle::Provider());
     registerParticle(PARTICLE_SNOWBALL_POOF->getId(), new BreakingItemParticle::SnowballProvider());
@@ -190,6 +195,8 @@ void ParticleEngine::registerProviders()
     registerParticle(PARTICLE_CONDUIT->getId(), new ConduitParticle::Provider());
     registerParticle(PARTICLE_CHEST_REFILL->getId(), new ChestRefillParticle::Provider());
     registerParticle(PARTICLE_WINNING_INSTANT_SPELL->getId(), new SpellParticle::WinningInstantProvider());
+    registerParticle(PARTICLE_SNEEZE->getId(), new SneezeParticle::Provider());
+    registerParticle(PARTICLE_KNOCKBACK_ROAR->getId(), new KnockbackRoarParticle::Provider());
 }
 
 void ParticleEngine::createTrackingEmitter(boost::shared_ptr<Entity> entity, const ParticleType* type)

@@ -498,6 +498,31 @@ int FlatGeneratorInfo::getShipwreckSeparation()
 {
     return core()->maybeOption(0x28, 1, 5);
 }
+
+bool FlatGeneratorInfo::hasPillagerOutposts()
+{
+    return core()->hasParam(0x29);
+}
+void FlatGeneratorInfo::setPillagerOutposts(bool enabled)
+{
+    core()->removeParam(0x29);
+    if (enabled)
+        core()->addParam(0x29);
+}
+void FlatGeneratorInfo::setPillagerOutposts(int spacing, int separation)
+{
+    setPillagerOutposts(true);
+    core()->setOption(0x29, 0, spacing);
+    core()->setOption(0x29, 1, separation);
+}
+int FlatGeneratorInfo::getPillagerOutpostSpacing()
+{
+    return core()->maybeOption(0x29, 0, 0x20);
+}
+int FlatGeneratorInfo::getPillagerOutpostSeparation()
+{
+    return core()->maybeOption(0x29, 1, 5);
+}
 int FlatGeneratorInfo::getWoodlandMansionSpacing()
 {
     return core()->maybeOption(0x27, 0, 0x20);

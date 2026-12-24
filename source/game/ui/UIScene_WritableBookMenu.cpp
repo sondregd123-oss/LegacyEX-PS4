@@ -24,6 +24,9 @@
 #include "game/ui/fuiFile.hpp"
 #include "game/ui/fuiRenderNode.hpp"
 #include "game/world/generation/MultiplayerLocalPlayer.hpp"
+#include "game/world/generation/MultiPlayerGameMode.hpp"
+#include "game/world/block/LecternBlockEntity.hpp"
+#include "game/ui/LecternMenu.hpp"
 #include "platform/wiiu/CInput.hpp"
 #include "platform/wiiu/CProfile.hpp"
 #include "game/core/GameSettings.hpp"
@@ -46,6 +49,9 @@ struct UIScene_WritableBookMenuData
     not_null_ptr<ItemInstance> item;
     int player;
     bool canEdit;
+#ifdef MINECRAFT_PC
+    boost::shared_ptr<LecternBlockEntity> lectern;
+#endif
 };
 
 UIScene_WritableBookMenu::UIScene_WritableBookMenu(int type, void* data, UILayer* layer) : UIScene(type, layer)
@@ -67,6 +73,16 @@ UIScene_WritableBookMenu::UIScene_WritableBookMenu(int type, void* data, UILayer
     m_caretOffset = 0;
     std::memset(m_reserved, 0, sizeof(m_reserved));
     m_contentRestricted = false;
+#ifdef MINECRAFT_PC
+    m_lectern = sceneData->lectern;
+    m_lecternMenu = NULL;
+    if (m_lectern != NULL)
+    {
+        m_currentPage = m_lectern->getPage();
+        m_lecternMenu = new LecternMenu(boost::dynamic_pointer_cast<Container>(m_lectern));
+        Minecraft::GetInstance()->mLocalPlayers[m_playerId]->mContainerMenu = m_lecternMenu;
+    }
+#endif
 
     wchar_t buttonLabels[4][256];
     swprintf(buttonLabels[0], 256, L"%ls", L10N::GetString(IDS_TITLE_BOOK_SIGN));
@@ -99,8 +115,22 @@ UIScene_WritableBookMenu::UIScene_WritableBookMenu(int type, void* data, UILayer
 
 UIScene_WritableBookMenu::~UIScene_WritableBookMenu()
 {
+#ifdef MINECRAFT_PC
+    delete m_lecternMenu;
+#endif
     m_layer->removeComponent(EUIScene_MenuBackground);
 }
+
+#ifdef MINECRAFT_PC
+void UIScene_WritableBookMenu::TurnLecternPage(int button)
+{
+    if (m_lectern == NULL)
+        return;
+    Minecraft* minecraft = Minecraft::GetInstance();
+    if (m_lecternMenu->clickMenuButton(minecraft->mLocalPlayers[m_playerId], button))
+        minecraft->mGameModes[m_playerId]->handleInventoryButtonClick(m_lecternMenu->m_containerId, button);
+}
+#endif
 
 std::wstring UIScene_WritableBookMenu::getMoviePath()
 {
@@ -575,6 +605,9 @@ void UIScene_WritableBookMenu::ScrollPageLeft()
         updateTooltips();
         FormatAndDisplayText(EFormatTextType_Display);
         SetCaretPosition(m_caretPosition);
+#ifdef MINECRAFT_PC
+        TurnLecternPage(0);
+#endif
     }
 }
 
@@ -606,6 +639,9 @@ void UIScene_WritableBookMenu::ScrollPageRight()
     SetCaretPosition(m_caretPosition);
     UpdatePageNumber();
     updateTooltips();
+#ifdef MINECRAFT_PC
+    TurnLecternPage(1);
+#endif
 }
 
 void UIScene_WritableBookMenu::handleInput(int player, int action, bool repeat, bool pressed, bool released,
@@ -750,6 +786,14 @@ void UIScene_WritableBookMenu::SetFocusToElement(int focus)
 void UIScene_WritableBookMenu::handleDestroy()
 {
     g_pInput->DestroyKeyboard();
+#ifdef MINECRAFT_PC
+    if (m_lectern != NULL)
+    {
+        boost::shared_ptr<MultiplayerLocalPlayer> player = Minecraft::GetInstance()->mLocalPlayers[m_playerId];
+        if (player != NULL && player->mContainerMenu->m_containerId == m_lecternMenu->m_containerId)
+            player->closeContainer();
+    }
+#endif
 }
 
 void UIScene_WritableBookMenu::GetPageText()

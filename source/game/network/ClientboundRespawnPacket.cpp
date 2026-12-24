@@ -1,3 +1,6 @@
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcWire.hpp"
+#endif
 #include "game/network/ClientboundRespawnPacket.hpp"
 #include "game/core/DataInputStream.hpp"
 #include "game/core/DataOutputStream.hpp"
@@ -128,8 +131,11 @@ void ClientboundRespawnPacket::read(DataInputStream* input)
     }
     m_seaLevel = input->readInt();
 #ifdef MINECRAFT_PC
-    m_xzSize = input->readShort();
-    m_hellScale = input->readByte();
+    if (!PcWireConsole())
+    {
+        m_xzSize = input->readShort();
+        m_hellScale = input->readByte();
+    }
 #endif
 }
 
@@ -162,8 +168,11 @@ void ClientboundRespawnPacket::write(DataOutputStream* output)
     }
     output->writeInt(m_seaLevel);
 #ifdef MINECRAFT_PC
-    output->writeShort(static_cast<short>(m_xzSize));
-    output->writeByte(m_hellScale);
+    if (!PcWireConsole())
+    {
+        output->writeShort(static_cast<short>(m_xzSize));
+        output->writeByte(m_hellScale);
+    }
 #endif
 }
 

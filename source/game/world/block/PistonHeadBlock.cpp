@@ -1,4 +1,7 @@
 #include "game/world/block/PistonHeadBlock.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 #include <typeinfo>
 
@@ -302,3 +305,21 @@ EBlockRenderShape PistonHeadBlock::getRenderShape(const BlockState*)
 {
     return BLOCK_RENDER_PISTON_EXTENSION;
 }
+
+#ifdef MINECRAFT_PC
+bool PistonHeadBlock::canProvideSupport(const BlockState* state, const Direction* direction,
+                                        EBlockSupportType supportType)
+{
+    if (!PcUpdate114Enabled())
+    {
+        return Block::canProvideSupport(state, direction, supportType);
+    }
+
+    const Direction* facing = state->getValue(FACING);
+    if (facing != Direction::UP && facing != Direction::DOWN)
+    {
+        facing = facing->getOpposite();
+    }
+    return facing == direction;
+}
+#endif

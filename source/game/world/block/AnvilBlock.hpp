@@ -77,6 +77,9 @@ public:
     virtual TextureAtlasSprite* getTexture(const Direction* direction, const BlockState* state);
     virtual void registerIcons(IconRegister* iconRegister);
     virtual EBlockRenderShape getRenderShape(const BlockState* state);
+#ifdef MINECRAFT_PC
+    virtual EPistonPushReaction getPistonPushReaction(const BlockState* state);
+#endif
 
 private:
     friend class BlockRenderer;

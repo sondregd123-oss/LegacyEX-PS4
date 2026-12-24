@@ -56,6 +56,9 @@ private:
     SliderLogic m_foodBalance;
     SliderLogic m_mapSize;
     SliderLogic m_roundLength;
+#ifdef MINECRAFT_PC
+    SliderLogic m_pcGameSize;
+#endif
     UIControl_Touch m_worldTab;
     UIControl_Touch m_gameTab;
     UIControl m_unmappedControlA;

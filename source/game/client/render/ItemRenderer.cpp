@@ -191,7 +191,8 @@ void ItemRenderer::render(boost::shared_ptr<Entity>& entity, double x, double y,
     GlStateManager::enableRescaleNormal();
 
     Block* block = Block::byItem(item->getItem());
-    bool entityBlock = item->getItem() == Items::skull || item->getItem() == Items::banner || block == Blocks::conduit;
+    bool entityBlock = item->getItem() == Items::skull || item->getItem() == Items::banner || block == Blocks::conduit
+                       || (Items::shield != NULL && item->getItem() == Items::shield);
 
     if (entityBlock
         || (item->getItem()->getIconType() == 0 && block != NULL
@@ -491,7 +492,8 @@ void ItemRenderer::renderStatic(const not_null_ptr<ItemInstance>& item, boost::s
         }
     }
     else if (item->getItem() != Items::skull && item->getItem() != Items::banner && blockId != BlockId::CONDUIT
-             && !(blockId >= BlockId::WHITE_SHULKER_BOX && blockId <= BlockId::BLACK_SHULKER_BOX))
+             && !(blockId >= BlockId::WHITE_SHULKER_BOX && blockId <= BlockId::BLACK_SHULKER_BOX)
+             && !(Items::shield != NULL && item->getItem() == Items::shield))
     {
         if (item->getItem()->getIconType() == 0 && block != NULL
             && BlockRenderer::canRender(block->defaultBlockState()->getRenderShape()))
@@ -679,8 +681,20 @@ void ItemRenderer::fillRect(Tesselator* tesselator, int x, int y, int width, int
     tesselator->end();
 }
 
+#ifdef MINECRAFT_PC
 void ItemRenderer::renderGuiItemDecorations(Font* font, not_null_ptr<ItemInstance> item, int x, int y,
                                             const std::wstring& countText, int colour, float alpha)
+{
+    renderGuiItemDecorations(font, item, x, y, countText, colour, alpha, std::wstring());
+}
+
+void ItemRenderer::renderGuiItemDecorations(Font* font, not_null_ptr<ItemInstance> item, int x, int y,
+                                            const std::wstring& countText, int colour, float alpha,
+                                            const std::wstring& struckCountText)
+#else
+void ItemRenderer::renderGuiItemDecorations(Font* font, not_null_ptr<ItemInstance> item, int x, int y,
+                                            const std::wstring& countText, int colour, float alpha)
+#endif
 {
     if (item->isEmpty())
         return;
@@ -745,6 +759,17 @@ void ItemRenderer::renderGuiItemDecorations(Font* font, not_null_ptr<ItemInstanc
         GlStateManager::disableDepthTest();
         unsigned int textAlpha = (unsigned int)(alpha * 255.0F);
         font->drawShadow(text, x + 17 - font->width(text), y + 9, colour | (int)(textAlpha << 24));
+#ifdef MINECRAFT_PC
+        if (!struckCountText.empty())
+        {
+            int strikeColour = gApp.GetHTMLColour(eMinecraftColour_HTMLColor_4);
+            std::wstring strike = struckCountText.length() < 2 ? std::wstring(L"-") : std::wstring(L"--");
+            font->drawShadow(struckCountText, x + 17 - font->width(strike) * 2, y + 9,
+                             colour | (int)(textAlpha << 24));
+            font->drawShadow(strike, x + 17 - font->width(strike) * 2, y + 9,
+                             strikeColour | (int)(textAlpha << 24));
+        }
+#endif
         GlStateManager::enableLighting();
         GlStateManager::enableDepthTest();
         GlStateManager::disableAlphaTest();

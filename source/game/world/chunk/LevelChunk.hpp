@@ -16,6 +16,9 @@
 #include "game/world/block/Predicate.hpp"
 #include "game/data/ElementStorage.hpp"
 #include "game/data/SparseLightStorage.hpp"
+#ifdef MINECRAFT_PC
+#include "game/core/BoundingBox.hpp"
+#endif
 
 class AABB;
 class BiomeSource;
@@ -37,7 +40,6 @@ class SparseLightStorage;
 class Direction;
 class OldChunkStorage;
 class ServerChunkCache;
-
 
 class LevelChunk
 {
@@ -133,6 +135,23 @@ public:
 #ifdef MINECRAFT_PC
     void ReplaceUnknownBlocks();
     void WriteCompressedElementsForSave(DataOutputStream* stream);
+
+    enum
+    {
+        SPAWN_AREA_PILLAGER_OUTPOST = 5
+    };
+    struct SpawnArea
+    {
+        BoundingBox box;
+        int type;
+    };
+    void addSpawnArea(const BoundingBox& box, int type);
+    void addSpawnAreaInChunk(BoundingBox* box, int type);
+    std::vector<BoundingBox> getSpawnAreas(int type);
+    std::vector<SpawnArea>* getAllSpawnAreas();
+    int getTerrainHeight(int x, int z, bool solid);
+    int getMinHeight() { return mMinHeight; }
+    int getMaxHeight() { return mMaxHeight; }
 #endif
     virtual void getAllElements(arrayWithLength<unsigned char> elements, arrayWithLength<unsigned char> data);
     virtual void getElementRange(arrayWithLength<unsigned short> elements, int start, int end);
@@ -355,6 +374,12 @@ private:
     unsigned char mPostProcessFlags;
     bool mLightingDropped;
     bool mOwnsBiomes;
+#ifdef MINECRAFT_PC
+    std::vector<SpawnArea> mSpawnAreas;
+    unsigned char mTerrainHeightmap[256];
+    unsigned char mTerrainSolidHeightmap[256];
+    bool mTerrainHeightsSet;
+#endif
 };
 
 #endif

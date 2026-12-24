@@ -31,6 +31,9 @@
 #include "platform/wiiu/cCommerceNintendoWiiU.hpp"
 #include "vendor/_LoadingInputParams.hpp"
 #include "vendor/_SaveListDetails.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcSaveManager.hpp"
+#endif
 
 extern CConsoleMinecraftApp gApp;
 extern ConsoleUIController gConsoleUIController;
@@ -284,6 +287,12 @@ void UIScene_LoadCreateJoinMenu::tick()
         m_returnToHomeMenu = false;
     }
     LeaveCriticalSection(&m_lock);
+
+#ifdef MINECRAFT_PC
+    if (!m_miniGames && !m_ignoreInput && !m_closing && m_saveInfoReady && !m_thumbnailRequested
+        && m_pendingAction == ePendingAction_None && PcSaveManagerClosed(m_playerId))
+        m_pendingAction = ePendingAction_ReloadSaveInfo;
+#endif
 
     if (m_loadSelectionChanged)
     {

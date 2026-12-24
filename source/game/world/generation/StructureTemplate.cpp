@@ -6,6 +6,7 @@
 #include <climits>
 
 #include <boost/shared_ptr.hpp>
+#include <boost/unordered_map.hpp>
 
 #include "game/core/BoundingBox.hpp"
 #include "game/core/AnonymousDataWalker.hpp"
@@ -22,6 +23,8 @@
 #include "game/util/Vec3.hpp"
 #include "game/util/NbtUtils.hpp"
 #include "game/world/Level.hpp"
+#include "game/world/LevelType.hpp"
+#include "game/world/LevelData.hpp"
 #include "game/world/block/Block.hpp"
 #include "game/world/block/BlockEntity.hpp"
 #include "game/world/block/BlockRotProcessor.hpp"
@@ -31,6 +34,7 @@
 #include "game/world/chunk/LevelChunk.hpp"
 #include "game/world/generation/StructurePlaceSettings.hpp"
 #include "game/world/generation/StructureProcessor.hpp"
+#include "game/world/generation/JigsawPools.hpp"
 
 static const std::wstring PALETTE_TAG = L"palette";
 static const std::wstring ENTITIES_TAG = L"entities";
@@ -42,6 +46,44 @@ static const std::wstring ENTITY_POS_TAG = L"pos";
 static const std::wstring ENTITY_BLOCK_POS_TAG = L"blockPos";
 static const std::wstring ENTITY_NBT_TAG = L"nbt";
 static const std::wstring SIZE_TAG = L"size";
+
+static const BlockState* ReadJigsawFinalState(const std::wstring& text)
+{
+    std::wstring name = text;
+    std::wstring properties;
+    const size_t open = text.find(L'[');
+    if (open != std::wstring::npos)
+    {
+        name = text.substr(0, open);
+        const size_t close = text.find(L']', open);
+        properties = text.substr(open + 1, close == std::wstring::npos ? std::wstring::npos : close - open - 1);
+    }
+    while (!name.empty() && name[name.size() - 1] == L' ')
+        name.erase(name.size() - 1);
+    if (name.empty())
+        return Blocks::air->defaultBlockState();
+
+    CompoundTag description;
+    description.putString(L"Name", name);
+    if (!properties.empty())
+    {
+        CompoundTag* propertyTag = new CompoundTag();
+        size_t start = 0;
+        while (start <= properties.size())
+        {
+            size_t end = properties.find(L',', start);
+            if (end == std::wstring::npos)
+                end = properties.size();
+            const std::wstring pair = properties.substr(start, end - start);
+            const size_t equals = pair.find(L'=');
+            if (equals != std::wstring::npos)
+                propertyTag->putString(pair.substr(0, equals), pair.substr(equals + 1));
+            start = end + 1;
+        }
+        description.put(L"Properties", propertyTag);
+    }
+    return NbtUtils::readBlockState(&description);
+}
 static const std::wstring AUTHOR_TAG = L"author";
 
 StructureTemplate::StructureBlockInfo::~StructureBlockInfo()
@@ -237,6 +279,15 @@ void StructureTemplate::placeEntities(Level* level, const BlockPos& pos, Mirror*
     }
 }
 
+static BlockPos terrainMatchedPos(Level* level, const BlockPos& pos, int templateY)
+{
+    LevelChunk* chunk = level->getChunkAt(pos);
+    if (chunk == NULL)
+        return pos;
+    bool flat = level->getLevelData()->getGeneratorType() == LevelType::FLAT;
+    return BlockPos(pos.x, chunk->getTerrainHeight(pos.x & 15, pos.z & 15, flat) - 1 + templateY, pos.z);
+}
+
 void StructureTemplate::placeInWorld(Level* level, const BlockPos& pos, StructureProcessor* processor,
                                      StructurePlaceSettings* settings, int flags) const
 {
@@ -276,6 +327,9 @@ void StructureTemplate::placeInWorld(Level* level, const BlockPos& pos, Structur
             continue;
         }
 
+        if (settings->isTerrainMatching())
+            blockPos = terrainMatchedPos(level, blockPos, templateInfo->mPos.y);
+
         if (boundingBox != NULL && !boundingBox->isInside(blockPos))
         {
             continue;
@@ -291,6 +345,12 @@ void StructureTemplate::placeInWorld(Level* level, const BlockPos& pos, Structur
             || (settings->isIgnoreStructureBlocks() && block == Blocks::structure_block))
         {
             continue;
+        }
+
+        if (settings->getRules() != NULL)
+        {
+            state = settings->getRules()->apply(level, blockPos, state, *settings->getRulesRandom());
+            block = state->getBlock();
         }
 
         if (settings->isPlacingWaterBelowSeaLevel() && blockPos.y < level->getSeaLevel())
@@ -352,12 +412,20 @@ void StructureTemplate::placeInWorld(Level* level, const BlockPos& pos, Structur
 
         BlockPos blockPos = calculateRelativePosition(settings, blockInfo->mPos).offset(pos);
 
+        if (settings->isTerrainMatching())
+        {
+            if (!level->hasChunkAt(blockPos))
+                continue;
+            blockPos = terrainMatchedPos(level, blockPos, blockInfo->mPos.y);
+        }
+
         if (boundingBox != NULL && !boundingBox->isInside(blockPos))
         {
             continue;
         }
 
-        level->blockUpdated(blockPos, blockInfo->mState->getBlock(), false);
+        if (!settings->isSkipNeighbourUpdates())
+            level->blockUpdated(blockPos, blockInfo->mState->getBlock(), false);
 
         if (blockInfo->mNbt != NULL)
         {
@@ -470,6 +538,7 @@ void StructureTemplate::load(CompoundTag* tag)
     mEntities.clear();
     mPalette.clear();
     mBlocks.clear();
+    mJigsaws.clear();
 
     ListTag* sizeTag = tag->getList(SIZE_TAG, Tag::TAG_INT);
     mSize = BlockPos(sizeTag->getInt(0), sizeTag->getInt(1), sizeTag->getInt(2));
@@ -500,6 +569,21 @@ void StructureTemplate::load(CompoundTag* tag)
 
         CompoundTag* blockNbt = blockTag->contains(BLOCK_NBT_TAG) ? blockTag->getCompound(BLOCK_NBT_TAG)->copy() : NULL;
 
+        if (blockNbt != NULL && blockNbt->getString(L"id") == L"minecraft:jigsaw")
+        {
+            std::wstring facing = L"up";
+            if (paletteIndex < (unsigned int)paletteTag->size())
+                facing = paletteTag->getCompound(paletteIndex)->getCompound(L"Properties")->getString(L"facing");
+            const Direction* direction = Direction::byName(facing);
+            mJigsaws.push_back(JigsawInfo(blockPos, direction != NULL ? direction : Direction::UP,
+                                          blockNbt->getString(L"attachement_type"),
+                                          blockNbt->getString(L"target_pool")));
+            const BlockState* finalState = ReadJigsawFinalState(blockNbt->getString(L"final_state"));
+            delete blockNbt;
+            mBlocks.push_back(new StructureBlockInfo(blockPos, finalState, NULL));
+            continue;
+        }
+
         mBlocks.push_back(new StructureBlockInfo(blockPos, state, blockNbt));
     }
 
@@ -524,4 +608,9 @@ void StructureTemplate::load(CompoundTag* tag)
             mEntities.push_back(new StructureEntityInfo(entityPos, blockPos, entityNbt));
         }
     }
+}
+
+const std::vector<StructureTemplate::JigsawInfo>& StructureTemplate::getJigsaws() const
+{
+    return mJigsaws;
 }

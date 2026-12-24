@@ -10,6 +10,9 @@
 #include "game/ui/UIComponent_TutorialPopup.hpp"
 #include "platform/wiiu/UIComponent_WiiUDRC.hpp"
 #include "game/ui/UIScene_HUD.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcInput.hpp"
+#endif
 
 namespace
 {
@@ -177,6 +180,9 @@ void UIGroup::render()
                 break;
         }
 
+#ifdef MINECRAFT_PC
+        PcInputSetGlyphPlayer(m_player >= 0 ? m_player : gProfile->GetPrimaryPad());
+#endif
         for (; i >= 0; --i)
         {
             if (i < EUILayer_Count)
@@ -184,6 +190,9 @@ void UIGroup::render()
                 m_layers[i]->render(width, height, (C4JRender::eViewportType)m_viewportType);
             }
         }
+#ifdef MINECRAFT_PC
+        PcInputSetGlyphPlayer(-1);
+#endif
     }
 }
 int UIGroup::hidesLowerScenes()

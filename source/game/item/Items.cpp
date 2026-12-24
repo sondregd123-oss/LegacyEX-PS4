@@ -2,6 +2,7 @@
 
 #include "game/item/Item.hpp"
 #include "game/util/ResourceLocation.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 
 #include <cstddef>
 
@@ -206,6 +207,7 @@ Item* Items::prismarineCrystals = NULL;
 Item* Items::banner = NULL;
 Item* Items::endCrystal = NULL;
 Item* Items::elytra = NULL;
+Item* Items::shield = NULL;
 Item* Items::chorusFruit = NULL;
 Item* Items::chorusFruitPopped = NULL;
 Item* Items::beetrootSeeds = NULL;
@@ -219,6 +221,16 @@ ArmorItem* Items::turtleHelmet = NULL;
 Item* Items::trident = NULL;
 Item* Items::kelp = NULL;
 Item* Items::driedKelp = NULL;
+Item* Items::sweetBerries = NULL;
+Item* Items::bannerPattern = NULL;
+Item* Items::crossbow = NULL;
+Item* Items::bamboo = NULL;
+Item* Items::scaffolding = NULL;
+Item* Items::spruceSign = NULL;
+Item* Items::birchSign = NULL;
+Item* Items::acaciaSign = NULL;
+Item* Items::jungleSign = NULL;
+Item* Items::darkOakSign = NULL;
 Item* Items::fishBucket = NULL;
 Item* Items::salmonBucket = NULL;
 Item* Items::tropicalBucket = NULL;
@@ -458,4 +470,20 @@ void Items::staticCtor()
     nautilusCore = get(L"nautilus_core");
     phantomMembrane = get(L"phantom_membrane");
     debugFourjItem = get(L"debug_fourj_item");
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        shield = get(L"shield");
+        sweetBerries = get(L"sweet_berries");
+        bannerPattern = get(L"banner_pattern");
+        crossbow = get(L"crossbow");
+        bamboo = get(L"bamboo");
+        scaffolding = get(L"scaffolding");
+        spruceSign = get(L"sign_spruce");
+        birchSign = get(L"sign_birch");
+        acaciaSign = get(L"sign_acacia");
+        jungleSign = get(L"sign_jungle");
+        darkOakSign = get(L"sign_dark_oak");
+    }
+#endif
 }

@@ -1,3 +1,6 @@
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcWire.hpp"
+#endif
 #include "game/network/ClientboundMoveEntityPacket.hpp"
 #include "game/core/DataInputStream.hpp"
 #include "game/core/DataOutputStream.hpp"
@@ -41,7 +44,7 @@ void ClientboundMoveEntityPacket::read(DataInputStream* input)
 void ClientboundMoveEntityPacket::write(DataOutputStream* output)
 {
 #ifdef MINECRAFT_PC
-    if (static_cast<unsigned int>(mEntityId) >= 0x8000)
+    if (static_cast<unsigned int>(mEntityId) >= (PcWireConsole() ? 0x800u : 0x8000u))
 #else
     if (static_cast<unsigned int>(mEntityId) >= 0x800)
 #endif

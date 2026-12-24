@@ -1,6 +1,8 @@
 #ifndef GAME_ENTITY_PROJECTILE_ABSTRACTROTATEDITEMPROJECTILE_HPP
 #define GAME_ENTITY_PROJECTILE_ABSTRACTROTATEDITEMPROJECTILE_HPP
 
+#include <vector>
+
 #include <boost/shared_ptr.hpp>
 
 #include "game/entity/mob/Entity.hpp"
@@ -74,6 +76,10 @@ public:
     void setNoPhysics(bool noPhysics);
     void setPickup(ePickup pickup) { mPickup = pickup; }
     ePickup getPickup() const { return mPickup; }
+    void setShotFromCrossbow(bool shotFromCrossbow);
+    bool isShotFromCrossbow();
+    void setPierceLevel(unsigned char pierceLevel);
+    unsigned char getPierceLevel();
 
 protected:
     friend class ArrowRenderer;
@@ -84,6 +90,8 @@ protected:
     void _init();
 
     static const EntityDataAccessor<unsigned char>* DATA_FLAGS;
+    static const EntityDataAccessor<unsigned char>* DATA_PIERCE_LEVEL;
+    std::vector<int> mPiercedEntities;
 
     int mXTile;
     int mYTile;

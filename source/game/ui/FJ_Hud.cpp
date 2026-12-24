@@ -41,8 +41,15 @@ static const int s_poisonedHealthFrames[6] = {1, 8, 7, 2, 10, 9};
 static const int s_witheredHealthFrames[6] = {1, 12, 11, 2, 14, 13};
 static const int s_foodFrames[6] = {1, 1, 3, 5, 2, 4};
 static const int s_armourFrames[3] = {1, 2, 3};
-static const int s_effectSlots[28] = {-1, 12, 9,  2,  14, 11, 5,  3,  6,  13, 16, 7,  8,  1,
-                                      0,  4,  10, 15, 17, 18, 19, 20, 21, 22, 23, -1, 25, 24};
+static const int s_effectSlots[30] = {-1, 12, 9,  2,  14, 11, 5,  3,  6,  13, 16, 7,  8,  1,  0,
+                                      4,  10, 15, 17, 18, 19, 20, 21, 22, 23, -1, 25, 24, 27, 26};
+
+static int EffectSlot(int icon)
+{
+    if (icon < 0 || icon >= 30)
+        return -1;
+    return s_effectSlots[icon];
+}
 
 void FJ_Hud::SetPlayerLevel(int level)
 {
@@ -708,7 +715,7 @@ void FJ_Hud::InitHud(FJ_Event* event)
             m_bossBars[i] = NULL;
         m_expBarProgress = 0.0f;
         m_horseJumpBarProgress = 0.0f;
-        for (int i = 0; i < 27; ++i)
+        for (int i = 0; i < 29; ++i)
             m_statusEffectTiles[i] = NULL;
     }
 
@@ -752,6 +759,14 @@ void FJ_Hud::InitHud(FJ_Event* event)
         m_healthAbsorbIcons[i]->gotoAndStop(1);
     }
 
+#ifdef MINECRAFT_PC
+    m_isFullHd = m_aliveDeadBar->getChildByName("SmallAlive15") != NULL
+                 && m_aliveDeadBar->getChildByName("Alive09") != NULL
+                 && m_raceBar->getChildByName("Player_15") != NULL;
+    m_maxAliveIcons = m_isFullHd ? 10 : 8;
+    m_maxGameModePlayers = m_isFullHd ? 16 : 8;
+    m_maxSmallAliveIcons = m_isFullHd ? 16 : 0;
+#endif
     m_aliveDeadBarWidth = (int)(m_aliveDeadBar->getWidth() / m_aliveDeadBar->getScaleX());
     m_aliveIconWidth = (int)m_aliveDeadBar->getChildByName("Alive00")->getWidth();
     m_aliveIconSpacing = Math::round((float)(m_aliveDeadBarWidth - m_aliveIconWidth * m_maxAliveIcons)
@@ -1402,7 +1417,7 @@ void FJ_Hud::HideSelectedLabel()
 
 void FJ_Hud::UpdateStatusEffectTile(int count, int index, int effect, bool ambient, float alpha)
 {
-    for (int i = count; i < 27; ++i)
+    for (int i = count; i < 29; ++i)
     {
         if (m_statusEffectTiles[i] != NULL)
         {
@@ -1415,7 +1430,7 @@ void FJ_Hud::UpdateStatusEffectTile(int count, int index, int effect, bool ambie
     if (count == 0)
         return;
 
-    int slot = s_effectSlots[effect];
+    int slot = EffectSlot(effect);
     if (index < count && m_statusEffectTiles[index] != NULL)
     {
         m_statusEffectTiles[index]->SetupEffectType(slot + 2);

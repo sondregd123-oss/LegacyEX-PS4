@@ -126,6 +126,10 @@ static const AchievementInfo s_achievementInfo[97] = {
 
 const AchievementInfo* UIScene_AchievementsMenu::GetInfo(int achievement)
 {
+#ifdef MINECRAFT_PC
+    if (achievement < 0 || achievement >= static_cast<int>(sizeof(s_achievementInfo) / sizeof(s_achievementInfo[0])))
+        return NULL;
+#endif
     return &s_achievementInfo[achievement];
 }
 

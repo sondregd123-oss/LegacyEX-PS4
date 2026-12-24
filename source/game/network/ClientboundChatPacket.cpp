@@ -8,6 +8,9 @@
 #include "game/network/FlexiblePacket.hpp"
 #include "game/network/PacketListener.hpp"
 #include "game/world/Level.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 ClientboundChatPacket::ClientboundChatPacket()
 {
@@ -69,6 +72,10 @@ ClientboundChatPacket::ClientboundChatPacket(const std::wstring& text, EChatPack
     {
         ints.push_back(entityType);
     }
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        longs.push_back((long long)entity->GetType());
+#endif
 
     strings.push_back(text);
     strings.push_back(entityName);
@@ -88,6 +95,10 @@ ClientboundChatPacket::ClientboundChatPacket(const std::wstring& text, EChatPack
     {
         ints.push_back(entityType);
     }
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        longs.push_back((long long)entity->GetType());
+#endif
 
     strings.push_back(text);
     strings.push_back(entityName);
@@ -142,5 +153,18 @@ std::wstring ClientboundChatPacket::getMobCustomName(Level* level)
         entityData = ints[1];
     }
 
+#ifdef MINECRAFT_PC
+    return gApp.getEntityName(getEntityType(), entityData);
+#else
     return gApp.getEntityName(static_cast<unsigned long long>(static_cast<long long>(ints[0])), entityData);
+#endif
 }
+
+#ifdef MINECRAFT_PC
+unsigned long long ClientboundChatPacket::getEntityType() const
+{
+    if (!longs.empty())
+        return static_cast<unsigned long long>(longs[0]);
+    return static_cast<unsigned long long>(static_cast<long long>(ints[0]));
+}
+#endif

@@ -413,6 +413,20 @@ fuiRenderNode* fui::createNodeFromSymbol(const char* name, fuiRenderNode* parent
     return NULL;
 }
 
+bool fui::hasSymbol(const char* name)
+{
+    for (std::vector<fuiFile*>::iterator it = m_files.begin(); it != m_files.end(); ++it)
+    {
+        fuiFile* file = *it;
+        for (unsigned int i = 0; i < file->header.symbolCount; ++i)
+        {
+            if (std::strcmp(name, file->symbolData[i].name) == 0)
+                return true;
+        }
+    }
+    return false;
+}
+
 intptr_t fui::findBitmapFromSymbol(const char* name, fuiFile** file)
 {
     *file = NULL;

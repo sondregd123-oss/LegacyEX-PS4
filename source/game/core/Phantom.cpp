@@ -26,6 +26,10 @@
 #include "game/world/generation/Player.hpp"
 #ifdef MINECRAFT_PC
 #include "platform/pc/PcDedicated.hpp"
+#include "platform/pc/PcUpdate114.hpp"
+#include "game/entity/ai/AvoidEntityGoal.hpp"
+#include "game/core/Cat.hpp"
+#include "game/core/Ocelot.hpp"
 #endif
 
 Phantom::Phantom(Level* level) : Monster(level)
@@ -132,6 +136,13 @@ bool Phantom::canFly()
 
 void Phantom::registerGoals()
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        mGoalSelector.addGoal(0, new AvoidEntityGoal(this, typeid(Cat), 16.0f, 1.0, 1.0), true);
+        mGoalSelector.addGoal(0, new AvoidEntityGoal(this, typeid(Ocelot), 16.0f, 1.0, 1.0), true);
+    }
+#endif
     mGoalSelector.addGoal(1, new SwoopAttackGoal(this, 1.0f, Goal::FloatRange(10.0f, 20.0f)), true);
     mGoalSelector.addGoal(2,
                           new CircleAroundAnchorGoal(this, 1.0f, Goal::FloatRange(12.0f, 18.0f), 250,

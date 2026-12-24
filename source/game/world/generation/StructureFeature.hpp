@@ -11,6 +11,7 @@
 class BlockPos;
 class ChunkPos;
 class ChunkPrimer;
+class LevelChunk;
 class Level;
 class Random;
 class StructureFeatureSavedData;
@@ -31,7 +32,8 @@ public:
         eFeatureType_BuriedTreasure = 7,
         eFeatureType_Shipwreck = 8,
         eFeatureType_OceanRuin = 9,
-        eFeatureType_EndCity = 10
+        eFeatureType_EndCity = 10,
+        eFeatureType_PillagerOutpost = 11
     };
 
     StructureFeature();
@@ -58,6 +60,9 @@ public:
                                                          bool skipExistingChunks);
     bool canPlaceFeatureInChunk(bool defaultValue, EFeatureTypes type, int chunkX, int chunkZ);
     bool hasStructureAt(const BlockPos& pos);
+#ifdef MINECRAFT_PC
+    void addSpawnAreas(LevelChunk* chunk);
+#endif
 
 protected:
     boost::shared_ptr<StructureFeatureSavedData> mSavedData;

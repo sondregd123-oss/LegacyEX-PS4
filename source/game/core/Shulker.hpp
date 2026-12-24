@@ -140,6 +140,9 @@ public:
     bool hasValidInterpolationPositions();
     virtual ResourceLocation* getDefaultLootTable();
     const DyeColor* getColor();
+#ifdef MINECRAFT_PC
+    bool hasColor();
+#endif
     virtual unsigned int GetInteractTooltip(const EntityTooltipDataHolder& holder);
     virtual uint64_t GetType();
     void setColor(const DyeColor* color);

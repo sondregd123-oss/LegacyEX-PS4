@@ -12,21 +12,21 @@ class LeaderboardManager
 public:
     enum EStatsType
     {
-        eStatsType_Score,
-        eStatsType_BlocksBroken,
-        eStatsType_BlocksPlaced,
-        eStatsType_MobsKilled,
-        eStatsType_DistanceTravelled,
-        eStatsType_TimePlayed,
-        eStatsType_ItemsCrafted,
-        eStatsType_Count
+        eStatsType_Travelling,
+        eStatsType_Mining,
+        eStatsType_Farming,
+        eStatsType_Kills,
+        eStatsType_GlideScoreAttack,
+        eStatsType_GlideTimeAttack,
+        eStatsType_MAX,
+        eStatsType_UNDEFINED
     };
 
     enum eStatsReturn
     {
         eStatsReturn_Success,
-        eStatsReturn_Failed,
-        eStatsReturn_NoScores
+        eStatsReturn_NoResults,
+        eStatsReturn_NetworkError
     };
 
     enum EReadType
@@ -34,7 +34,7 @@ public:
         eReadType_Friends,
         eReadType_MyScore,
         eReadType_TopRank,
-        eReadType_Write,
+        eReadType_Count,
         eReadType_None
     };
 
@@ -58,9 +58,16 @@ public:
     class RegisterScore
     {
     public:
+        enum
+        {
+            COMMENT_DATA_SIZE = 10
+        };
+
+        int m_iPad;
+        int m_iScore;
+        int m_iDifficulty;
         EStatsType m_eStatsType;
-        unsigned short m_usNumStats;
-        unsigned int m_auiStats[MAX_STATS_PER_SCORE];
+        unsigned int m_auiCommentData[COMMENT_DATA_SIZE];
     };
 
     class ReadView
@@ -79,11 +86,11 @@ public:
     virtual void CloseSession() = 0;
     virtual void DeleteSession() = 0;
     virtual bool WriteStats(unsigned int uiNumScores, RegisterScore* pScores) = 0;
-    virtual bool ReadStats_Friends(LeaderboardReadListener* pReadListener, int iUserIndex, EStatsType eStatsType,
+    virtual bool ReadStats_Friends(LeaderboardReadListener* pReadListener, int iDifficulty, EStatsType eStatsType,
                                    PlayerUID uid, unsigned int uiStartRank, unsigned int uiNumRows);
-    virtual bool ReadStats_MyScore(LeaderboardReadListener* pReadListener, int iUserIndex, EStatsType eStatsType,
+    virtual bool ReadStats_MyScore(LeaderboardReadListener* pReadListener, int iDifficulty, EStatsType eStatsType,
                                    PlayerUID uid, unsigned int uiNumRows);
-    virtual bool ReadStats_TopRank(LeaderboardReadListener* pReadListener, int iUserIndex, EStatsType eStatsType,
+    virtual bool ReadStats_TopRank(LeaderboardReadListener* pReadListener, int iDifficulty, EStatsType eStatsType,
                                    unsigned int uiStartRank, unsigned int uiNumRows);
     virtual void FlushStats() = 0;
     virtual void CancelOperation() = 0;
@@ -94,7 +101,7 @@ public:
 
 protected:
     EReadType m_eReadType;
-    int m_iUserIndex;
+    int m_iDifficulty;
     EStatsType m_eStatsType;
     LeaderboardReadListener* m_pReadListener;
     PlayerUID m_uid;

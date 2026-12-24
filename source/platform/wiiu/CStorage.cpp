@@ -53,6 +53,51 @@ static FSCmdBlock s_sciCommandBlock;
 static unsigned char s_sciBuffer[0x800];
 static char s_sciPath[1024];
 
+static const unsigned int SAVE_TITLE_LENGTH = 128;
+
+static void CopyTitle(wchar_t* destination, const wchar_t* source)
+{
+    if (sizeof(wchar_t) == 2)
+    {
+        std::memcpy(destination, source, 0x100);
+        return;
+    }
+    unsigned int index = 0;
+    for (; index < SAVE_TITLE_LENGTH - 1 && source[index] != 0; ++index)
+        destination[index] = source[index];
+    for (; index < SAVE_TITLE_LENGTH; ++index)
+        destination[index] = 0;
+}
+
+static void TitleToFile(unsigned char* bytes, const wchar_t* title)
+{
+    if (sizeof(wchar_t) == 2)
+    {
+        std::memcpy(bytes, title, 0x100);
+        return;
+    }
+    for (unsigned int index = 0; index < SAVE_TITLE_LENGTH; ++index)
+    {
+        const unsigned short unit = static_cast<unsigned short>(title[index]);
+        std::memcpy(bytes + index * 2, &unit, 2);
+    }
+}
+
+static void TitleFromFile(wchar_t* title, const unsigned char* bytes)
+{
+    if (sizeof(wchar_t) == 2)
+    {
+        std::memcpy(title, bytes, 0x100);
+        return;
+    }
+    for (unsigned int index = 0; index < SAVE_TITLE_LENGTH; ++index)
+    {
+        unsigned short unit;
+        std::memcpy(&unit, bytes + index * 2, 2);
+        title[index] = static_cast<wchar_t>(unit);
+    }
+}
+
 static inline unsigned int ReadPngChunkWord(const unsigned char* data)
 {
 #if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
@@ -859,7 +904,7 @@ unsigned int CStorage::GetSavesInfoThreadProc()
                         SAVE_INFO& info = m_savesInfo->saves[m_savesInfo->count++];
                         std::strncpy(info.filename, entry.name, sizeof(info.filename));
                         info.filename[length - 4] = 0;
-                        std::memcpy(info.title, contents, 0x100);
+                        TitleFromFile(info.title, static_cast<const unsigned char*>(contents));
                         info.modifiedTime = entry.info.modified;
                         info.thumbnailSize = bytes - 0x100;
                         info.thumbnail = new unsigned char[info.thumbnailSize];
@@ -983,7 +1028,7 @@ C4JStorage::ESaveGameState CStorage::LoadSaveData(SAVE_INFO* info, LoadCallback 
     if (m_saveState != C4JStorage::ESaveGame_Idle)
         return C4JStorage::ESaveGame_Idle;
     SetSaveUniqueFilename(info->filename);
-    std::memcpy(m_saveTitle, info->title, 0x100);
+    CopyTitle(m_saveTitle, info->title);
     m_saveState = C4JStorage::ESaveGame_Load;
     unsigned char* stackTop = static_cast<unsigned char*>(MEMAllocFromDefaultHeap(STORAGE_THREAD_STACK_SIZE))
                               + STORAGE_THREAD_STACK_SIZE;
@@ -1047,7 +1092,7 @@ void CStorage::SetSaveTitle(const wchar_t* title)
     const size_t titleLength = std::min(std::wcslen(title), sizeof(m_saveTitle) / sizeof(wchar_t) - 1);
     std::memcpy(m_saveTitle, title, titleLength * sizeof(wchar_t));
 #else
-    std::memcpy(m_saveTitle, title, 0x100);
+    CopyTitle(m_saveTitle, title);
 #endif
 }
 #ifdef MINECRAFT_PC
@@ -1145,6 +1190,10 @@ unsigned int CStorage::SaveGameThreadProc()
         m_savesInfo = new SAVE_DETAILS;
         std::memset(m_savesInfo, 0, sizeof(SAVE_DETAILS));
     }
+#ifdef MINECRAFT_PC
+    char saveName[sizeof(m_saveUniqueFilename)];
+    std::strcpy(saveName, m_saveUniqueFilename);
+#endif
     char metadataName[256];
     std::snprintf(metadataName, sizeof(metadataName), "%s.ext", m_saveUniqueFilename);
     unsigned char slot = nn::act::GetSlotNo();
@@ -1172,6 +1221,37 @@ unsigned int CStorage::SaveGameThreadProc()
     }
     OSFastMutex_Lock(&m_storageMutex);
     gProfileInstance->EnterInitSaveDirCS();
+#ifdef MINECRAFT_PC
+    {
+        unsigned int metadataSize = m_saveImageSize + 0x100;
+        unsigned char* metadata = static_cast<unsigned char*>(std::malloc(metadataSize));
+        PcSaveWriteResult written = ePcSaveWrite_Failed;
+        if (metadata != NULL)
+        {
+            TitleToFile(metadata, m_saveTitle);
+            std::memcpy(metadata + 0x100, m_saveImage, m_saveImageSize);
+            written = PcSaveWriteFiles(saveName, m_saveData, m_saveSize, metadata, metadataSize);
+            std::free(metadata);
+        }
+        gProfileInstance->LeaveInitSaveDirCS();
+        OSFastMutex_Unlock(&m_storageMutex);
+        if (written == ePcSaveWrite_StorageFull)
+        {
+            m_incompleteReason = 1;
+            m_saveState = C4JStorage::ESaveGame_SaveIncomplete;
+            return 0;
+        }
+        if (written != ePcSaveWrite_Complete)
+        {
+            m_saveState = C4JStorage::ESaveGame_SaveFailed;
+            return 0;
+        }
+        if (m_savesInfo != NULL)
+            m_savesInfo->nandSize += requiredSize - replacedSize;
+        m_saveState = C4JStorage::ESaveGame_SaveComplete;
+        return 0;
+    }
+#endif
     if (hadSave)
         SAVERemove(&m_saveClient, &m_saveCommandBlock, slot, m_saveUniqueFilename, FS_ERROR_FLAG_ALL);
     if (hadMetadata)
@@ -1220,7 +1300,7 @@ unsigned int CStorage::SaveGameThreadProc()
     FSCloseFile(&m_saveClient, &m_saveCommandBlock, file, FS_ERROR_FLAG_ALL);
     unsigned int metadataSize = m_saveImageSize + 0x100;
     unsigned char* metadata = (unsigned char*)MEMAllocFromDefaultHeapEx((metadataSize + 0x3fU) & ~0x3fU, 64);
-    std::memcpy(metadata, m_saveTitle, 0x100);
+    TitleToFile(metadata, m_saveTitle);
     std::memcpy(metadata + 0x100, m_saveImage, m_saveImageSize);
     result = SAVEOpenFile(&m_saveClient, &m_saveCommandBlock, slot, metadataName, "w", &file, FS_ERROR_FLAG_ALL);
     if (result == FS_STATUS_STORAGE_FULL)
@@ -1512,7 +1592,7 @@ C4JStorage::ESaveGameState CStorage::CopySaveData(SAVE_INFO* info, CopyCallback 
     if (m_saveState != C4JStorage::ESaveGame_Idle)
         return C4JStorage::ESaveGame_Idle;
     SetSaveUniqueFilename(info->filename);
-    std::memcpy(m_saveTitle, info->title, 0x100);
+    CopyTitle(m_saveTitle, info->title);
     m_saveState = C4JStorage::ESaveGame_Copy;
     unsigned char* stackTop = static_cast<unsigned char*>(MEMAllocFromDefaultHeap(STORAGE_THREAD_STACK_SIZE))
                               + STORAGE_THREAD_STACK_SIZE;
@@ -1538,14 +1618,14 @@ unsigned int CStorage::RenameGameThreadProc()
     if (result == 0)
     {
         unsigned char* title = (unsigned char*)MEMAllocFromDefaultHeapEx(0x100, 64);
-        std::memcpy(title, m_renameTitle, 0x100);
+        TitleToFile(title, m_renameTitle);
         result = FSWriteFile(&m_saveClient, &m_saveCommandBlock, title, 1, 0x100, file, 0, FS_ERROR_FLAG_ALL);
         FSCloseFile(&m_saveClient, &m_saveCommandBlock, file, FS_ERROR_FLAG_ALL);
         MEMFreeToDefaultHeap(title);
         if (result == 0x100 && SAVEFlushQuota(&m_saveClient, &m_saveCommandBlock, slot, FS_ERROR_FLAG_ALL) == 0)
         {
             OSFastMutex_Unlock(&m_storageMutex);
-            std::memcpy(m_savesInfo->saves[m_renameSaveIndex].title, m_renameTitle, 0x100);
+            CopyTitle(m_savesInfo->saves[m_renameSaveIndex].title, m_renameTitle);
             m_saveState = C4JStorage::ESaveGame_RenameComplete;
             return 0;
         }
@@ -1564,7 +1644,7 @@ C4JStorage::ESaveGameState CStorage::RenameSaveData(int index, wchar_t* title, S
     m_renameCallbackContext = context;
     m_renameCallback = callback;
     m_renameSaveIndex = index;
-    std::memcpy(m_renameTitle, title, 0x100);
+    CopyTitle(m_renameTitle, title);
     if (m_saveState != C4JStorage::ESaveGame_Idle)
         return C4JStorage::ESaveGame_Idle;
     m_saveState = C4JStorage::ESaveGame_Rename;
@@ -1592,10 +1672,10 @@ void CStorage::InitSaveGame(unsigned int, const wchar_t*, const char*, int, bool
     SAVEInit();
     m_saveState = C4JStorage::ESaveGame_Idle;
     std::memset(m_saveUniqueFilename, 0, 32);
-    std::memset(m_saveTitle, 0, 0x100);
-    std::memset(m_gameSaveFolderTitle, 0, 0x100);
-    std::memset(m_saveCacheFolderTitle, 0, 0x100);
-    std::memset(m_optionsFolderTitle, 0, 0x100);
+    std::memset(m_saveTitle, 0, sizeof(m_saveTitle));
+    std::memset(m_gameSaveFolderTitle, 0, sizeof(m_gameSaveFolderTitle));
+    std::memset(m_saveCacheFolderTitle, 0, sizeof(m_saveCacheFolderTitle));
+    std::memset(m_optionsFolderTitle, 0, sizeof(m_optionsFolderTitle));
     std::memset(m_gameSaveFolderPrefix, 0, 11);
 
     m_loadCallback = NULL;

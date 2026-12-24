@@ -42,6 +42,9 @@ public:
     virtual std::vector<Biome::MobSpawnerData*>* getMobsAt(MobCategory* category, const BlockPos& pos) = 0;
     virtual BlockPos* findNearestMapFeature(Level* level, const std::wstring& feature, const BlockPos& pos,
                                             bool takeBlock) = 0;
+#ifdef MINECRAFT_PC
+    virtual bool isPosInFeature(Level*, const std::wstring&, const BlockPos&) { return false; }
+#endif
     virtual int getLoadedChunks() = 0;
     virtual void recreateLogicStructuresForChunk(LevelChunk* chunk, int chunkX, int chunkZ) = 0;
 };

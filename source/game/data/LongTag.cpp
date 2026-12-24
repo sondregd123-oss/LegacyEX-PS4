@@ -33,7 +33,11 @@ std::wstring LongTag::toString()
 {
     static wchar_t description[32];
 
+#ifdef _WIN32
     swprintf(description, 32, L"%I64d", mValue);
+#else
+    swprintf(description, 32, L"%lld", mValue);
+#endif
 
     return description;
 }

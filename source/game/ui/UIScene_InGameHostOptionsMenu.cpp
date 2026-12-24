@@ -1,4 +1,5 @@
 #include "game/ui/UIScene_InGameHostOptionsMenu.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 #include "game/core/StringIds.hpp"
 
 #include <cwchar>
@@ -40,6 +41,13 @@
 
 static const int PROXIMITY_CHAT_ITEM = 0x20;
 static const int PROXIMITY_RANGE_ITEM = 0x21;
+static const int IMMEDIATE_RESPAWN_ITEM = 0x22;
+static const int SWORD_BLOCKING_ITEM = 0x23;
+
+static bool CanSetSwordBlocking()
+{
+    return PcUpdate114Enabled() && CGameNetworkManager::sInstance.IsHost();
+}
 
 static void ProximityModeLabel(int mode, wchar_t* text)
 {
@@ -126,6 +134,14 @@ void UIScene_InGameHostOptionsMenu::Init()
                                  gApp.GetGameHostOption(eGameHostOption_DoTileDrops) != 0);
     m_hostOptions.AddNewCheckbox(std::wstring(L10N::GetString(IDS_NATURAL_REGEN)), 8,
                                  gApp.GetGameHostOption(eGameHostOption_NaturalRegeneration) != 0);
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        m_hostOptions.AddNewCheckbox(std::wstring(L10N::GetString(IDS_IMMEDIATE_RESPAWN)), IMMEDIATE_RESPAWN_ITEM,
+                                     gApp.GetGameHostOption(eGameHostOption_ImmediateRespawn) != 0);
+    if (CanSetSwordBlocking())
+        m_hostOptions.AddNewCheckbox(std::wstring(L10N::GetString(ePcString_SwordBlocking)), SWORD_BLOCKING_ITEM,
+                                     gApp.GetSwordBlocking());
+#endif
 
 #ifdef MINECRAFT_PC
     if (CGameNetworkManager::sInstance.IsHost() && !CGameNetworkManager::sInstance.IsLocalGame())
@@ -239,6 +255,13 @@ void UIScene_InGameHostOptionsMenu::handleInput(int playerId, int action, bool r
             gApp.SetGameHostOption(options, eGameHostOption_DoMobLoot, m_hostOptions.GetCheckboxValue(6));
             gApp.SetGameHostOption(options, eGameHostOption_DoTileDrops, m_hostOptions.GetCheckboxValue(7));
             gApp.SetGameHostOption(options, eGameHostOption_NaturalRegeneration, m_hostOptions.GetCheckboxValue(8));
+#ifdef MINECRAFT_PC
+            if (PcUpdate114Enabled())
+                gApp.SetGameHostOption(options, eGameHostOption_ImmediateRespawn,
+                                       m_hostOptions.GetCheckboxValue(IMMEDIATE_RESPAWN_ITEM));
+            if (CanSetSwordBlocking())
+                gApp.SetSwordBlocking(m_hostOptions.GetCheckboxValue(SWORD_BLOCKING_ITEM));
+#endif
             if (settingsChanged || options != gApp.GetGameHostOption(eGameHostOption_All))
             {
                 boost::shared_ptr<MultiplayerLocalPlayer> player = Minecraft::GetInstance()->mLocalPlayers[m_playerId];

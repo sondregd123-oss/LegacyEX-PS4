@@ -32,6 +32,9 @@
 #include "game/world/generation/StructureManager.hpp"
 #include "platform/wiiu/CStorage.hpp"
 #include "vendor/_MapDataMappings.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "vendor/_MapDataMappings_old.hpp"
 
 static const std::wstring PLAYER_DIR = L"players/";
@@ -459,6 +462,41 @@ int DirectoryLevelStorage::getAuxValueForMap(PlayerUID uid, int dimension, int c
     return id;
 }
 
+#ifdef MINECRAFT_PC
+int DirectoryLevelStorage::getAuxValueForLockedMap(PlayerUID uid, int mapId, int* lockIndex)
+{
+    PlayerMappingsMap::iterator player = mPlayerMappings.find(uid);
+    if (player == mPlayerMappings.end())
+        return -1;
+    for (unsigned int i = 0; i < mUsedMappings.length; ++i)
+    {
+        if (mUsedMappings.data[i] == 0xff)
+            continue;
+        int bit;
+        for (bit = 0; bit < 8; ++bit)
+        {
+            if ((mUsedMappings.data[i] & (1 << bit)) == 0)
+                break;
+        }
+        int id = i * 8 + bit;
+        PlayerMappings& mappings = player->second;
+        for (boost::unordered_map<long long, short>::iterator it = mappings.mMappings.begin();
+             it != mappings.mMappings.end(); ++it)
+        {
+            if (it->second != mapId)
+                continue;
+            std::vector<short>& locked = mappings.mLockedMaps[it->first];
+            locked.push_back((short)id);
+            *lockIndex = (int)locked.size();
+            break;
+        }
+        mUsedMappings.data[i] |= 1 << bit;
+        return id;
+    }
+    return -1;
+}
+#endif
+
 void DirectoryLevelStorage::resetPlayerPositionsInDimension(int dimension)
 {
     std::vector<FileEntry*>* files = mSaveFile->getFilesWithPrefix(std::wstring(mPlayerDir));
@@ -503,6 +541,22 @@ void DirectoryLevelStorage::resetEndPlayerPositions()
 
 void DirectoryLevelStorage::PlayerMappings::writeMappings(DataOutputStream* output)
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        output->writeInt(mMappings.size());
+        for (boost::unordered_map<long long, short>::iterator it = mMappings.begin(); it != mMappings.end(); ++it)
+        {
+            std::vector<short>& locked = mLockedMaps[it->first];
+            output->writeLong(it->first | (long long)0x8000000000000000ULL);
+            output->writeInt((int)locked.size() + 1);
+            output->writeInt(it->second);
+            for (unsigned int i = 0; i < locked.size(); ++i)
+                output->writeInt(locked[i]);
+        }
+        return;
+    }
+#endif
     output->writeInt(mMappings.size());
     for (boost::unordered_map<long long, short>::iterator it = mMappings.begin(); it != mMappings.end(); ++it)
     {
@@ -525,6 +579,22 @@ void DirectoryLevelStorage::PlayerMappings::readMappings(DataInputStream* input)
     for (int i = 0; i < count; ++i)
     {
         long long index = input->readLong();
+#ifdef MINECRAFT_PC
+        if (index < 0)
+        {
+            index &= 0x7fffffffffffffffLL;
+            int idCount = input->readInt();
+            for (int j = 0; j < idCount; ++j)
+            {
+                int id = input->readInt();
+                if (j == 0)
+                    mMappings[index] = id;
+                else
+                    mLockedMaps[index].push_back(id);
+            }
+            continue;
+        }
+#endif
         int id = input->readInt();
         mMappings[index] = id;
     }

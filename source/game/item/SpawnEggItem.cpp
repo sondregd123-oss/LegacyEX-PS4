@@ -28,6 +28,9 @@
 #include "game/world/block/BlockState.hpp"
 #include "game/world/block/Block.hpp"
 #include "game/world/Dimension.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/entity/mob/BaseMobSpawner.hpp"
 #include "game/core/Mth.hpp"
 #include "game/core/HitResult.hpp"
@@ -94,6 +97,15 @@ double SpawnEggItem::getYOffset(Level* level, const BlockPos& pos)
     return maxY - (double)pos.y;
 }
 
+static bool isVillagerLike114(unsigned long long type)
+{
+#ifdef MINECRAFT_PC
+    return PcUpdate114Enabled() && (type == EntityType::WANDERING_TRADER || type == EntityType::VILLAGER_GOLEM);
+#else
+    return false;
+#endif
+}
+
 boost::shared_ptr<Entity> SpawnEggItem::canSpawn(const ResourceLocation& entityType, Level* level, int* error)
 {
     boost::shared_ptr<Entity> entity = EntityIO::newEntity(entityType, level);
@@ -146,9 +158,9 @@ boost::shared_ptr<Entity> SpawnEggItem::canSpawn(const ResourceLocation& entityT
             return boost::shared_ptr<Entity>();
         }
     }
-    else if (type == EntityType::VILLAGER)
+    else if (type == EntityType::VILLAGER || isVillagerLike114(type))
     {
-        if (!level->canCreateMore(type, Level::eSpawnType_Egg))
+        if (!level->canCreateMore(EntityType::VILLAGER, Level::eSpawnType_Egg))
         {
             *error = 8;
             return boost::shared_ptr<Entity>();
@@ -230,8 +242,17 @@ boost::shared_ptr<Entity> SpawnEggItem::canSpawn(const ResourceLocation& entityT
 boost::shared_ptr<Entity> SpawnEggItem::getMob(Level* level, const ResourceLocation& entityType, double x, double y,
                                                double z, int* error, const std::wstring& customName)
 {
-    if (entityType.toString().compare(L"") == 0 || EntityIO::sSpawnInfo.find(entityType) == EntityIO::sSpawnInfo.end())
+    if (entityType.toString().compare(L"") == 0)
         return boost::shared_ptr<Entity>();
+    if (EntityIO::sSpawnInfo.find(entityType) == EntityIO::sSpawnInfo.end())
+    {
+        bool allowed = false;
+#ifdef MINECRAFT_PC
+        allowed = PcUpdate114Enabled() && entityType == ResourceLocation(L"villager_golem");
+#endif
+        if (!allowed)
+            return boost::shared_ptr<Entity>();
+    }
 
     boost::shared_ptr<Entity> entity;
     entity = canSpawn(entityType, level, error);
@@ -251,13 +272,15 @@ boost::shared_ptr<Entity> SpawnEggItem::getMob(Level* level, const ResourceLocat
 }
 
 boost::shared_ptr<Entity> SpawnEggItem::spawnMobAt(Level* level, const ResourceLocation& entityType, double x, double y,
-                                                   double z, int* error, const std::wstring& customName)
+                                                   double z, int* error, const std::wstring& customName, bool* added)
 {
     boost::shared_ptr<Entity> entity = getMob(level, entityType, x, y, z, error, customName);
     if (entity && eTYPE_DERIVED_FROM(EntityType::MOB, entity->GetType()))
     {
         boost::shared_ptr<Mob> mob = boost::static_pointer_cast<Mob>(entity);
-        level->addEntity(mob);
+        bool wasAdded = level->addEntity(mob);
+        if (added != NULL)
+            *added = wasAdded;
         mob->playAmbientSound();
     }
     return entity;

@@ -12,10 +12,38 @@
 #include "game/world/DimensionType.hpp"
 #include "game/world/Level.hpp"
 #include "game/world/block/BedBlock.hpp"
+#ifdef MINECRAFT_PC
+#include "game/core/Cat.hpp"
+#include "game/world/Level.hpp"
+#endif
 
 BedBlockEntity::BedBlockEntity() : BlockEntity(), mColor(DyeColor::RED)
 {
+#ifdef MINECRAFT_PC
+    mPetId = -1;
+#endif
 }
+
+#ifdef MINECRAFT_PC
+bool BedBlockEntity::claimPet(int entityId)
+{
+    if (mPetId != -1)
+        return false;
+    mPetId = entityId;
+    return true;
+}
+
+void BedBlockEntity::releasePet(Level* level, bool forced)
+{
+    if (mPetId >= 0 && !forced)
+    {
+        boost::shared_ptr<Cat> cat = boost::dynamic_pointer_cast<Cat>(level->getEntity(mPetId));
+        if (cat != NULL)
+            cat->addGiftGoal();
+    }
+    mPetId = -1;
+}
+#endif
 
 void BedBlockEntity::setColor(const DyeColor* color)
 {

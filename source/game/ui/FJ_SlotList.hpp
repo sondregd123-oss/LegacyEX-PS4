@@ -35,6 +35,10 @@ public:
     void addSlot(int slot, bool highlighted, bool visible);
     bool SetSlotRedBox(int slot, bool show);
     bool SetSlotHighlight(int slot, bool highlighted);
+    bool SetSlotCross(int slot, bool show);
+    bool SetSlotPadlock(int slot, bool show);
+    bool GetSlotCross(int slot);
+    bool GetSlotPadlock(int slot);
     virtual void setVisible(bool visible);
     int getRows() { return m_rows; }
     int getColumns() { return m_columns; }

@@ -20,7 +20,8 @@ public:
         RULE_SPAWN_RADIUS = 15,
         RULE_DISABLE_ELYTRA_MOVEMENT_CHECK = 16,
         RULE_MAX_ENTITY_CRAMMING = 17,
-        RULE_WEATHER_CYCLE = 18
+        RULE_WEATHER_CYCLE = 18,
+        RULE_DO_IMMEDIATE_RESPAWN = 19
     };
 
     GameRules();

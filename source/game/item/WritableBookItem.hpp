@@ -17,6 +17,12 @@ public:
     virtual InteractionResultHolder use(Level* level, boost::shared_ptr<Player> player,
                                         InteractionHand::EInteractionHand hand);
     virtual bool TestUse(Level* level, boost::shared_ptr<Player> player, InteractionHand::EInteractionHand hand);
+#ifdef MINECRAFT_PC
+    virtual InteractionResult::EInteractionResult useOn(boost::shared_ptr<Player> player, Level* level,
+                                                        const BlockPos& pos, InteractionHand::EInteractionHand hand,
+                                                        const Direction* direction, float hitX, float hitY, float hitZ,
+                                                        bool simulate);
+#endif
     static bool makeSureTagIsValid(CompoundTag* tag);
     virtual unsigned int GetUseTooltip(const ItemTooltipDataHolder& tooltipData);
 };

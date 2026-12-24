@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 void PcTextKeyboardBegin();
+void PcTextKeyboardSetLabel(const wchar_t* label);
 PcTextEntryResult PcTextKeyboardUpdate(uint32_t hold, uint32_t trigger, float stickX, float stickY);
 void PcTextKeyboardDraw();
 

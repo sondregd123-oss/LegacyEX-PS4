@@ -28,6 +28,11 @@
 #include "game/ui/UIString.hpp"
 #include "game/ui/UILayer.hpp"
 #include "game/ui/fuiFile.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+
+static const int SWORD_BLOCKING_ITEM = 0x30;
+#endif
 #include "game/ui/fuiRenderNode.hpp"
 #include "game/world/generation/MultiplayerLocalPlayer.hpp"
 #include "game/world/generation/PlayerList.hpp"
@@ -104,6 +109,13 @@ void UIScene_InGameSettingsListMenu::EnableCustomOptions(bool enabled)
         m_multiList.SetCheckboxValue(13, m_playerSettings.mSmallInventoryEnabled, true);
         m_multiList.SetCheckboxValue(14, m_playerSettings.mTakeEverythingEnabled, true);
         m_multiList.SetCheckboxValue(15, m_playerSettings.mChestRefillEnabled, true);
+#ifdef MINECRAFT_PC
+        if (PcUpdate114Enabled())
+        {
+            m_multiList.EnableItem(SWORD_BLOCKING_ITEM, enabled, true);
+            m_multiList.SetCheckboxValue(SWORD_BLOCKING_ITEM, !gApp.GetSwordBlocking(), true);
+        }
+#endif
     }
     else if (m_miniGameId == eMiniGameId_Tumble)
     {
@@ -196,9 +208,16 @@ void UIScene_InGameSettingsListMenu::Init()
                 + MiniGameDef::GetCustomGameModeById(m_miniGameId, true)
                       ->GetMapSizeOverrideText(
                           m_playerSettings.mMapSizeOverride.isSet() ? m_playerSettings.mMapSizeOverride.get() : 0);
+#ifdef MINECRAFT_PC
+        int mapSizeValue = m_playerSettings.mMapSizeOverride.isSet() ? m_playerSettings.mMapSizeOverride.get() : 0;
+        if (mapSizeValue > MiniGameDef::PcMapSizeCount())
+            mapSizeValue = MiniGameDef::PcMapSizeCount();
+        m_multiList.AddNewSlider(label, 10, 0, MiniGameDef::PcMapSizeCount(), mapSizeValue, false, 7, 3);
+#else
         m_multiList.AddNewSlider(
             label, 10, 0, 2, m_playerSettings.mMapSizeOverride.isSet() ? m_playerSettings.mMapSizeOverride.get() : 0,
             false, 7, 3);
+#endif
         m_multiList.AddNewCheckbox(std::wstring(L10N::GetString(IDS_MG01_NATURAL_REGENERATION)), 11,
                                    m_playerSettings.mNaturalRegeneration);
         m_multiList.AddNewCheckbox(std::wstring(L10N::GetString(IDS_MG01_SMALL_INVENTORY)), 13,
@@ -207,6 +226,11 @@ void UIScene_InGameSettingsListMenu::Init()
                                    m_playerSettings.mTakeEverythingEnabled);
         m_multiList.AddNewCheckbox(std::wstring(L10N::GetString(IDS_MG01_CHEST_REFILL_SETTING)), 15,
                                    m_playerSettings.mChestRefillEnabled);
+#ifdef MINECRAFT_PC
+        if (PcUpdate114Enabled())
+            m_multiList.AddNewCheckbox(std::wstring(L10N::GetString(ePcString_DisableSwordBlocking)),
+                                       SWORD_BLOCKING_ITEM, !gApp.GetSwordBlocking());
+#endif
     }
     else if (m_miniGameId == eMiniGameId_Tumble)
     {
@@ -359,6 +383,10 @@ void UIScene_InGameSettingsListMenu::setGameSettings()
         m_playerSettings.mSmallInventoryEnabled = m_multiList.GetCheckboxValue(13);
         m_playerSettings.mTakeEverythingEnabled = m_multiList.GetCheckboxValue(14);
         m_playerSettings.mChestRefillEnabled = m_multiList.GetCheckboxValue(15);
+#ifdef MINECRAFT_PC
+        if (PcUpdate114Enabled())
+            gApp.SetSwordBlocking(!m_multiList.GetCheckboxValue(SWORD_BLOCKING_ITEM));
+#endif
         gApp.SetGameHostOption(hostOptions, eGameHostOption_NaturalRegeneration, m_playerSettings.mNaturalRegeneration);
     }
     else if (m_miniGameId == eMiniGameId_Tumble)
@@ -431,7 +459,17 @@ void UIScene_InGameSettingsListMenu::UpdateDescriptionText()
     if (m_childFocus == -1.0)
         return;
 
+#ifdef MINECRAFT_PC
+    int descriptionId = ePcString_DisableSwordBlockingDescription;
+    if ((int)m_childFocus != SWORD_BLOCKING_ITEM)
+        descriptionId = descriptionIds[(int)m_childFocus];
+#else
     int descriptionId = descriptionIds[static_cast<int>(m_childFocus)];
+#endif
+#ifdef MINECRAFT_PC
+    if (descriptionId == IDS_MG01_MAP_SIZE_DESC && MiniGameDef::PcMapSizeCount() > 2)
+        descriptionId = IDS_MG01_MAP_SIZE_DESC_16_PLAYERS;
+#endif
     std::wstring description(L"");
     if (descriptionId != -1 && descriptionId != -2)
         description = gApp.FormatHTMLString(m_playerId, std::wstring(L10N::GetString(descriptionId)), -1);

@@ -53,6 +53,9 @@ public:
     virtual bool hasInHandRenderOffset();
     virtual BlockStateDefinition* createBlockStateDefinition();
     virtual bool shouldBlockTick(Level* level, const BlockPos& pos, const BlockState* state);
+#ifdef MINECRAFT_PC
+    virtual boost::shared_ptr<FallingBlockEntity> createFallingEntity(Level* level, const BlockPos& pos);
+#endif
 };
 
 #endif

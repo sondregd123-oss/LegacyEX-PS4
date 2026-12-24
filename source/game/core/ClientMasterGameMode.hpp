@@ -127,7 +127,12 @@ public:
     unsigned int GetCurrentThemeSubId() const;
 
 private:
-    bool mPlayerReady[8];
+#ifdef MINECRAFT_PC
+    static const unsigned int MAX_PLAYERS = 16;
+#else
+    static const unsigned int MAX_PLAYERS = 8;
+#endif
+    bool mPlayerReady[MAX_PLAYERS];
     bool mNewLevelDataPending;
     std::vector<MapSelectInfo> mPlaylist;
     StringTable mStringTable;

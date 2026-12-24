@@ -229,7 +229,13 @@ const BlockPathTypes* FlyNodeEvaluator::getBlockPathType(LevelSource* levelSourc
     {
         Block* block = levelSource->getBlock(BlockPos(x, y - 1, z));
         const BlockPathTypes* belowType = WalkNodeEvaluator::getBlockPathTypeRaw(levelSource, x, y - 1, z);
-        result = belowType == BlockPathTypes::DAMAGE_FIRE || block == Blocks::magma || belowType == BlockPathTypes::LAVA
+        bool fireBelow = belowType == BlockPathTypes::DAMAGE_FIRE || block == Blocks::magma
+                         || belowType == BlockPathTypes::LAVA;
+#ifdef MINECRAFT_PC
+        if (block != NULL && block == Blocks::campfire)
+            fireBelow = true;
+#endif
+        result = fireBelow
                      ? BlockPathTypes::DAMAGE_FIRE
                  : belowType == BlockPathTypes::DAMAGE_CACTUS ? BlockPathTypes::DAMAGE_CACTUS
                  : belowType == BlockPathTypes::WALKABLE || belowType == BlockPathTypes::OPEN

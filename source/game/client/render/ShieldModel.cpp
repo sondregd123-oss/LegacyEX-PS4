@@ -1,10 +1,9 @@
 #include "game/client/render/ShieldModel.hpp"
 
-#include "game/client/render/ModelDefinition.hpp"
 #include "game/client/render/ModelPart.hpp"
 #include "game/core/Cube.hpp"
 
-ShieldModel::ShieldModel(const ModelDefinition& modelDefinition)
+ShieldModel::ShieldModel()
 {
     mTexWidth = 64;
     mTexHeight = 64;

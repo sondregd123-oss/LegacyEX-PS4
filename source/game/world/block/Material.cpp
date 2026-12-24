@@ -46,6 +46,9 @@ Material* Material::WEB;
 Material* Material::PISTON;
 Material* Material::BARRIER;
 Material* Material::STRUCTURAL_AIR;
+#ifdef MINECRAFT_PC
+Material* Material::SCAFFOLDING;
+#endif
 
 Material::Material(const MaterialColor* color)
 {
@@ -153,6 +156,9 @@ void Material::staticCtor()
     PISTON = (new Material(MaterialColor::STONE))->notPushable();
     BARRIER = (new Material(MaterialColor::NONE))->notAlwaysDestroyable()->notPushable();
     STRUCTURAL_AIR = new GasMaterial(MaterialColor::NONE);
+#ifdef MINECRAFT_PC
+    SCAFFOLDING = (new DecorationMaterial(MaterialColor::NONE))->flammable()->destroyOnPush();
+#endif
 }
 
 bool Material::isLiquid()

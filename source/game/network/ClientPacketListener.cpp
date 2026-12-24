@@ -1,4 +1,6 @@
 #include "game/network/ClientPacketListener.hpp"
+#include "game/world/block/LecternBlockEntity.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 #ifdef MINECRAFT_PC
 #include "platform/pc/PcModHooks.hpp"
 #endif
@@ -96,6 +98,7 @@
 #include "game/item/ItemCooldowns.hpp"
 #include "game/world/Level.hpp"
 #include "game/world/LevelData.hpp"
+#include "game/world/TheEndDimension.hpp"
 #include "game/core/Gui.hpp"
 #include "game/core/L10N.hpp"
 #include "game/core/StringUtils.hpp"
@@ -174,6 +177,7 @@
 #include "game/network/ServerGamePacketListenerImpl.hpp"
 #include "game/network/ServerboundCustomPayloadPacket.hpp"
 #include "platform/pc/PcSettings.hpp"
+#include "platform/pc/PcNetworkSession.hpp"
 #endif
 #include "game/network/ChunkVisibilityAreaPacket.hpp"
 #include "game/network/ClientboundAddGlobalEntityPacket.hpp"
@@ -242,6 +246,7 @@
 #include "game/network/ServerboundMovePlayerPacket.hpp"
 #include "game/core/InteractionHand.hpp"
 #include "game/world/generation/Villager.hpp"
+#include "game/core/WanderingTrader.hpp"
 #include "game/entity/mob/AbstractHorse.hpp"
 #include "game/world/block/ChestBlockEntity.hpp"
 #include "game/data/McRegionLevelStorage.hpp"
@@ -313,6 +318,9 @@ ClientPacketListener::ClientPacketListener(Minecraft* minecraft, Socket* socket,
       m_playerId(playerId),
       m_savedDataStorage(0)
 {
+#ifdef MINECRAFT_PC
+    m_nativeStructures = false;
+#endif
     InitializeCriticalSection(&m_mutex);
     m_savedDataStorage = new SavedDataMemoryStorage();
     if (playerId < 0)
@@ -422,6 +430,17 @@ void ClientPacketListener::handleBlockEntityDataInternal(boost::shared_ptr<Clien
     case 11:
         loadTag = eTYPE_DERIVED_FROM(BlockEntityType::BED, blockEntity->GetType());
         break;
+#ifdef MINECRAFT_PC
+    case 15:
+        loadTag = blockEntity->GetType() == BlockEntityType::LECTERN;
+        break;
+    case 16:
+        loadTag = blockEntity->GetType() == BlockEntityType::BELL;
+        break;
+    case 17:
+        loadTag = blockEntity->GetType() == BlockEntityType::CAMPFIRE;
+        break;
+#endif
     default:
         break;
     }
@@ -564,6 +583,25 @@ void ClientPacketListener::displayPrivilegeChanges(boost::shared_ptr<Multiplayer
 }
 
 #ifdef MINECRAFT_PC
+const std::wstring ClientPacketListener::NATIVE_STRUCTURES_PACKET = L"PC|NativeGen";
+const std::wstring ClientPacketListener::SWORD_BLOCKING_PACKET = L"PC|SwordBlock";
+
+boost::shared_ptr<Packet> ClientPacketListener::makeSwordBlockingPacket(bool on)
+{
+    ByteArrayOutputStream bytes;
+    DataOutputStream out(&bytes);
+    out.writeBoolean(on);
+    return boost::shared_ptr<Packet>(new ClientboundCustomPayloadPacket(SWORD_BLOCKING_PACKET, bytes.toByteArray()));
+}
+
+void ClientPacketListener::applyNativeStructures(Level* level)
+{
+    if (level == NULL || level->getLevelData() == NULL)
+        return;
+    level->getLevelData()->setNativeStructures(m_nativeStructures);
+    TheEndDimension::updateAreaCount(level->getLevelData());
+}
+
 void ClientPacketListener::SendViewDistance()
 {
     if (m_closed)
@@ -573,6 +611,38 @@ void ClientPacketListener::SendViewDistance()
     output.writeInt(PcSettingsRenderDistance());
     send(boost::shared_ptr<Packet>(
         new ServerboundCustomPayloadPacket(ServerGamePacketListenerImpl::VIEW_DISTANCE_PACKET, bytes.toByteArray())));
+}
+
+static bool s_pcMapMissing = false;
+
+void ClientPacketListener::PcShowMissingMapMessage()
+{
+    Minecraft* mc = Minecraft::GetInstance();
+    for (int i = 0; i < 4; ++i)
+    {
+        if (mc->mLocalPlayers[i] == NULL)
+            continue;
+        mc->mGui->clearMessages(i);
+        mc->mGui->addMessage(L"Error: Map Pack missing", i, false, false, false, true);
+    }
+}
+
+void ClientPacketListener::PcReportMissingMap()
+{
+    Minecraft* mc = Minecraft::GetInstance();
+    for (int i = 0; i < 4; ++i)
+    {
+        if (mc->mLocalPlayers[i] == NULL)
+            continue;
+        ClientPacketListener* conn = mc->getConnection(i);
+        if (conn == NULL || conn->m_closed)
+            continue;
+        conn->send(boost::shared_ptr<Packet>(new ServerboundCustomPayloadPacket(
+            ServerGamePacketListenerImpl::MISSING_MAP_PACKET, arrayWithLength<unsigned char>())));
+    }
+    printf("[pc] mini game: the map pack of this round is missing here; sitting the round out\n");
+    fflush(stdout);
+    PcShowMissingMapMessage();
 }
 
 void ClientPacketListener::SendViewDistanceToAll()
@@ -698,6 +768,9 @@ void ClientPacketListener::handleLogin(boost::shared_ptr<ClientboundLoginPacket>
                                       packet->mSimulationDistance),
                     packet->mGameMode, Difficulty::byId(packet->mPlayerFlag), packet->mUnknownValue3);
             }
+#ifdef MINECRAFT_PC
+            applyNativeStructures(m_level);
+#endif
 
             MultiPlayerLevel* otherLevel = m_minecraft->getLevel(packet->mGameMode == 0 ? -1 : 0);
             if (otherLevel == 0)
@@ -728,7 +801,10 @@ void ClientPacketListener::handleLogin(boost::shared_ptr<ClientboundLoginPacket>
         Player::enableAllPlayerPrivileges(privileges, true);
         if (networkPlayer->IsHost())
             Player::setPlayerGamePrivilege(privileges, Player::ePlayerGamePrivilege_Moderator, 1);
-        displayPrivilegeChanges(m_minecraft->mPlayer, privileges);
+#ifdef MINECRAFT_PC
+        if (!PcNetworkSession::JoinedDedicatedServer())
+#endif
+            displayPrivilegeChanges(m_minecraft->mPlayer, privileges);
         GameSettings::SetGameSettingsDebugMask(gProfile->GetPrimaryPad(),
                                                GameSettings::GetGameSettingsDebugMask(-1, true));
     }
@@ -753,6 +829,9 @@ void ClientPacketListener::handleLogin(boost::shared_ptr<ClientboundLoginPacket>
                                   packet->mIsFlatWorld, packet->mPlayerFlags, packet->mSpawnProtection,
                                   packet->mSimulationDistance),
                 packet->mGameMode, Difficulty::byId(packet->mPlayerFlag), packet->mUnknownValue3);
+#ifdef MINECRAFT_PC
+            applyNativeStructures(m_level);
+#endif
             m_level->setSavedDataStorage(otherLevel->getSavedDataStorage());
             m_level->mIsClientSide = true;
             std::wstring name = networkPlayer->GetOnlineName();
@@ -780,7 +859,10 @@ void ClientPacketListener::handleLogin(boost::shared_ptr<ClientboundLoginPacket>
         localPlayer->setPlayerGamePrivilege(Player::ePlayerGamePrivilege_All, packet->mCurrentTick);
         uint32_t privileges = 0;
         Player::enableAllPlayerPrivileges(privileges, true);
-        displayPrivilegeChanges(m_minecraft->mLocalPlayers[m_playerId], privileges);
+#ifdef MINECRAFT_PC
+        if (!PcNetworkSession::JoinedDedicatedServer())
+#endif
+            displayPrivilegeChanges(m_minecraft->mLocalPlayers[m_playerId], privileges);
     }
     m_maxPlayers = packet->mMaxPlayers;
     boost::shared_ptr<MultiplayerLocalPlayer> currentPlayer = m_minecraft->mPlayer;
@@ -2194,8 +2276,12 @@ void ClientPacketListener::handleChat(boost::shared_ptr<ClientboundChatPacket> p
             int auxValue = -1;
             if (packet->ints.size() > 1)
                 auxValue = packet->ints[1];
+#ifdef MINECRAFT_PC
+            replacements[L"{*DESTINATION*}"] = gApp.getEntityName(packet->getEntityType(), auxValue);
+#else
             replacements[L"{*DESTINATION*}"] = gApp.getEntityName(
                 static_cast<uint64_t>(static_cast<int64_t>(packet->ints[0])), auxValue);
+#endif
         }
         break;
     case ClientboundChatPacket::eChatPacketMessage_TeleportedYouToPosition:
@@ -2615,6 +2701,9 @@ void ClientPacketListener::handlePreLogin(boost::shared_ptr<ClientboundPreLoginP
     {
         gApp.SetExtraGameData(eGameExtraData_All, 0);
         gApp.SetGameHostOption(eGameHostOption_All, packet->mHostPlayer);
+#ifdef MINECRAFT_PC
+        gApp.SetSwordBlocking(false);
+#endif
         CGameNetworkManager::sInstance.ClearInviteInfo();
         if (gApp.GetTMSGlobalFileListRead() == 0)
         {
@@ -2986,6 +3075,9 @@ void ClientPacketListener::handleRespawn(boost::shared_ptr<ClientboundRespawnPac
                 packet->m_biomeCentreXChunk, packet->m_biomeCentreZChunk);
             level = new MultiPlayerLevel(this, settings, packet->getDimension(), packet->getDifficulty(),
                                          packet->m_seaLevel);
+#ifdef MINECRAFT_PC
+            applyNativeStructures(level);
+#endif
             level->setSavedDataStorage(m_level->mSavedDataStorage);
             level->mIsClientSide = true;
         }
@@ -3081,12 +3173,14 @@ void ClientPacketListener::handleContainerOpen(boost::shared_ptr<ClientboundCont
     }
     else if (packet->getType() == ClientboundContainerOpenPacket::TRADER_NPC)
     {
-        boost::shared_ptr<Villager> villager = boost::dynamic_pointer_cast<Villager>(getEntity(packet->getEntityId()));
+        boost::shared_ptr<Entity> entity = getEntity(packet->getEntityId());
+        boost::shared_ptr<Villager> villager = boost::dynamic_pointer_cast<Villager>(entity);
         boost::shared_ptr<Player> trader = player;
         boost::shared_ptr<ClientSideMerchant> merchant(
-            new ClientSideMerchant(trader, packet->hasCustomName() ? packet->getTitle() : villager->getDisplayName()));
+            new ClientSideMerchant(trader, packet->hasCustomName() ? packet->getTitle() : entity->getDisplayName()));
         merchant->setVillager(villager);
-        const std::wstring name = packet->hasCustomName() ? packet->getTitle() : villager->getDisplayName();
+        merchant->setWanderingTrader(boost::dynamic_pointer_cast<WanderingTrader>(entity));
+        const std::wstring name = packet->hasCustomName() ? packet->getTitle() : entity->getDisplayName();
         if (player->openTrading(merchant, name, packet->getEntityId()))
             player->mContainerMenu->m_containerId = packet->getContainerId();
         else
@@ -3184,8 +3278,16 @@ void ClientPacketListener::handleContainerSetSlot(boost::shared_ptr<ClientboundC
     }
 }
 
+#ifdef MINECRAFT_PC
+void PcContainerAckReceived(short uid, bool accepted);
+#endif
+
 void ClientPacketListener::handleContainerAck(boost::shared_ptr<ClientboundContainerAckPacket> packet)
 {
+#ifdef MINECRAFT_PC
+    if (m_playerId == 0)
+        PcContainerAckReceived(packet->getUid(), packet->isAccepted());
+#endif
     boost::shared_ptr<MultiplayerLocalPlayer> player = m_minecraft->mLocalPlayers[m_playerId];
     AbstractContainerMenu* menu = NULL;
     if (packet->getContainerId() == 0)
@@ -3230,6 +3332,10 @@ void ClientPacketListener::handleOpenSignEditor(boost::shared_ptr<ClientboundOpe
     }
     boost::shared_ptr<MultiplayerLocalPlayer>& player = m_minecraft->mLocalPlayers[m_playerId];
     boost::shared_ptr<SignBlockEntity> sign = boost::dynamic_pointer_cast<SignBlockEntity>(blockEntity);
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled() && sign != NULL)
+        sign->mWoodType = packet->getWoodType();
+#endif
     player->openTextEdit(sign);
 }
 
@@ -3365,7 +3471,11 @@ void ClientPacketListener::handleGameEvent(boost::shared_ptr<ClientboundGameEven
     {
         const GameType* gameType = GameType::byId(ticks);
         boost::shared_ptr<AbstractClientPlayer> target;
+#ifdef MINECRAFT_PC
+        if (packet->getPlayerIndex() >= 0 && packet->getPlayerIndex() < GameSessionData::MAX_SESSION_PLAYERS)
+#else
         if (packet->getPlayerIndex() >= 0 && packet->getPlayerIndex() < 8)
+#endif
             target = boost::dynamic_pointer_cast<AbstractClientPlayer>(
                 m_minecraft->GetPlayerByPlayerIndex(packet->getPlayerIndex()));
         else
@@ -3699,6 +3809,29 @@ void ClientPacketListener::handleCustomPayload(boost::shared_ptr<ClientboundCust
 #endif
     ByteArrayInputStream byteStream(packet->getData());
     DataInputStream input(&byteStream);
+#ifdef MINECRAFT_PC
+    if (packet->getIdentifier() == NATIVE_STRUCTURES_PACKET)
+    {
+        m_nativeStructures = input.readBoolean();
+        applyNativeStructures(m_level);
+        printf("[pc] world: the host's world uses native structures: %d\n", m_nativeStructures ? 1 : 0);
+        fflush(stdout);
+        byteStream.reset();
+        return;
+    }
+    if (packet->getIdentifier() == SWORD_BLOCKING_PACKET)
+    {
+        bool on = input.readBoolean();
+        if (!CGameNetworkManager::sInstance.IsHost())
+        {
+            gApp.SetSwordBlocking(on);
+            printf("[pc] world: the host's world uses sword blocking: %d\n", on ? 1 : 0);
+            fflush(stdout);
+        }
+        byteStream.reset();
+        return;
+    }
+#endif
     if (packet->getIdentifier() == L"MC|TrList")
     {
         const int containerId = input.readInt();
@@ -3715,6 +3848,25 @@ void ClientPacketListener::handleCustomPayload(boost::shared_ptr<ClientboundCust
     }
     else if (packet->getIdentifier() == L"MC|BOpen")
     {
+#ifdef MINECRAFT_PC
+        if (PcUpdate114Enabled())
+        {
+            const int hand = input.readInt();
+            const int containerId = input.readInt();
+            not_null_ptr<ItemInstance> book = input.readItem();
+            BlockPos pos = input.readBlockPos();
+            boost::shared_ptr<BlockEntity> blockEntity = m_level->getBlockEntity(pos);
+            if (blockEntity != NULL && blockEntity->GetType() == BlockEntityType::LECTERN)
+            {
+                boost::shared_ptr<MultiplayerLocalPlayer> player = m_minecraft->mLocalPlayers[m_playerId];
+                player->openItemInstanceGui(book, static_cast<InteractionHand::EInteractionHand>(hand),
+                                            boost::dynamic_pointer_cast<LecternBlockEntity>(blockEntity));
+                player->mContainerMenu->m_containerId = containerId;
+            }
+            byteStream.reset();
+            return;
+        }
+#endif
         const int hand = input.readInt();
         not_null_ptr<ItemInstance> book = hand == 1 ? m_minecraft->mLocalPlayers[m_playerId]->getOffhandItem()
                                                     : m_minecraft->mLocalPlayers[m_playerId]->getMainHandItem();
@@ -4086,7 +4238,11 @@ void ClientPacketListener::handleGameMode(boost::shared_ptr<GameModePacket> pack
             master->queueTransition(params);
             master->SetCurrentTheme(data.seed, data.mapSize);
             gConsoleUIController.HidePressStart();
+#ifdef MINECRAFT_PC
+            if (Minecraft::InMiniGame(eMiniGameId_Glide, true) && gApp.getLevelGenerationOptions() != NULL)
+#else
             if (Minecraft::InMiniGame(eMiniGameId_Glide, true))
+#endif
             {
                 const MiniGameDef* miniGame = CommonMasterGameMode::GetMiniGame();
                 if (Minecraft::GetInstance()->GetGhostController() == NULL)
@@ -4136,6 +4292,10 @@ void ClientPacketListener::handleGameMode(boost::shared_ptr<GameModePacket> pack
             GameModePacket::RoundStartGameModeData data;
             packet->ReadPacket(data);
             telemetryManagerInstance->RecordGameModeRoundStart(data.GetRoundId(), data.GetSubRoundId());
+#ifdef MINECRAFT_PC
+            if (s_pcMapMissing && !CGameNetworkManager::sInstance.IsHost())
+                PcShowMissingMapMessage();
+#endif
         }
         telemetryManagerInstance->RecordLevelExit(m_playerId, eSen_LevelExitStatus_Restarted);
         telemetryManagerInstance->RecordLevelStart(m_playerId, eSen_FriendOrMatch_Friend, eSen_CompeteOrCoop_Both,
@@ -4195,6 +4355,9 @@ void ClientPacketListener::handleGameMode(boost::shared_ptr<GameModePacket> pack
             {
                 if (data.customGameMode == -1)
                 {
+#ifdef MINECRAFT_PC
+                    s_pcMapMissing = false;
+#endif
                     std::vector<LevelGenerationOptions*>* generators = gApp.getLevelGenerators();
                     for (std::vector<LevelGenerationOptions*>::iterator it = generators->begin();
                          it != generators->end(); ++it)
@@ -4217,6 +4380,7 @@ void ClientPacketListener::handleGameMode(boost::shared_ptr<GameModePacket> pack
                     std::vector<LevelRuleset*> rules;
                     gApp.getLevelRules()->getRulesByType(static_cast<LevelRules::ELevelRuleType>(data.gameMode), &rules,
                                                          false);
+                    bool mapFound = false;
                     for (std::vector<LevelRuleset*>::iterator it = rules.begin(); it != rules.end(); ++it)
                     {
                         LevelGenerationOptions* options = (*it)->getGenerationOptions();
@@ -4225,9 +4389,15 @@ void ClientPacketListener::handleGameMode(boost::shared_ptr<GameModePacket> pack
                             m_minecraft->getLevel(0)->BlockUntilSafeToChangeSaveData(true);
                             gApp.setLevelGenerationOptions(options);
                             master->SetNextLevelGenerationOptions(options, true);
+                            mapFound = true;
                             break;
                         }
                     }
+#ifdef MINECRAFT_PC
+                    s_pcMapMissing = !mapFound;
+                    if (s_pcMapMissing)
+                        PcReportMissingMap();
+#endif
                 }
                 if (m_minecraft->IsJoiningFromFriendsTabOrInvite())
                 {

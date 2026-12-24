@@ -72,7 +72,8 @@ public:
     virtual int openContainer(boost::shared_ptr<Container> container);
     virtual int openHorseInventory(boost::shared_ptr<AbstractHorse> horse, boost::shared_ptr<Container> container);
     virtual int startBlockInteraction(InteractionObject& interaction);
-    virtual void openItemInstanceGui(not_null_ptr<ItemInstance> item, InteractionHand::EInteractionHand hand);
+    virtual void openItemInstanceGui(not_null_ptr<ItemInstance> item, InteractionHand::EInteractionHand hand,
+                                     boost::shared_ptr<LecternBlockEntity> lectern);
     virtual void crit(boost::shared_ptr<Entity> entity);
     virtual void magicCrit(boost::shared_ptr<Entity> entity);
     virtual void serverAiStep();
@@ -120,6 +121,7 @@ public:
     void clientSideCloseContainer();
 #ifdef MINECRAFT_PC
     void PcCloseHiddenMenu();
+    void PcSwapHands();
 #endif
     void hurtTo(float, TelemetryDamageSource);
     void onUpdateAbilities();
@@ -207,6 +209,12 @@ private:
     int mPositionSendCounter;
     bool mHealthInitialized;
     Input* mInput;
+#ifdef MINECRAFT_PC
+    int mScaffoldingSneakTicks;
+    bool mScaffoldingSneakApplied;
+    bool mShieldRefused;
+    int mShieldMessageDelay;
+#endif
     Minecraft* mMinecraft;
     int mSprintDelay;
     bool mSprintPending;

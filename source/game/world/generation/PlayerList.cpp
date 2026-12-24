@@ -1,6 +1,13 @@
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/world/generation/PlayerList.hpp"
 #ifdef MINECRAFT_PC
 #include "platform/pc/PcSettings.hpp"
+#include "game/core/ByteArrayOutputStream.hpp"
+#include "game/core/DataOutputStream.hpp"
+#include "game/network/ClientboundCustomPayloadPacket.hpp"
+#include "game/network/ClientPacketListener.hpp"
 #include "platform/pc/PcDedicated.hpp"
 #include "platform/pc/PcModContent.hpp"
 #include "platform/pc/PcScripts.hpp"
@@ -766,6 +773,19 @@ void PlayerList::placeNewPlayer(Connection* connection, boost::shared_ptr<Server
         level->getLevelData()->getBiomeCentreZChunk(),
         level->useNewSeaLevel() ? level->getSeaLevel() : -1)));
 
+#ifdef MINECRAFT_PC
+    if (level->getLevelData()->getNativeStructures())
+    {
+        ByteArrayOutputStream nativeStructuresBytes;
+        DataOutputStream nativeStructuresOutput(&nativeStructuresBytes);
+        nativeStructuresOutput.writeBoolean(true);
+        connectionListener->send(boost::shared_ptr<Packet>(new ClientboundCustomPayloadPacket(
+            ClientPacketListener::NATIVE_STRUCTURES_PACKET, nativeStructuresBytes.toByteArray())));
+    }
+    if (gApp.GetSwordBlocking())
+        connectionListener->send(ClientPacketListener::makeSwordBlockingPacket(true));
+#endif
+
     connectionListener->send(boost::shared_ptr<ClientboundPlayerAbilitiesPacket>(
         new ClientboundPlayerAbilitiesPacket(&player->mAbilities, player->getId())));
     connectionListener->send(boost::shared_ptr<Packet>(
@@ -847,6 +867,23 @@ void PlayerList::placeNewPlayer(Connection* connection, boost::shared_ptr<Server
                     }
                     delete passengers;
                 }
+#ifdef MINECRAFT_PC
+                else if (PcUpdate114Enabled() && rootVehicle->contains(L"Passenger", Tag::TAG_COMPOUND))
+                {
+                    boost::shared_ptr<Entity> passenger =
+                        EntityIO::newEntity(rootVehicle->getCompound(L"Passenger"), level);
+                    if (passenger != NULL)
+                    {
+                        passenger->mForcedLoading = true;
+                        bool passengerAdded = level->addEntity(passenger);
+                        passenger->mForcedLoading = false;
+                        if (passengerAdded)
+                        {
+                            passenger->startRiding(vehicle);
+                        }
+                    }
+                }
+#endif
             }
         }
     }
@@ -996,6 +1033,10 @@ boost::shared_ptr<ServerPlayer> PlayerList::respawn(boost::shared_ptr<ServerPlay
     if (oldPlayer != mPlayers.end())
         mPlayers.erase(oldPlayer);
     mServer->getLevel(player->mDimension)->removeEntityImmediately(player);
+#ifdef MINECRAFT_PC
+    if (player->mRaidBar != NULL)
+        player->resetRaidBar();
+#endif
 
     BlockPos* respawnPosition = player->getRespawnPosition();
     const bool respawnForced = player->isRespawnForced();
@@ -1312,11 +1353,22 @@ void PlayerList::toggleDimension(boost::shared_ptr<ServerPlayer> player, int dim
 
 void PlayerList::tick()
 {
+#ifdef MINECRAFT_PC
+    std::deque<unsigned char> listenersToClose;
+    EnterCriticalSection(&mListenersToCloseLock);
+    listenersToClose.swap(mListenersToClose);
+    LeaveCriticalSection(&mListenersToCloseLock);
+    while (!listenersToClose.empty())
+    {
+        unsigned char smallId = listenersToClose.front();
+        listenersToClose.pop_front();
+#else
     EnterCriticalSection(&mListenersToCloseLock);
     while (!mListenersToClose.empty())
     {
         unsigned char smallId = mListenersToClose.front();
         mListenersToClose.pop_front();
+#endif
         boost::shared_ptr<ServerPlayer> closing;
         for (unsigned int i = 0; i < mPlayers.size(); ++i)
         {
@@ -1332,7 +1384,9 @@ void PlayerList::tick()
         if (closing)
             closing->mConnection->disconnect(DisconnectPacket::eDisconnectReason_ConnectionClosed);
     }
+#ifndef MINECRAFT_PC
     LeaveCriticalSection(&mListenersToCloseLock);
+#endif
 
     EnterCriticalSection(&mPlayersToKickLock);
     while (!mPlayersToKick.empty())

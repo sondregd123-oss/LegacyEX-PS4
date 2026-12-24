@@ -28,6 +28,12 @@ public:
     virtual bool isAvailableToTrade() = 0;
     virtual Level* getLevel() = 0;
     virtual BlockPos getPosition() = 0;
+    virtual void setInterested(bool interested) {}
+    virtual bool hasTradeTiers() { return false; }
+    virtual int getTradeTier() { return 0; }
+    virtual int getTradeExperience() { return 0; }
+    virtual bool usesSecondRequest() { return false; }
+    virtual float getTradeProgress() { return 0.0f; }
 };
 
 #endif

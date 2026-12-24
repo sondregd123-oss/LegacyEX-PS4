@@ -145,6 +145,7 @@ public:
     virtual void die(const DamageSource* source);
     virtual void dropEquipment(bool hitByPlayer, int lootingLevel);
     virtual void knockback(boost::shared_ptr<Entity> attacker, float strength, double x, double z);
+    virtual void blockedByShield(boost::shared_ptr<LivingEntity> blocker);
     virtual const SoundEvent* getHurtSound(const DamageSource* source);
     virtual const SoundEvent* getDeathSound();
     virtual const SoundEvent* getFallDamageSound(int distance);
@@ -186,6 +187,11 @@ public:
     virtual void jumpInWater();
     virtual void goDownInWater();
     virtual void jumpInLava();
+#ifdef MINECRAFT_PC
+    virtual void climbScaffolding();
+    virtual void descendScaffolding();
+    bool isScaffoldingInLayer(const AABB* box, int y);
+#endif
     virtual float getWaterSlowDown();
     virtual void travel(float xxa, float yya, float zza);
     virtual void updateModelAnimation();
@@ -221,6 +227,7 @@ public:
     virtual void releaseUsingItem(int useDuration);
     virtual void stopUsingItem();
     virtual bool isBlocking();
+    virtual not_null_ptr<ItemInstance> getShieldItem();
     virtual bool isFallFlying();
     virtual int getFallFlyingTicks();
     virtual bool isAffectedByPotions();
@@ -260,6 +267,10 @@ public:
     bool isFallFlyingStateDisabled();
     boost::unordered_map<MobEffect*, MobEffectInstance*>* getActiveEffectsMap();
     int getSwingCount();
+    bool isShieldRaised();
+    bool isShieldHit();
+    bool isShieldLowered();
+    void setShieldHit(bool hit);
 
     static const AttributeModifier* SPEED_MODIFIER_SPRINTING;
 
@@ -268,6 +279,9 @@ public:
     static const EntityDataAccessor<int>* DATA_EFFECT_COLOR_ID;
     static const EntityDataAccessor<bool>* DATA_EFFECT_AMBIENCE_ID;
     static const EntityDataAccessor<int>* DATA_ARROW_COUNT_ID;
+    static const EntityDataAccessor<bool>* DATA_SHIELD_RAISED_ID;
+    static const EntityDataAccessor<bool>* DATA_SHIELD_HIT_ID;
+    static const EntityDataAccessor<bool>* DATA_SHIELD_LOWERED_ID;
 
     BaseAttributeMap* mAttributes;
     CombatTracker* mCombatTracker;
@@ -275,6 +289,7 @@ public:
     NonNullList<not_null_ptr<ItemInstance> > mLastHandItems;
     NonNullList<not_null_ptr<ItemInstance> > mLastArmorItems;
     bool mSwinging;
+    bool mWasShieldLowered;
     InteractionHand::EInteractionHand mSwingingArm;
     int mSwingTime;
     int mSwingCount;

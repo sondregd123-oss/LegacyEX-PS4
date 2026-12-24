@@ -33,7 +33,8 @@ public:
     static boost::shared_ptr<Entity> getMob(Level* level, const ResourceLocation& entityType, double x, double y,
                                             double z, int* error, const std::wstring& customName);
     static boost::shared_ptr<Entity> spawnMobAt(Level* level, const ResourceLocation& entityType, double x, double y,
-                                                double z, int* error, const std::wstring& customName);
+                                                double z, int* error, const std::wstring& customName,
+                                                bool* added = NULL);
     static void updateCustomEntityTag(Level* level, boost::shared_ptr<Player> player,
                                       not_null_ptr<ItemInstance> itemInstance, boost::shared_ptr<Entity> entity);
     static void DisplaySpawnError(boost::shared_ptr<Player> player, int error);

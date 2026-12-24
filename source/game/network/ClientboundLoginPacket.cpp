@@ -1,3 +1,6 @@
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcWire.hpp"
+#endif
 #include "game/network/ClientboundLoginPacket.hpp"
 #include "game/core/DataInputStream.hpp"
 #include "game/core/DataOutputStream.hpp"
@@ -166,8 +169,11 @@ void ClientboundLoginPacket::read(DataInputStream* input)
     mSimulationDistance = input->readInt();
     mUnknownValue3 = input->readInt();
 #ifdef MINECRAFT_PC
-    mXZSize = input->readShort();
-    mHellScale = input->readByte();
+    if (!PcWireConsole())
+    {
+        mXZSize = input->readShort();
+        mHellScale = input->readByte();
+    }
 #endif
 }
 
@@ -210,8 +216,11 @@ void ClientboundLoginPacket::write(DataOutputStream* output)
     output->writeInt(mSimulationDistance);
     output->writeInt(mUnknownValue3);
 #ifdef MINECRAFT_PC
-    output->writeShort(static_cast<short>(mXZSize));
-    output->writeByte(mHellScale);
+    if (!PcWireConsole())
+    {
+        output->writeShort(static_cast<short>(mXZSize));
+        output->writeByte(mHellScale);
+    }
 #endif
 }
 

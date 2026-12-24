@@ -75,6 +75,7 @@ const BindingInfo kBindings[ePcKey_Count] = {
     {"restartrace", ePcKeySection_Glide, EControllerActions_RestartRace, IDS_TOOLTIP_RESTART_RACE, 0, 'Q'},
     {"lookbehind", ePcKeySection_Glide, EControllerActions_LookBehind, IDS_TOOLTIP_LOOK_BEHIND, 0, 'E'},
     {"glideghost", ePcKeySection_Glide, -1, 0, L"Toggle Ghost", 'G'},
+    {"swaphands", ePcKeySection_Standard, -1, 0, L"Swap Item In Hands", 'F'},
 };
 
 struct KeyName
@@ -422,6 +423,20 @@ bool PcKeyActionMarkup(int controllerAction, int size, std::wstring* markup)
     if (controllerAction == EControllerActions_Sprint)
     {
         *markup = PcKeyCodeMarkup(PcKeyBinding(ePcKey_Sprint), size);
+        return true;
+    }
+    if (controllerAction == EControllerActions_CycleHeldItemLeft && PcKeyBinding(ePcKey_CycleLeft) == kPcKeyNone)
+    {
+        wchar_t text[128];
+        swprintf(text, 128, L"<img src=\"PcKey_MouseWheelUp\" align=\"middle\" height=\"%d\" width=\"%d\"/>", size, size);
+        *markup = text;
+        return true;
+    }
+    if (controllerAction == EControllerActions_CycleHeldItemRight && PcKeyBinding(ePcKey_CycleRight) == kPcKeyNone)
+    {
+        wchar_t text[128];
+        swprintf(text, 128, L"<img src=\"PcKey_MouseWheelDown\" align=\"middle\" height=\"%d\" width=\"%d\"/>", size, size);
+        *markup = text;
         return true;
     }
     for (int action = 0; action < ePcKey_Count; ++action)

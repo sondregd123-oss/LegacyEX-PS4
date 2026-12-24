@@ -4,6 +4,9 @@
 #include "game/world/block/DefaultedMappedRegistry.hpp"
 #include "game/world/block/Block.hpp"
 #include "game/util/ResourceLocation.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 Block* Blocks::air = NULL;
 Block* Blocks::stone = NULL;
@@ -80,6 +83,7 @@ Block* Blocks::dark_oak_door = NULL;
 Block* Blocks::ladder = NULL;
 Block* Blocks::rail = NULL;
 Block* Blocks::stone_stairs = NULL;
+Block* Blocks::cobblestone_stairs = NULL;
 Block* Blocks::wall_sign = NULL;
 Block* Blocks::lever = NULL;
 Block* Blocks::stone_pressure_plate = NULL;
@@ -307,6 +311,54 @@ Block* Blocks::bark_jungle = NULL;
 Block* Blocks::bark_acacia = NULL;
 Block* Blocks::bark_dark_oak = NULL;
 Block* Blocks::bark_oak = NULL;
+Block* Blocks::lantern = NULL;
+Block* Blocks::lectern = NULL;
+Block* Blocks::campfire = NULL;
+Block* Blocks::undyed_shulker_box = NULL;
+Block* Blocks::smooth_stone = NULL;
+Block* Blocks::blast_furnace = NULL;
+Block* Blocks::lit_blast_furnace = NULL;
+Block* Blocks::smoker = NULL;
+Block* Blocks::lit_smoker = NULL;
+Block* Blocks::barrel = NULL;
+Block* Blocks::composter = NULL;
+Block* Blocks::bell = NULL;
+Block* Blocks::loom = NULL;
+Block* Blocks::grindstone = NULL;
+Block* Blocks::cartography_table = NULL;
+Block* Blocks::stonecutter = NULL;
+Block* Blocks::sweet_berry_bush = NULL;
+Block* Blocks::jigsaw = NULL;
+Block* Blocks::bamboo = NULL;
+Block* Blocks::scaffolding = NULL;
+Block* Blocks::bamboo_sapling = NULL;
+Block* Blocks::standing_sign_spruce = NULL;
+Block* Blocks::standing_sign_birch = NULL;
+Block* Blocks::standing_sign_acacia = NULL;
+Block* Blocks::standing_sign_jungle = NULL;
+Block* Blocks::standing_sign_dark_oak = NULL;
+Block* Blocks::wall_sign_spruce = NULL;
+Block* Blocks::wall_sign_birch = NULL;
+Block* Blocks::wall_sign_acacia = NULL;
+Block* Blocks::wall_sign_jungle = NULL;
+Block* Blocks::wall_sign_dark_oak = NULL;
+Block* Blocks::wood = NULL;
+Block* Blocks::fletching_table = NULL;
+Block* Blocks::smithing_table = NULL;
+CauldronBlock* Blocks::lava_cauldron = NULL;
+Block* Blocks::mossy_cobblestone_stairs = NULL;
+Block* Blocks::andesite_stairs = NULL;
+Block* Blocks::diorite_stairs = NULL;
+Block* Blocks::granite_stairs = NULL;
+Block* Blocks::smooth_andesite_stairs = NULL;
+Block* Blocks::smooth_diorite_stairs = NULL;
+Block* Blocks::smooth_granite_stairs = NULL;
+Block* Blocks::smooth_quartz_stairs = NULL;
+Block* Blocks::mossy_stone_brick_stairs = NULL;
+Block* Blocks::smooth_sandstone_stairs = NULL;
+Block* Blocks::smooth_red_sandstone_stairs = NULL;
+Block* Blocks::red_nether_brick_stairs = NULL;
+Block* Blocks::end_brick_stairs = NULL;
 
 Block* Blocks::get(const std::wstring& name)
 {
@@ -391,6 +443,12 @@ void Blocks::staticInit()
     ladder = get(L"ladder");
     rail = get(L"rail");
     stone_stairs = get(L"stone_stairs");
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        cobblestone_stairs = get(L"cobblestone_stairs");
+    else
+#endif
+        cobblestone_stairs = stone_stairs;
     wall_sign = get(L"wall_sign");
     lever = get(L"lever");
     stone_pressure_plate = get(L"stone_pressure_plate");
@@ -612,12 +670,76 @@ void Blocks::staticInit()
     dark_oak_button = get(L"dark_oak_button");
     jungle_button = get(L"jungle_button");
     spruce_button = get(L"spruce_button");
-    bark_spruce = get(L"bark_spruce");
-    bark_birch = get(L"bark_birch");
-    bark_jungle = get(L"bark_jungle");
-    bark_acacia = get(L"bark_acacia");
-    bark_dark_oak = get(L"bark_dark_oak");
-    bark_oak = get(L"bark_oak");
+#ifdef MINECRAFT_PC
+    if (!PcUpdate114Enabled())
+#endif
+    {
+        bark_spruce = get(L"bark_spruce");
+        bark_birch = get(L"bark_birch");
+        bark_jungle = get(L"bark_jungle");
+        bark_acacia = get(L"bark_acacia");
+        bark_dark_oak = get(L"bark_dark_oak");
+        bark_oak = get(L"bark_oak");
+    }
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        lantern = get(L"lantern");
+        lectern = get(L"lectern");
+        campfire = get(L"campfire");
+        undyed_shulker_box = get(L"undyed_shulker_box");
+        smooth_stone = get(L"smoothstone");
+        blast_furnace = get(L"blastfurnace");
+        lit_blast_furnace = get(L"lit_blastfurnace");
+        smoker = get(L"smoker");
+        lit_smoker = get(L"lit_smoker");
+        barrel = get(L"barrel");
+        composter = get(L"composter");
+        bell = get(L"bell");
+        loom = get(L"loom");
+        grindstone = get(L"grindstone");
+        cartography_table = get(L"cartography_table");
+        stonecutter = get(L"stonecutter2");
+        sweet_berry_bush = get(L"sweet_berry_bush");
+        jigsaw = get(L"jigsaw");
+        bamboo = get(L"bamboo");
+        scaffolding = get(L"scaffolding");
+        bamboo_sapling = get(L"bamboo_sapling");
+        standing_sign_spruce = get(L"standing_sign_spruce");
+        standing_sign_birch = get(L"standing_sign_birch");
+        standing_sign_acacia = get(L"standing_sign_acacia");
+        standing_sign_jungle = get(L"standing_sign_jungle");
+        standing_sign_dark_oak = get(L"standing_sign_dark_oak");
+        wall_sign_spruce = get(L"wall_sign_spruce");
+        wall_sign_birch = get(L"wall_sign_birch");
+        wall_sign_acacia = get(L"wall_sign_acacia");
+        wall_sign_jungle = get(L"wall_sign_jungle");
+        wall_sign_dark_oak = get(L"wall_sign_dark_oak");
+        wood = get(L"wood");
+        fletching_table = get(L"fletching_table");
+        smithing_table = get(L"smithing_table");
+        lava_cauldron = static_cast<CauldronBlock*>(get(L"lava_cauldron"));
+        mossy_cobblestone_stairs = get(L"mossy_cobblestone_stairs");
+        andesite_stairs = get(L"andesite_stairs");
+        diorite_stairs = get(L"diorite_stairs");
+        granite_stairs = get(L"granite_stairs");
+        smooth_andesite_stairs = get(L"smooth_andesite_stairs");
+        smooth_diorite_stairs = get(L"smooth_diorite_stairs");
+        smooth_granite_stairs = get(L"smooth_granite_stairs");
+        smooth_quartz_stairs = get(L"smooth_quartz_stairs");
+        mossy_stone_brick_stairs = get(L"mossy_stone_brick_stairs");
+        smooth_sandstone_stairs = get(L"smooth_sandstone_stairs");
+        smooth_red_sandstone_stairs = get(L"smooth_red_sandstone_stairs");
+        red_nether_brick_stairs = get(L"red_nether_brick_stairs");
+        end_brick_stairs = get(L"end_brick_stairs");
+        double_stone_slab2 = static_cast<HalfSlabBlock*>(get(L"double_stone_slab_3"));
+        stone_slab2 = static_cast<HalfSlabBlock*>(get(L"stone_slab_3"));
+        purpur_double_slab = static_cast<HalfSlabBlock*>(get(L"double_stone_slab_4"));
+        purpur_slab = static_cast<HalfSlabBlock*>(get(L"stone_slab_4"));
+        prismarine_double_slab = get(L"double_stone_slab_2");
+        prismarine_slab = get(L"stone_slab_2");
+    }
+#endif
 
     FireBlock::staticCtor();
 }

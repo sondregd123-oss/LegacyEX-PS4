@@ -12,6 +12,7 @@
 #include "game/core/GlStateManager.hpp"
 #include "game/core/Minecraft.hpp"
 #include "game/core/Mth.hpp"
+#include "game/core/WanderingTrader.hpp"
 #include "game/entity/mob/Entity.hpp"
 #include "game/entity/mob/Mob.hpp"
 
@@ -92,6 +93,11 @@ void MobRenderer::renderLeash(boost::shared_ptr<Mob>& mob, double x, double y, d
                           partialTick)
                      - sinPitch * 0.5 - 0.25;
     double holderZ = lerp(holder->mZo, holder->mZ, partialTick) - sinYaw * 0.7 + cosYaw * 0.5 * cosPitch;
+#ifdef MINECRAFT_PC
+    if (holder->GetType() == EntityType::WANDERING_TRADER)
+        boost::static_pointer_cast<WanderingTrader>(holder)->getRopeHoldPosition(partialTick, holderX, holderY,
+                                                                                  holderZ);
+#endif
 
     double bodyYaw = lerp((double)mob->mYBodyRotO, (double)mob->mYBodyRot, partialTick) * Mth::DEG_TO_RAD
                      + 1.5707963705062866;

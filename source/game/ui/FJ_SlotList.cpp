@@ -122,3 +122,37 @@ void FJ_SlotList::setVisible(bool visible)
             m_slots[i]->getParent()->setVisible(visible);
     }
 }
+
+bool FJ_SlotList::SetSlotCross(int slot, bool show)
+{
+    if (!m_slots.empty() && slot >= 0 && (unsigned int)slot < m_slots.size() && m_slots[slot] != NULL)
+    {
+        m_slots[slot]->SetCrossActive(show);
+        return true;
+    }
+    return false;
+}
+
+bool FJ_SlotList::SetSlotPadlock(int slot, bool show)
+{
+    if (!m_slots.empty() && slot >= 0 && (unsigned int)slot < m_slots.size() && m_slots[slot] != NULL)
+    {
+        m_slots[slot]->SetPadlockActive(show);
+        return true;
+    }
+    return false;
+}
+
+bool FJ_SlotList::GetSlotCross(int slot)
+{
+    if (!m_slots.empty() && slot >= 0 && (unsigned int)slot < m_slots.size() && m_slots[slot] != NULL)
+        return m_slots[slot]->getCrossActive();
+    return false;
+}
+
+bool FJ_SlotList::GetSlotPadlock(int slot)
+{
+    if (!m_slots.empty() && slot >= 0 && (unsigned int)slot < m_slots.size() && m_slots[slot] != NULL)
+        return m_slots[slot]->getPadlockActive();
+    return false;
+}

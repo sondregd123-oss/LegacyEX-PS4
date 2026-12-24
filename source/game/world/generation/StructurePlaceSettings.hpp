@@ -13,6 +13,7 @@ class DataOutputStream;
 class Mirror;
 class Random;
 class Rotation;
+class StructureRuleList;
 
 class StructurePlaceSettings
 {
@@ -53,6 +54,13 @@ public:
     void setIgnoreStructureBlocks(bool ignore);
     ChunkPos* getChunkPos() const;
     long long getSeed();
+    void setTerrainMatching(bool terrainMatching);
+    bool isTerrainMatching() const;
+    void setSkipNeighbourUpdates(bool skip);
+    bool isSkipNeighbourUpdates() const;
+    void setRules(const StructureRuleList* rules, Random* random);
+    const StructureRuleList* getRules() const;
+    Random* getRulesRandom() const;
 
 private:
     Mirror* mMirror;
@@ -67,6 +75,10 @@ private:
     long long mSeed;
     boost::unordered_map<int, int> mSwapAuxValues;
     bool mPlaceWaterBelowSeaLevel;
+    bool mTerrainMatching;
+    bool mSkipNeighbourUpdates;
+    const StructureRuleList* mRules;
+    Random* mRulesRandom;
 };
 
 #endif

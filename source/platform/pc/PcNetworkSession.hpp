@@ -20,7 +20,7 @@ class NQRNetworkPlayer;
 class PcNetworkSession : public NQRNetworkManager
 {
 public:
-    static const int kMaxRoomPlayers = 25;
+    static const int kMaxRoomPlayers = 65;
 
     PcNetworkSession(INQRNetworkManagerListener* listener, bool lanEnabled = false);
     virtual ~PcNetworkSession();
@@ -95,6 +95,7 @@ public:
     static void SetPublicWorldTitle(const wchar_t* title);
     static std::wstring WorldTitle(unsigned int sessionId);
     static std::wstring ContentLabel(unsigned int sessionId);
+    static bool IsRebornSmallId(int smallId);
     static void TickRefusalMessage();
 
 protected:
@@ -113,7 +114,7 @@ protected:
         unsigned int playerMask;
         PlayerUID playerUIDs[4];
         char onlineIds[4][21];
-        wchar_t displayNames[4][11];
+        char16_t displayNames[4][11];
     };
 
     struct SendQueueItem

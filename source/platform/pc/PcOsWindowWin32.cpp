@@ -141,10 +141,17 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
     {
         RAWINPUT input;
         UINT size = sizeof(input);
-        if (s_mouseCaptured
-            && GetRawInputData(reinterpret_cast<HRAWINPUT>(lParam), RID_INPUT, &input, &size, sizeof(RAWINPUTHEADER))
-                   != static_cast<UINT>(-1)
-            && input.header.dwType == RIM_TYPEMOUSE && (input.data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE) == 0)
+        bool gotInput = GetRawInputData(reinterpret_cast<HRAWINPUT>(lParam), RID_INPUT, &input, &size,
+                                        sizeof(RAWINPUTHEADER))
+                        != static_cast<UINT>(-1);
+        bool relativeMouse = gotInput && input.header.dwType == RIM_TYPEMOUSE
+                             && (input.data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE) == 0;
+        if (!s_mouseCaptured && relativeMouse && (input.data.mouse.lLastX != 0 || input.data.mouse.lLastY != 0))
+        {
+            PcOsWindowEvent event = MakeEvent(ePcOsWindowEvent_MouseMotion);
+            s_events.push_back(event);
+        }
+        if (s_mouseCaptured && relativeMouse)
         {
             PcOsWindowEvent event = MakeEvent(ePcOsWindowEvent_MouseMove);
             event.x = input.data.mouse.lLastX;
@@ -206,6 +213,16 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
     return DefWindowProcW(window, message, wParam, lParam);
 }
 
+const char* s_createFailure = "";
+DWORD s_createFailureError = 0;
+
+bool CreateFailed(const char* step)
+{
+    s_createFailure = step;
+    s_createFailureError = GetLastError();
+    return false;
+}
+
 bool CreateGlContext()
 {
     PIXELFORMATDESCRIPTOR format;
@@ -219,12 +236,16 @@ bool CreateGlContext()
     format.cStencilBits = 8;
     format.iLayerType = PFD_MAIN_PLANE;
     int chosen = ChoosePixelFormat(s_deviceContext, &format);
-    if (chosen == 0 || !SetPixelFormat(s_deviceContext, chosen, &format))
-        return false;
+    if (chosen == 0)
+        return CreateFailed("ChoosePixelFormat");
+    if (!SetPixelFormat(s_deviceContext, chosen, &format))
+        return CreateFailed("SetPixelFormat");
 
     HGLRC legacy = wglCreateContext(s_deviceContext);
-    if (legacy == 0 || !wglMakeCurrent(s_deviceContext, legacy))
-        return false;
+    if (legacy == 0)
+        return CreateFailed("wglCreateContext");
+    if (!wglMakeCurrent(s_deviceContext, legacy))
+        return CreateFailed("wglMakeCurrent for the first context");
     CreateContextAttribsProc createContextAttribs = reinterpret_cast<CreateContextAttribsProc>(
         reinterpret_cast<void*>(wglGetProcAddress("wglCreateContextAttribsARB")));
     if (createContextAttribs == 0)
@@ -249,10 +270,14 @@ bool CreateGlContext()
         if (core != 0)
             printf("[pc] gl: using a forward-compatible 3.3 core context\n");
     }
+    if (core == 0)
+        CreateFailed("wglCreateContextAttribsARB for a 3.3 core context");
     wglMakeCurrent(0, 0);
     wglDeleteContext(legacy);
-    if (core == 0 || !wglMakeCurrent(s_deviceContext, core))
+    if (core == 0)
         return false;
+    if (!wglMakeCurrent(s_deviceContext, core))
+        return CreateFailed("wglMakeCurrent for the core context");
     s_glContext = core;
     return true;
 }
@@ -275,7 +300,7 @@ bool PcOsWindowCreate(int width, int height, const char* title, bool visible, bo
                                                         0));
     windowClass.lpszClassName = kWindowClassName;
     if (RegisterClassExW(&windowClass) == 0)
-        return false;
+        return CreateFailed("RegisterClassEx");
 
     DWORD style = WS_OVERLAPPEDWINDOW;
     RECT rect = {0, 0, width, height};
@@ -285,7 +310,7 @@ bool PcOsWindowCreate(int width, int height, const char* title, bool visible, bo
     s_window = CreateWindowExW(0, kWindowClassName, wideTitle, style, CW_USEDEFAULT, CW_USEDEFAULT,
                                rect.right - rect.left, rect.bottom - rect.top, 0, 0, instance, 0);
     if (s_window == 0)
-        return false;
+        return CreateFailed("CreateWindowEx");
     s_deviceContext = GetDC(s_window);
     if (!CreateGlContext())
         return false;
@@ -304,6 +329,18 @@ bool PcOsWindowCreate(int width, int height, const char* title, bool visible, bo
         UpdateWindow(s_window);
     }
     return true;
+}
+
+std::string PcOsWindowCreateFailure()
+{
+    char text[160];
+    snprintf(text, sizeof(text), "%s failed, error %lu", s_createFailure, (unsigned long)s_createFailureError);
+    return text;
+}
+
+void PcOsShowMessage(const char* title, const char* text)
+{
+    MessageBoxA(s_window, text, title, MB_OK | MB_ICONWARNING | MB_SETFOREGROUND);
 }
 
 bool PcOsWindowPollEvent(PcOsWindowEvent* event)
@@ -347,6 +384,22 @@ void PcOsWindowSetMouseCaptured(bool captured)
         ConfineCursor();
     else
         ClipCursor(0);
+}
+
+void PcOsWindowSetCursorPosition(int x, int y, int* placedX, int* placedY)
+{
+    POINT position = {x, y};
+    ClientToScreen(s_window, &position);
+    SetCursorPos(position.x, position.y);
+
+    *placedX = x;
+    *placedY = y;
+    POINT placed;
+    if (GetCursorPos(&placed) && ScreenToClient(s_window, &placed))
+    {
+        *placedX = placed.x;
+        *placedY = placed.y;
+    }
 }
 
 void PcOsWindowSetCursorHidden(bool hidden)

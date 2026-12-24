@@ -72,7 +72,11 @@ int s_row = 1;
 int s_column = 0;
 Direction s_heldDirection = eDirection_None;
 unsigned long long s_nextRepeat = 0;
+bool s_deleteHeld = false;
+unsigned long long s_nextDeleteRepeat = 0;
 unsigned int s_keyboardTyping = 0;
+std::wstring s_nextLabel;
+std::wstring s_label;
 ResourceLocation s_buttonTexture(TN_GUI_GUI);
 
 wchar_t CharacterAt(int row, int column)
@@ -156,6 +160,33 @@ void Delete()
 {
     PcTextEntryBackspace();
     PlayPress();
+}
+
+bool DeleteKeySelected()
+{
+    return s_row >= kCharacterRows && s_column / 2 == eKey_Delete;
+}
+
+void UpdateDeleteRepeat(uint32_t hold)
+{
+    const bool held = (hold & VPAD_BUTTON_B) != 0 || ((hold & VPAD_BUTTON_A) != 0 && DeleteKeySelected());
+    const unsigned long long now = PcOsMonotonicNanoseconds();
+    if (!held)
+    {
+        s_deleteHeld = false;
+        return;
+    }
+    if (!s_deleteHeld)
+    {
+        s_deleteHeld = true;
+        s_nextDeleteRepeat = now + kFirstRepeatNanoseconds;
+        return;
+    }
+    if (now < s_nextDeleteRepeat)
+        return;
+    s_nextDeleteRepeat = now + kRepeatNanoseconds;
+    if (PcTextEntryText()[0] != 0)
+        Delete();
 }
 
 void ActivateSelected()
@@ -314,8 +345,15 @@ void DrawKeyboard(Minecraft* minecraft, Font* font)
 }
 }
 
+void PcTextKeyboardSetLabel(const wchar_t* label)
+{
+    s_nextLabel = label;
+}
+
 void PcTextKeyboardBegin()
 {
+    s_label = s_nextLabel;
+    s_nextLabel.clear();
     const PcGlyphSet glyphs = PcInputGlyphSet();
     s_shown = glyphs != ePcGlyphSet_Keyboard;
     s_shift = false;
@@ -323,6 +361,7 @@ void PcTextKeyboardBegin()
     s_row = 1;
     s_column = 0;
     s_heldDirection = eDirection_None;
+    s_deleteHeld = false;
     s_keyboardTyping = PcTextEntryKeyboardTyping();
 }
 
@@ -360,12 +399,13 @@ PcTextEntryResult PcTextKeyboardUpdate(uint32_t hold, uint32_t trigger, float st
             PcTextEntrySetResult(ePcTextEntry_Cancelled);
         }
     }
+    UpdateDeleteRepeat(hold);
     if ((trigger & VPAD_BUTTON_Y) != 0)
     {
         PcTextEntryType(u' ');
         PlayPress();
     }
-    if ((trigger & (VPAD_BUTTON_X | VPAD_BUTTON_R | VPAD_BUTTON_ZR)) != 0)
+    if ((trigger & (VPAD_BUTTON_X | VPAD_BUTTON_R | VPAD_BUTTON_ZR | VPAD_BUTTON_STICK_L)) != 0)
     {
         s_shift = !s_shift;
         PlayPress();
@@ -422,6 +462,8 @@ void PcTextKeyboardDraw()
     minecraft->mTextures->clearLastBoundId();
     PcTextEntryDrawLine(font, minecraft->mGui, boxLeft + 5, boxTop + 7, boxRight - boxLeft - 10,
                         static_cast<int>(0xFFFFFFFFu), (System::processTimeInMilliSecs() / 500) % 2 == 0);
+    if (!s_label.empty())
+        font->drawShadow(s_label, boxLeft, boxTop - 12, static_cast<int>(0xFFFFFFFFu));
     std::wstring hint(L"Enter: Done    Esc: Cancel");
     std::wstring secondHint;
     int hintY = boxBottom + 8;

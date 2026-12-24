@@ -235,6 +235,10 @@ int UIComponent_PressStartToPlay::AvatarReturned(void* context, unsigned char* d
 
 void UIComponent_PressStartToPlay::SetAchievementUnlocked(int player, int achievement)
 {
+#ifdef MINECRAFT_PC
+    if (UIScene_AchievementsMenu::GetInfo(achievement) == NULL)
+        return;
+#endif
     gProfile->GetProfileAvatar(player, AvatarReturned, new AvatarRequest(this, player, achievement));
 }
 

@@ -1,6 +1,7 @@
 #include "game/ui/UIScene_CreativeMenu.hpp"
 #ifdef MINECRAFT_PC
 #include "platform/pc/PcModContent.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 #endif
 #include "game/core/VirtualPadKeys.hpp"
 
@@ -70,6 +71,7 @@
 #include "game/world/block/NewStoneSlabBlock.hpp"
 #include "game/world/block/WoodSlabBlock.hpp"
 #include "game/world/block/PrismarineSlabBlock.hpp"
+#include "game/world/block/PurpurSlabBlock.hpp"
 #include "game/world/block/SaplingBlock.hpp"
 #include "game/world/block/OldLeafBlock.hpp"
 #include "game/world/block/NewLeafBlock.hpp"
@@ -941,18 +943,43 @@ void UIScene_CreativeMenu::staticCtor()
     builder.ITEM_BLOCKSTATE(Blocks::grass_path->defaultBlockState());
     builder.ITEM_BLOCKSTATE(Blocks::dirt->defaultBlockState());
     builder.ITEM_BLOCKSTATE(Blocks::cobblestone->defaultBlockState());
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        builder.ITEM_BLOCKSTATE(Blocks::smooth_stone->defaultBlockState());
+#endif
     builder.ITEM_BLOCKSTATE(Blocks::sand->defaultBlockState());
-    builder.ITEM_BLOCKSTATE(Blocks::sandstone->defaultBlockState());
-    builder.ITEM_BLOCKSTATE(
-        Blocks::sandstone->defaultBlockState()->setValue(SandStoneBlock::TYPE, SandStoneBlock::SMOOTH));
-    builder.ITEM_BLOCKSTATE(
-        Blocks::sandstone->defaultBlockState()->setValue(SandStoneBlock::TYPE, SandStoneBlock::CHISELED));
-    builder.ITEM_BLOCKSTATE(Blocks::sand->defaultBlockState()->setValue(SandBlock::TYPE, SandBlock::Variant::RED_SAND));
-    builder.ITEM_BLOCKSTATE(Blocks::red_sandstone->defaultBlockState());
-    builder.ITEM_BLOCKSTATE(Blocks::red_sandstone->defaultBlockState()->setValue(RedSandStoneBlock::TYPE,
-                                                                                 RedSandStoneBlock::Variant::SMOOTH));
-    builder.ITEM_BLOCKSTATE(Blocks::red_sandstone->defaultBlockState()->setValue(RedSandStoneBlock::TYPE,
-                                                                                 RedSandStoneBlock::Variant::CHISELED));
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        builder.ITEM_BLOCKSTATE(Blocks::sandstone->defaultBlockState());
+        builder.ITEM_BLOCKSTATE(
+            Blocks::sandstone->defaultBlockState()->setValue(SandStoneBlock::TYPE, SandStoneBlock::CHISELED));
+        builder.ITEM_BLOCKSTATE(
+            Blocks::sandstone->defaultBlockState()->setValue(SandStoneBlock::TYPE, SandStoneBlock::SMOOTH));
+        builder.ITEM_BLOCKSTATE(
+            Blocks::sand->defaultBlockState()->setValue(SandBlock::TYPE, SandBlock::Variant::RED_SAND));
+        builder.ITEM_BLOCKSTATE(Blocks::red_sandstone->defaultBlockState());
+        builder.ITEM_BLOCKSTATE(Blocks::red_sandstone->defaultBlockState()->setValue(
+            RedSandStoneBlock::TYPE, RedSandStoneBlock::Variant::CHISELED));
+        builder.ITEM_BLOCKSTATE(Blocks::red_sandstone->defaultBlockState()->setValue(
+            RedSandStoneBlock::TYPE, RedSandStoneBlock::Variant::SMOOTH));
+    }
+    else
+#endif
+    {
+        builder.ITEM_BLOCKSTATE(Blocks::sandstone->defaultBlockState());
+        builder.ITEM_BLOCKSTATE(
+            Blocks::sandstone->defaultBlockState()->setValue(SandStoneBlock::TYPE, SandStoneBlock::SMOOTH));
+        builder.ITEM_BLOCKSTATE(
+            Blocks::sandstone->defaultBlockState()->setValue(SandStoneBlock::TYPE, SandStoneBlock::CHISELED));
+        builder.ITEM_BLOCKSTATE(
+            Blocks::sand->defaultBlockState()->setValue(SandBlock::TYPE, SandBlock::Variant::RED_SAND));
+        builder.ITEM_BLOCKSTATE(Blocks::red_sandstone->defaultBlockState());
+        builder.ITEM_BLOCKSTATE(Blocks::red_sandstone->defaultBlockState()->setValue(
+            RedSandStoneBlock::TYPE, RedSandStoneBlock::Variant::SMOOTH));
+        builder.ITEM_BLOCKSTATE(Blocks::red_sandstone->defaultBlockState()->setValue(
+            RedSandStoneBlock::TYPE, RedSandStoneBlock::Variant::CHISELED));
+    }
     builder.ITEM_BLOCKSTATE(
         Blocks::stone->defaultBlockState()->setValue(StoneBlock::VARIANT, StoneBlock::Variant::GRANITE));
     builder.ITEM_BLOCKSTATE(
@@ -1014,6 +1041,14 @@ void UIScene_CreativeMenu::staticCtor()
     builder.ITEM_BLOCKSTATE(Blocks::stripped_log_jungle->defaultBlockState());
     builder.ITEM_BLOCKSTATE(Blocks::stripped_log_acacia->defaultBlockState());
     builder.ITEM_BLOCKSTATE(Blocks::stripped_log_dark_oak->defaultBlockState());
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        static const int WOOD_DATA[12] = {0, 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13};
+        for (int i = 0; i < 12; i++)
+            builder.ITEM_BLOCKSTATE(Blocks::wood->getBlockState(WOOD_DATA[i]));
+    }
+#endif
     builder.ITEM_BLOCKSTATE(Blocks::gravel->defaultBlockState());
     builder.ITEM_BLOCKSTATE(Blocks::brick_block->defaultBlockState());
     builder.ITEM_BLOCKSTATE(Blocks::mossy_cobblestone->defaultBlockState());
@@ -1035,6 +1070,10 @@ void UIScene_CreativeMenu::staticCtor()
     builder.ITEM_BLOCKSTATE(
         Blocks::prismarine->defaultBlockState()->setValue(PrismarineBlock::VARIANT, PrismarineBlock::Variant::DARK));
     builder.ITEM_BLOCKSTATE(Blocks::slime->defaultBlockState());
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        builder.ITEM_BLOCKSTATE(Blocks::scaffolding->defaultBlockState());
+#endif
     builder.ITEM_BLOCKSTATE(Blocks::fence->defaultBlockState());
     builder.ITEM_BLOCKSTATE(Blocks::spruce_fence->defaultBlockState());
     builder.ITEM_BLOCKSTATE(Blocks::birch_fence->defaultBlockState());
@@ -1072,6 +1111,10 @@ void UIScene_CreativeMenu::staticCtor()
     builder.ITEM_BLOCKSTATE(Blocks::end_bricks->defaultBlockState());
     builder.ITEM_AUX(Blocks::quartz_block, QuartzBlock::VARIANT, QuartzBlock::Variant::CHISELED);
     builder.ITEM_AUX(Blocks::quartz_block, QuartzBlock::VARIANT, QuartzBlock::Variant::LINES_Y);
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        builder.ITEM_AUX(Blocks::quartz_block, QuartzBlock::VARIANT, QuartzBlock::Variant::SMOOTH114);
+#endif
     builder.ITEM_BLOCKSTATE(Blocks::purpur_block->defaultBlockState());
     builder.ITEM_BLOCKSTATE(Blocks::purpur_pillar->defaultBlockState());
     builder.ITEM_BLOCKSTATE(Blocks::trapdoor->defaultBlockState());
@@ -1094,6 +1137,52 @@ void UIScene_CreativeMenu::staticCtor()
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::jungleDoor, 1, 0)));
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::acaciaDoor, 1, 0)));
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::darkOakDoor, 1, 0)));
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        builder.ITEM_AUX(Blocks::stone_slab, StoneSlabBlock::VARIANT, StoneSlabBlock::Variant::STONE);
+        builder.ITEM_AUX(Blocks::purpur_slab, PurpurSlabBlock::VARIANT, PurpurSlabBlock::Variant::STONE);
+        builder.ITEM_AUX(Blocks::stone_slab, StoneSlabBlock::VARIANT, StoneSlabBlock::Variant::COBBLESTONE);
+        builder.ITEM_AUX(Blocks::prismarine_slab, PrismarineSlabBlock::VARIANT,
+                         PrismarineSlabBlock::Variant::MOSSY_COBBLESTONE);
+        builder.ITEM_AUX(Blocks::stone_slab, StoneSlabBlock::VARIANT, StoneSlabBlock::Variant::SMOOTHBRICK);
+        builder.ITEM_AUX(Blocks::purpur_slab, PurpurSlabBlock::VARIANT, PurpurSlabBlock::Variant::MOSSY_STONE_BRICKS);
+        builder.ITEM_AUX(Blocks::wooden_slab, WoodSlabBlock::VARIANT, PlanksBlock::Variant::OAK);
+        builder.ITEM_AUX(Blocks::wooden_slab, WoodSlabBlock::VARIANT, PlanksBlock::Variant::SPRUCE);
+        builder.ITEM_AUX(Blocks::wooden_slab, WoodSlabBlock::VARIANT, PlanksBlock::Variant::BIRCH);
+        builder.ITEM_AUX(Blocks::wooden_slab, WoodSlabBlock::VARIANT, PlanksBlock::Variant::JUNGLE);
+        builder.ITEM_AUX(Blocks::wooden_slab, WoodSlabBlock::VARIANT, PlanksBlock::Variant::ACACIA);
+        builder.ITEM_AUX(Blocks::wooden_slab, WoodSlabBlock::VARIANT, PlanksBlock::Variant::DARK_OAK);
+        builder.ITEM_AUX(Blocks::stone_slab, StoneSlabBlock::VARIANT, StoneSlabBlock::Variant::SAND);
+        builder.ITEM_AUX(Blocks::purpur_slab, PurpurSlabBlock::VARIANT, PurpurSlabBlock::Variant::CUT_SANDSTONE);
+        builder.ITEM_AUX(Blocks::prismarine_slab, PrismarineSlabBlock::VARIANT,
+                         PrismarineSlabBlock::Variant::SMOOTH_SANDSTONE);
+        builder.ITEM_AUX(Blocks::stone_slab2, NewStoneSlabBlock::VARIANT, NewStoneSlabBlock::Variant::RED_SANDSTONE);
+        builder.ITEM_AUX(Blocks::purpur_slab, PurpurSlabBlock::VARIANT, PurpurSlabBlock::Variant::CUT_RED_SANDSTONE);
+        builder.ITEM_AUX(Blocks::stone_slab2, NewStoneSlabBlock::VARIANT,
+                         NewStoneSlabBlock::Variant::SMOOTH_RED_SANDSTONE);
+        builder.ITEM_AUX(Blocks::stone_slab2, NewStoneSlabBlock::VARIANT, NewStoneSlabBlock::Variant::GRANITE);
+        builder.ITEM_AUX(Blocks::stone_slab2, NewStoneSlabBlock::VARIANT, NewStoneSlabBlock::Variant::POLISHED_GRANITE);
+        builder.ITEM_AUX(Blocks::stone_slab2, NewStoneSlabBlock::VARIANT, NewStoneSlabBlock::Variant::DIORITE);
+        builder.ITEM_AUX(Blocks::stone_slab2, NewStoneSlabBlock::VARIANT, NewStoneSlabBlock::Variant::POLISHED_DIORITE);
+        builder.ITEM_AUX(Blocks::stone_slab2, NewStoneSlabBlock::VARIANT, NewStoneSlabBlock::Variant::ANDESITE);
+        builder.ITEM_AUX(Blocks::stone_slab2, NewStoneSlabBlock::VARIANT,
+                         NewStoneSlabBlock::Variant::POLISHED_ANDESITE);
+        builder.ITEM_AUX(Blocks::stone_slab, StoneSlabBlock::VARIANT, StoneSlabBlock::Variant::BRICK);
+        builder.ITEM_AUX(Blocks::stone_slab, StoneSlabBlock::VARIANT, StoneSlabBlock::Variant::NETHERBRICK);
+        builder.ITEM_AUX(Blocks::prismarine_slab, PrismarineSlabBlock::VARIANT,
+                         PrismarineSlabBlock::Variant::RED_NETHER_BRICK);
+        builder.ITEM_AUX(Blocks::purpur_slab, PurpurSlabBlock::VARIANT, PurpurSlabBlock::Variant::END_STONE_BRICK);
+        builder.ITEM_AUX(Blocks::stone_slab, StoneSlabBlock::VARIANT, StoneSlabBlock::Variant::QUARTZ);
+        builder.ITEM_AUX(Blocks::purpur_slab, PurpurSlabBlock::VARIANT, PurpurSlabBlock::Variant::SMOOTH_QUARTZ);
+        builder.ITEM_AUX(Blocks::purpur_slab, PurpurSlabBlock::VARIANT, PurpurSlabBlock::Variant::DEFAULT);
+        builder.ITEM_AUX(Blocks::prismarine_slab, PrismarineSlabBlock::VARIANT, PrismarineSlabBlock::Variant::ROUGH);
+        builder.ITEM_AUX(Blocks::prismarine_slab, PrismarineSlabBlock::VARIANT, PrismarineSlabBlock::Variant::DARK);
+        builder.ITEM_AUX(Blocks::prismarine_slab, PrismarineSlabBlock::VARIANT, PrismarineSlabBlock::Variant::BRICKS);
+    }
+    else
+    {
+#endif
     builder.ITEM_AUX(Blocks::stone_slab, StoneSlabBlock::VARIANT, StoneSlabBlock::Variant::STONE);
     builder.ITEM_AUX(Blocks::stone_slab, StoneSlabBlock::VARIANT, StoneSlabBlock::Variant::SAND);
     builder.ITEM_AUX(Blocks::stone_slab2, NewStoneSlabBlock::VARIANT, NewStoneSlabBlock::Variant::RED_SANDSTONE);
@@ -1112,23 +1201,65 @@ void UIScene_CreativeMenu::staticCtor()
     builder.ITEM_AUX(Blocks::prismarine_slab, PrismarineSlabBlock::VARIANT, PrismarineSlabBlock::Variant::ROUGH);
     builder.ITEM_AUX(Blocks::prismarine_slab, PrismarineSlabBlock::VARIANT, PrismarineSlabBlock::Variant::BRICKS);
     builder.ITEM_AUX(Blocks::prismarine_slab, PrismarineSlabBlock::VARIANT, PrismarineSlabBlock::Variant::DARK);
-    builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::oak_stairs, 1, 2)));
-    builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::spruce_stairs, 1, 2)));
-    builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::birch_stairs, 1, 2)));
-    builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::jungle_stairs, 1, 2)));
-    builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::acacia_stairs, 1, 2)));
-    builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::dark_oak_stairs, 1, 2)));
-    builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::stone_stairs, 1, 2)));
-    builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::brick_stairs, 1, 2)));
-    builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::stone_brick_stairs, 1, 2)));
-    builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::nether_brick_stairs, 1, 2)));
-    builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::sandstone_stairs, 1, 2)));
-    builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::red_sandstone_stairs, 1, 2)));
-    builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::quartz_stairs, 1, 2)));
-    builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::purpur_stairs, 1, 2)));
-    builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::prismarine_stairs, 1, 2)));
-    builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::prismarine_bricks_stairs, 1, 2)));
-    builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::dark_prismarine_stairs, 1, 2)));
+#ifdef MINECRAFT_PC
+    }
+#endif
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::stone_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::cobblestone_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::mossy_cobblestone_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::stone_brick_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::mossy_stone_brick_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::oak_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::spruce_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::birch_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::jungle_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::acacia_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::dark_oak_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::sandstone_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::smooth_sandstone_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::red_sandstone_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::smooth_red_sandstone_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::granite_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::smooth_granite_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::diorite_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::smooth_diorite_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::andesite_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::smooth_andesite_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::brick_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::nether_brick_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::red_nether_brick_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::end_brick_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::quartz_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::smooth_quartz_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::purpur_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::prismarine_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::dark_prismarine_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::prismarine_bricks_stairs, 1, 2)));
+    }
+    else
+#endif
+    {
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::oak_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::spruce_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::birch_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::jungle_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::acacia_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::dark_oak_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::stone_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::brick_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::stone_brick_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::nether_brick_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::sandstone_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::red_sandstone_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::quartz_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::purpur_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::prismarine_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::prismarine_bricks_stairs, 1, 2)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::dark_prismarine_stairs, 1, 2)));
+    }
     builder.ITEM_BLOCKSTATE(Blocks::hardened_clay->defaultBlockState());
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::stained_hardened_clay, 1, 15)));
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::stained_hardened_clay, 1, 11)));
@@ -1160,6 +1291,10 @@ void UIScene_CreativeMenu::staticCtor()
     builder.ITEM_BLOCKSTATE(Blocks::pumpkin->defaultBlockState());
     builder.ITEM_BLOCKSTATE(Blocks::carved_pumpkin->defaultBlockState());
     builder.ITEM_BLOCKSTATE(Blocks::lit_pumpkin->defaultBlockState());
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        builder.ITEM_BLOCKSTATE(Blocks::bamboo->defaultBlockState());
+#endif
     builder.ITEM_BLOCKSTATE(
         Blocks::sapling->defaultBlockState()->setValue(SaplingBlock::TYPE, PlanksBlock::Variant::OAK));
     builder.ITEM_BLOCKSTATE(
@@ -1179,6 +1314,10 @@ void UIScene_CreativeMenu::staticCtor()
     builder.ITEM_BLOCKSTATE(Blocks::vine->defaultBlockState());
     builder.ITEM_BLOCKSTATE(Blocks::waterlily->defaultBlockState());
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::torch, 1, 5)));
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        builder.ITEM_BLOCKSTATE(Blocks::lantern->defaultBlockState());
+#endif
     builder.ITEM_AUX(Blocks::tallgrass, TallGrassBlock::VARIANT, TallGrassBlock::Variant::DEAD_BUSH);
     builder.ITEM_AUX(Blocks::tallgrass, TallGrassBlock::VARIANT, TallGrassBlock::Variant::GRASS);
     builder.ITEM_BLOCKSTATE(
@@ -1197,6 +1336,14 @@ void UIScene_CreativeMenu::staticCtor()
     builder.ITEM_AUX(Blocks::red_flower, Blocks::red_flower->getFlowerProperty(), FlowerBlock::Flower::WHITE_TULIP);
     builder.ITEM_AUX(Blocks::red_flower, Blocks::red_flower->getFlowerProperty(), FlowerBlock::Flower::PINK_TULIP);
     builder.ITEM_AUX(Blocks::red_flower, Blocks::red_flower->getFlowerProperty(), FlowerBlock::Flower::OXEYE_DAISY);
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        builder.ITEM_AUX(Blocks::red_flower, Blocks::red_flower->getFlowerProperty(), FlowerBlock::Flower::CORNFLOWER);
+        builder.ITEM_AUX(Blocks::red_flower, Blocks::red_flower->getFlowerProperty(),
+                         FlowerBlock::Flower::LILY_OF_THE_VALLEY);
+    }
+#endif
     builder.ITEM_BLOCKSTATE(Blocks::double_plant->defaultBlockState()->setValue(DoublePlantBlock::VARIANT,
                                                                                 DoublePlantBlock::Variant::SUNFLOWER));
     builder.ITEM_AUX(Blocks::double_plant, DoublePlantBlock::VARIANT, DoublePlantBlock::Variant::SYRINGA);
@@ -1215,6 +1362,14 @@ void UIScene_CreativeMenu::staticCtor()
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::painting, 1, 0)));
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::itemFrame, 1, 0)));
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::sign, 1, 0)));
+    if (PcUpdate114Enabled())
+    {
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::spruceSign, 1, 0)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::birchSign, 1, 0)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::acaciaSign, 1, 0)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::jungleSign, 1, 0)));
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::darkOakSign, 1, 0)));
+    }
     builder.ITEM_BLOCKSTATE(Blocks::bookshelf->defaultBlockState());
     builder.ITEM_BLOCKSTATE(Blocks::hay_block->defaultBlockState());
     builder.ITEM_BLOCKSTATE(Blocks::bone_block->defaultBlockState());
@@ -1225,6 +1380,21 @@ void UIScene_CreativeMenu::staticCtor()
         Blocks::cobblestone_wall->defaultBlockState()->setValue(WallBlock::VARIANT, WallBlock::Variant::COBBLESTONE));
     builder.ITEM_BLOCKSTATE(
         Blocks::cobblestone_wall->defaultBlockState()->setValue(WallBlock::VARIANT, WallBlock::Variant::MOSSY));
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        WallBlock::Variant* walls[12] = {
+            WallBlock::Variant::GRANITE,      WallBlock::Variant::DIORITE,           WallBlock::Variant::ANDESITE,
+            WallBlock::Variant::SANDSTONE,    WallBlock::Variant::RED_SANDSTONE,     WallBlock::Variant::STONE_BRICK,
+            WallBlock::Variant::MOSSY_STONE_BRICK, WallBlock::Variant::BRICK,        WallBlock::Variant::NETHER_BRICK,
+            WallBlock::Variant::RED_NETHER_BRICK,  WallBlock::Variant::END_STONE_BRICK, WallBlock::Variant::PRISMARINE};
+        for (int i = 0; i < 12; i++)
+        {
+            builder.ITEM_BLOCKSTATE(
+                Blocks::cobblestone_wall->defaultBlockState()->setValue(WallBlock::VARIANT, walls[i]));
+        }
+    }
+#endif
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::concrete, 1, 15)));
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::concrete, 1, 11)));
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::concrete, 1, 3)));
@@ -1273,6 +1443,13 @@ void UIScene_CreativeMenu::staticCtor()
     builder.ITEM_BLOCKSTATE(Blocks::white_glazed_terracotta->defaultBlockState());
     builder.ITEM_BLOCKSTATE(Blocks::silver_glazed_terracotta->defaultBlockState());
     builder.ITEM_BLOCKSTATE(Blocks::gray_glazed_terracotta->defaultBlockState());
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        for (int pattern = 0; pattern < 6; ++pattern)
+            builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::bannerPattern, 1, pattern)));
+    }
+#endif
     builder.BANNER(DyeColor::RED, NULL);
     builder.BANNER(DyeColor::ORANGE, NULL);
     builder.BANNER(DyeColor::YELLOW, NULL);
@@ -1289,6 +1466,14 @@ void UIScene_CreativeMenu::staticCtor()
     builder.BANNER(DyeColor::BLACK, NULL);
     builder.BANNER(DyeColor::GREEN, NULL);
     builder.BANNER(DyeColor::BROWN, NULL);
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        not_null_ptr<ItemInstance> illagerBanner(BannerItem::makeBanner(DyeColor::BLACK, NULL, true));
+        BannerBlockEntity::addTags(illagerBanner, DyeColor::BLACK->getItemData(), NULL);
+        builder.ADD(illagerBanner);
+    }
+#endif
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::wool, 1, 15)));
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::wool, 1, 11)));
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Blocks::wool, 1, 3)));
@@ -1453,6 +1638,25 @@ void UIScene_CreativeMenu::staticCtor()
     builder.ITEM_BLOCKSTATE(Blocks::enchanting_table->defaultBlockState());
     builder.ITEM_BLOCKSTATE(Blocks::beacon->defaultBlockState());
     builder.ITEM_BLOCKSTATE(Blocks::conduit->defaultBlockState());
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        builder.ITEM_BLOCKSTATE(Blocks::barrel->defaultBlockState());
+        builder.ITEM_BLOCKSTATE(Blocks::cartography_table->defaultBlockState());
+        builder.ITEM_BLOCKSTATE(Blocks::loom->defaultBlockState());
+        builder.ITEM_BLOCKSTATE(Blocks::lectern->defaultBlockState());
+        builder.ITEM_BLOCKSTATE(Blocks::blast_furnace->defaultBlockState());
+        builder.ITEM_BLOCKSTATE(Blocks::smoker->defaultBlockState());
+        builder.ITEM_BLOCKSTATE(Blocks::campfire->defaultBlockState());
+        builder.ITEM_BLOCKSTATE(Blocks::composter->defaultBlockState());
+        builder.ITEM_BLOCKSTATE(Blocks::grindstone->defaultBlockState());
+        builder.ITEM_BLOCKSTATE(Blocks::stonecutter->defaultBlockState());
+        builder.ITEM_BLOCKSTATE(Blocks::fletching_table->defaultBlockState());
+        builder.ITEM_BLOCKSTATE(Blocks::smithing_table->defaultBlockState());
+        builder.ITEM_BLOCKSTATE(Blocks::bell->defaultBlockState());
+        builder.ITEM_BLOCKSTATE(Blocks::undyed_shulker_box->defaultBlockState());
+    }
+#endif
     builder.ITEM_BLOCKSTATE(Blocks::black_shulker_box->defaultBlockState());
     builder.ITEM_BLOCKSTATE(Blocks::blue_shulker_box->defaultBlockState());
     builder.ITEM_BLOCKSTATE(Blocks::light_blue_shulker_box->defaultBlockState());
@@ -1537,7 +1741,18 @@ void UIScene_CreativeMenu::staticCtor()
     builder.DEBUG_SPAWN_EGG(L"evocation_illager", L"");
     builder.DEBUG_SPAWN_EGG(L"vex", L"");
     builder.DEBUG_SPAWN_EGG(L"vindication_illager", L"");
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        builder.DEBUG_SPAWN_EGG(L"pillager", L"");
+        builder.DEBUG_SPAWN_EGG(L"ravager", L"");
+    }
+#endif
     builder.DEBUG_SPAWN_EGG(L"villager", L"");
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        builder.DEBUG_SPAWN_EGG(L"wandering_trader", L"");
+#endif
     builder.DEBUG_SPAWN_EGG(L"bat", L"");
     builder.DEBUG_SPAWN_EGG(L"pig", L"");
     builder.DEBUG_SPAWN_EGG(L"sheep", L"");
@@ -1553,7 +1768,15 @@ void UIScene_CreativeMenu::staticCtor()
     builder.DEBUG_SPAWN_EGG(L"parrot", L"");
     builder.DEBUG_SPAWN_EGG(L"wolf", L"");
     builder.DEBUG_SPAWN_EGG(L"ocelot", L"");
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        builder.DEBUG_SPAWN_EGG(L"cat", L"");
+#endif
     builder.DEBUG_SPAWN_EGG(L"polar_bear", L"");
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        builder.DEBUG_SPAWN_EGG(L"panda", L"");
+#endif
     builder.DEBUG_SPAWN_EGG(L"horse", L"");
     builder.DEBUG_SPAWN_EGG(L"donkey", L"");
     builder.DEBUG_SPAWN_EGG(L"mule", L"");
@@ -1619,6 +1842,10 @@ void UIScene_CreativeMenu::staticCtor()
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::beetroot, 1, 0)));
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::chorusFruit, 1, 0)));
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::driedKelp, 1, 0)));
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::sweetBerries, 1, 0)));
+#endif
 
     builder.mItems = &s_groupItems[ECreative_Inventory_Groups_ToolsAndCombat];
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::compass, 1, 0)));
@@ -1671,6 +1898,8 @@ void UIScene_CreativeMenu::staticCtor()
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::diamondPickaxe, 1, 0)));
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::diamondAxe, 1, 0)));
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::diamondHoe, 1, 0)));
+    if (PcUpdate114Enabled())
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::shield, 1, 0)));
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::fireCharge, 1, 0)));
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::clock, 1, 0)));
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::shears, 1, 0)));
@@ -1685,6 +1914,8 @@ void UIScene_CreativeMenu::staticCtor()
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::armorStand, 1, 0)));
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::turtleHelmet, 1, 0)));
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::trident, 1, 0)));
+    if (PcUpdate114Enabled())
+        builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::crossbow, 1, 0)));
     builder.POTION(Items::tippedArrow, Potions::NIGHT_VISION);
     builder.POTION(Items::tippedArrow, Potions::INVISIBILITY);
     builder.POTION(Items::tippedArrow, Potions::LEAPING);
@@ -1801,6 +2032,13 @@ void UIScene_CreativeMenu::staticCtor()
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::dye, 1, 15)));
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::dye, 1, 7)));
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::dye, 1, 8)));
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        for (int dye = 16; dye < 20; dye++)
+            builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::dye, 1, dye)));
+    }
+#endif
 
     builder.mItems = &s_groupItems[ECreative_Inventory_Groups_BrewingIngredients];
     builder.ADD(not_null_ptr<ItemInstance>(new ItemInstance(Items::experienceBottle, 1, 0)));

@@ -17,8 +17,15 @@
 #include "game/world/block/BlockPos.hpp"
 #include "game/world/generation/FlatGeneratorInfo.hpp"
 #include "game/world/generation/VillagePieces.hpp"
+#include "game/world/LevelData.hpp"
+#include "game/world/LevelType.hpp"
+#include "game/world/generation/JigsawPlacement.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 std::vector<Biome*> VillageFeature::allowedBiomes;
+std::vector<Biome*> VillageFeature::sJigsawBiomes;
 
 VillageFeature::VillageFeature(int size) : StructureFeature()
 {
@@ -41,11 +48,27 @@ void VillageFeature::staticCtor()
     allowedBiomes.push_back(Biome::TAIGA);
     allowedBiomes.push_back(Biome::COLD_TAIGA);
     allowedBiomes.push_back(Biome::ICE_PLAINS);
+
+    sJigsawBiomes.push_back(Biome::PLAINS);
+    sJigsawBiomes.push_back(Biome::SUNFLOWER_PLAINS);
+    sJigsawBiomes.push_back(Biome::SAVANNA);
+    sJigsawBiomes.push_back(Biome::ICE_PLAINS);
+    sJigsawBiomes.push_back(Biome::TAIGA);
+    sJigsawBiomes.push_back(Biome::TAIGA_HILLS);
+    sJigsawBiomes.push_back(Biome::COLD_TAIGA);
+    sJigsawBiomes.push_back(Biome::COLD_TAIGA_HILLS);
+    sJigsawBiomes.push_back(Biome::DESERT);
+}
+
+void VillageFeature::setLevelSource(GenericOverworldLevelSource* source)
+{
+    mLevelSource = source;
 }
 
 void VillageFeature::_init(int size)
 {
     mVillageSize = 0;
+    mLevelSource = NULL;
     mSpacing = 0x20;
     mSeparation = 8;
     mSize = size << 4;
@@ -59,7 +82,11 @@ std::wstring VillageFeature::getFeatureName()
 bool VillageFeature::isFeatureChunk(int chunkX, int chunkZ, bool flatWorld)
 {
     int spacing = mSpacing;
-    if (!flatWorld)
+    bool jigsaw = false;
+#ifdef MINECRAFT_PC
+    jigsaw = PcUpdate114Enabled() && mLevelSource != NULL;
+#endif
+    if (!flatWorld && (!jigsaw || level->getLevelData()->getXZSize() < 128))
         spacing = 16;
     int originalX = chunkX;
     int originalZ = chunkZ;
@@ -77,6 +104,17 @@ bool VillageFeature::isFeatureChunk(int chunkX, int chunkZ, bool flatWorld)
     chunkX = originalX;
     chunkZ = originalZ;
     LevelGenerationOptions* options = gApp.getLevelGenerationOptions();
+    if (jigsaw)
+    {
+        bool forced = options != NULL && options->isFeatureChunk(chunkX, chunkZ, eFeatureType_Village, NULL);
+        bool centre = chunkX == centerX && chunkZ == centerZ;
+        if (!forced && !centre)
+            return false;
+        if (level->getBiomeSource()->containsOnly(chunkX * 16 + 8, chunkZ * 16 + 8,
+                                                  level->getLevelData()->getBiomeScale(), sJigsawBiomes))
+            return true;
+        return forced && !centre;
+    }
     if ((options != NULL && options->isFeatureChunk(chunkX, chunkZ, eFeatureType_Village, NULL))
         || (chunkX == centerX && chunkZ == centerZ))
     {
@@ -98,6 +136,10 @@ BlockPos* VillageFeature::getNearestGeneratedFeature(Level* levelIn, const Block
 StructureStart* VillageFeature::createStructureStart(int chunkX, int chunkZ)
 {
     gApp.AddTerrainFeaturePosition((_eTerrainFeatureType)3, chunkX, chunkZ);
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled() && mLevelSource != NULL)
+        return new VillageStart(level, mLevelSource, random, chunkX, chunkZ, mVillageSize, mSize);
+#endif
     return new VillageStart(level, random, chunkX, chunkZ, mVillageSize, mSize);
 }
 
@@ -143,6 +185,20 @@ VillageFeature::VillageStart::VillageStart(Level* levelIn, Random& random, int c
             ++nonRoadCount;
     }
     mValid = nonRoadCount > 2;
+}
+
+VillageFeature::VillageStart::VillageStart(Level* levelIn, GenericOverworldLevelSource* source, Random& random,
+                                           int chunkX, int chunkZ, int size, int distance)
+    : StructureStart(chunkX, chunkZ),
+      mValid(false),
+      mDistance(distance)
+{
+    int maxDepth = 6;
+    if (size == 0 && levelIn->getLevelData()->getGeneratorType() == LevelType::FLAT)
+        maxDepth = 3;
+    JigsawPlacement::addVillagePieces(levelIn, source, random, chunkX, chunkZ, maxDepth, mPieces);
+    calculateBoundingBox();
+    mValid = mPieces.size() > 1;
 }
 
 VillageFeature::VillageStart::VillageStart() : StructureStart(), mValid(false), mDistance(0)

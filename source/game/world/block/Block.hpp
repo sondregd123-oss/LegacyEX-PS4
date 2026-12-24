@@ -114,7 +114,19 @@ enum EBlockRenderShape
     BLOCK_RENDER_SEAGRASS = 52,
     BLOCK_RENDER_SEA_PICKLE = 53,
     BLOCK_RENDER_CONDUIT = 54,
-    BLOCK_RENDER_COMMAND_BLOCK = 55
+    BLOCK_RENDER_BAMBOO = 55,
+    BLOCK_RENDER_BAMBOO_SAPLING = 56,
+    BLOCK_RENDER_SCAFFOLDING = 57,
+    BLOCK_RENDER_COMMAND_BLOCK = 58,
+    BLOCK_RENDER_LECTERN = 59,
+    BLOCK_RENDER_LANTERN = 60,
+    BLOCK_RENDER_LOOM = 61,
+    BLOCK_RENDER_COMPOSTER = 62,
+    BLOCK_RENDER_BELL = 63,
+    BLOCK_RENDER_GRINDSTONE = 64,
+    BLOCK_RENDER_STONECUTTER = 65,
+    BLOCK_RENDER_CAMPFIRE = 66,
+    BLOCK_RENDER_BARREL = 67
 };
 
 enum EBlockOffsetType
@@ -167,6 +179,7 @@ public:
     virtual bool isValidSpawn(const BlockState* state, boost::shared_ptr<Entity> entity);
     virtual int getLightEmission(const BlockState* state);
     virtual bool ParticlesSurviveWithin();
+    virtual bool canHoldHangingBlock(const BlockState* state);
     virtual unsigned int GetInteractTooltip(const BlockTooltipDataHolder& tooltipData);
     virtual unsigned int GetHitTooltip(const BlockTooltipDataHolder& tooltipData);
     virtual const MaterialColor* getMapColor(const BlockState* state, LevelSource* levelSource, const BlockPos& pos);
@@ -191,6 +204,9 @@ public:
     virtual bool isCubeShaped(const BlockState* state);
     virtual bool hasCustomBreakingProgress(const BlockState* state);
     virtual bool isPathfindable(LevelSource* levelSource, const BlockPos& pos);
+#ifdef MINECRAFT_PC
+    virtual bool isPathfindable(LevelSource* levelSource, const BlockPos& fromPos, const BlockPos& pos);
+#endif
     virtual EBlockRenderShape getRenderShape(const BlockState* state);
     virtual bool hasInHandRenderOffset();
     virtual bool mayReplaceWithPlace(LevelSource* levelSource, const BlockPos& pos);
@@ -208,6 +224,9 @@ public:
     virtual bool canContainLiquid(const BlockState* state) const;
     virtual bool isStrippable();
     virtual const BlockState* getStrippedBlock(const BlockState* state);
+#ifdef MINECRAFT_PC
+    virtual bool isStrippable(const BlockState* state);
+#endif
     virtual bool liquidCanFlowIntoFromDirection(LevelSource* levelSource, const BlockPos& pos,
                                                 const Direction* direction) const;
     virtual const AABB* getShape(const BlockState* state, LevelSource* levelSource, const BlockPos& pos);
@@ -278,6 +297,10 @@ public:
     virtual bool isSignalSource(const BlockState* state);
     virtual void entityInside(Level* level, const BlockPos& pos, const BlockState* state,
                               const boost::shared_ptr<Entity>& entity);
+#ifdef MINECRAFT_PC
+    virtual void onProjectileHit(Level* level, const BlockPos& pos) {}
+    virtual bool isProjectileSensitive() { return false; }
+#endif
     virtual int getDirectSignal(const BlockState* state, LevelSource* levelSource, const BlockPos& pos,
                                 const Direction* direction);
     virtual bool waterSpreadCausesSpawn();
@@ -313,6 +336,10 @@ public:
     virtual bool hasAnalogOutputSignal(const BlockState* state);
     virtual int getAnalogOutputSignal(const BlockState* state, Level* level, const BlockPos& pos);
     virtual Block* setIconName(const std::wstring& iconName);
+#ifdef MINECRAFT_PC
+    Block* setFaceTextures(const std::wstring& down, const std::wstring& up, const std::wstring& north,
+                           const std::wstring& south, const std::wstring& west, const std::wstring& east);
+#endif
     virtual std::wstring getIconName();
     virtual void registerIcons(IconRegister* iconRegister);
     virtual std::wstring getTileItemIconName();
@@ -414,10 +441,14 @@ public:
     TextureAtlasSprite* mIcon;
     TextureAtlasSprite* mCarriedIcon;
     EBlockType mBlockType;
+#ifdef MINECRAFT_PC
+    std::wstring mFaceIconNames[6];
+    TextureAtlasSprite* mFaceIcons[6];
+    bool mHasFaceTextures;
+#endif
 };
 
 extern unsigned int THREAD_STORAGE_INDEX;
-
 
 boost::shared_ptr<ItemInstance> createItem(Block* block);
 

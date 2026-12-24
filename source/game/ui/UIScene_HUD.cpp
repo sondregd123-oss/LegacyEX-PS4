@@ -29,6 +29,7 @@
 #include "platform/pc/PcNativeMods.hpp"
 #include "platform/pc/PcGlide.hpp"
 #include "platform/pc/PcSettings.hpp"
+#include "platform/pc/PcChat.hpp"
 #endif
 #include "game/core/Gui.hpp"
 #include "game/core/HumanoidArm.hpp"
@@ -65,6 +66,53 @@
 #include "game/world/generation/MultiplayerLocalPlayer.hpp"
 #include "game/world/generation/Player.hpp"
 #include "platform/wiiu/CProfile.hpp"
+
+#ifdef MINECRAFT_PC
+static const unsigned int CHAT_COLOURS[16] = {0x000000, 0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000, 0xAA00AA,
+                                              0xFFAA00, 0xAAAAAA, 0x555555, 0x5555FF, 0x55FF55, 0x55FFFF,
+                                              0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF};
+
+static std::wstring ChatColoursToHtml(const std::wstring& text)
+{
+    if (text.find(L'\u00A7') == std::wstring::npos)
+        return text;
+    std::wstring html;
+    bool coloured = false;
+    for (std::wstring::size_type i = 0; i < text.length(); ++i)
+    {
+        if (text[i] != L'\u00A7')
+        {
+            html += text[i];
+            continue;
+        }
+        if (i + 1 >= text.length())
+            break;
+        ++i;
+        wchar_t code = text[i];
+        int colour = -1;
+        if (code >= L'0' && code <= L'9')
+            colour = code - L'0';
+        else if (code >= L'a' && code <= L'f')
+            colour = code - L'a' + 10;
+        else if (code >= L'A' && code <= L'F')
+            colour = code - L'A' + 10;
+        if (colour < 0 && code != L'r' && code != L'R')
+            continue;
+        if (coloured)
+            html += L"</font>";
+        coloured = colour >= 0;
+        if (coloured)
+        {
+            wchar_t tag[32];
+            std::swprintf(tag, 32, L"<font color=\"#%06X\">", CHAT_COLOURS[colour]);
+            html += tag;
+        }
+    }
+    if (coloured)
+        html += L"</font>";
+    return html;
+}
+#endif
 
 UIScene_HUD::UIScene_HUD(int sceneType, void*, UILayer* layer) : UIScene(sceneType, layer)
 {
@@ -390,6 +438,11 @@ void UIScene_HUD::tick()
                 std::wstring name = L10N::GetString(bossEvent->getNameId());
                 if (!bossEvent->getName().empty())
                     name = bossEvent->getName();
+#ifdef MINECRAFT_PC
+                if (bossEvent->getNameId() == IDS_RAID && bossEvent->getNameValue() >= 0)
+                    name = replaceAll(std::wstring(L10N::GetString(IDS_RAID_MOBS_REMAINING)), std::wstring(L"%d"),
+                                      _toString<int>(bossEvent->getNameValue()));
+#endif
                 SetBossBar(index, bossEvent->getPercent(), name);
             }
             ++index;
@@ -1188,9 +1241,16 @@ void UIScene_HUD::updateGameModePlayers()
     Minecraft* minecraft = Minecraft::GetInstance();
     const int pad = static_cast<int>(getPad());
     const int networkPlayerCount = CGameNetworkManager::sInstance.GetPlayerCount();
-    int slotStates[8];
-    for (int i = 0; i < 8; ++i)
-        slotStates[i] = 8;
+#ifdef MINECRAFT_PC
+    const int SLOTS = getFJ_Hud() != NULL ? getFJ_Hud()->PcGameModePlayerSlots() : 8;
+#else
+    const int SLOTS = 8;
+#endif
+    const int EMPTY_STATE = SLOTS;
+    const int DEAD_STATE = SLOTS + 1;
+    int slotStates[16];
+    for (int i = 0; i < 16; ++i)
+        slotStates[i] = EMPTY_STATE;
 
     boost::shared_ptr<MultiplayerLocalPlayer>& localPlayer = minecraft->mLocalPlayers[pad];
     bool showNumPlayers = true;
@@ -1218,7 +1278,7 @@ void UIScene_HUD::updateGameModePlayers()
         }
     }
 
-    for (int index = 0; index < 8; ++index)
+    for (int index = 0; index < SLOTS; ++index)
     {
         boost::shared_ptr<Player> player = Minecraft::GetInstance()->GetPlayerByPlayerIndex(index);
         if (player != 0 && !player->isSpectator())
@@ -1231,7 +1291,7 @@ void UIScene_HUD::updateGameModePlayers()
             }
 
             if (!alive)
-                slotStates[player->mPlayerIndex] = 9;
+                slotStates[player->mPlayerIndex] = DEAD_STATE;
             else
                 slotStates[player->mPlayerIndex] = player->mPlayerIndex;
         }
@@ -1240,7 +1300,9 @@ void UIScene_HUD::updateGameModePlayers()
     ClientMasterGameMode* gameMode = Minecraft::GetInstance()->GetClientMasterGameMode();
     SetGameModeNumPlayers(showGhost ? networkPlayerCount + 1 : networkPlayerCount, showNumPlayers);
 
-    const int localIndex = localPlayer != 0 ? localPlayer->mPlayerIndex : 0;
+    int localIndex = localPlayer != 0 ? localPlayer->mPlayerIndex : 0;
+    if (localIndex < 0 || localIndex >= SLOTS)
+        localIndex = 0;
     int displaySlot = 0;
 
     if (glideLayout)
@@ -1253,7 +1315,7 @@ void UIScene_HUD::updateGameModePlayers()
         displaySlot = 1;
     }
 
-    for (int group = 0; group < 4; ++group)
+    for (int group = 0; group < SLOTS / 2; ++group)
     {
         for (int pair = 0; pair < 2; ++pair)
         {
@@ -1267,7 +1329,7 @@ void UIScene_HUD::updateGameModePlayers()
                 visible = false;
 
             const int state = slotStates[playerIndex];
-            if (state != 9 && state != 8 && (localIndex != playerIndex || !glideLayout))
+            if (state != DEAD_STATE && state != EMPTY_STATE && (localIndex != playerIndex || !glideLayout))
             {
                 SetGameModePlayerState(displaySlot, static_cast<eGameModePlayerState>(state), visible);
                 m_gameModePlayerSlots[playerIndex] = displaySlot;
@@ -1276,7 +1338,7 @@ void UIScene_HUD::updateGameModePlayers()
         }
     }
 
-    for (int group = 0; group < 4; ++group)
+    for (int group = 0; group < SLOTS / 2; ++group)
     {
         for (int pair = 0; pair < 2; ++pair)
         {
@@ -1290,7 +1352,7 @@ void UIScene_HUD::updateGameModePlayers()
                 visible = false;
 
             const int state = slotStates[playerIndex];
-            if ((state == 9 || state == 8) && (localIndex != playerIndex || !glideLayout))
+            if ((state == DEAD_STATE || state == EMPTY_STATE) && (localIndex != playerIndex || !glideLayout))
             {
                 SetGameModePlayerState(displaySlot, static_cast<eGameModePlayerState>(state), visible);
                 m_gameModePlayerSlots[playerIndex] = displaySlot;
@@ -1306,7 +1368,7 @@ void UIScene_HUD::updateGameModePlayers()
     }
 
     m_ghostPlayerSlot = networkPlayerCount;
-    SetGameModePlayerState(networkPlayerCount, static_cast<eGameModePlayerState>(9), true);
+    SetGameModePlayerState(networkPlayerCount, static_cast<eGameModePlayerState>(DEAD_STATE), true);
 }
 void UIScene_HUD::ClearGlideHUD(int player)
 {
@@ -1876,7 +1938,12 @@ void UIScene_HUD::updateFrameTick()
                 }
             }
 
-            for (int index = 0; index < 8; ++index)
+#ifdef MINECRAFT_PC
+            const int trackedSlots = getFJ_Hud() != NULL ? getFJ_Hud()->PcGameModePlayerSlots() : 8;
+#else
+            const int trackedSlots = 8;
+#endif
+            for (int index = 0; index < trackedSlots; ++index)
             {
                 boost::shared_ptr<Player> trackedPlayer = Minecraft::GetInstance()->GetPlayerByPlayerIndex(index);
                 if (trackedPlayer == localPlayer && localPlayer->isSpectator()
@@ -2175,12 +2242,24 @@ void UIScene_HUD::handleTimerComplete(int)
     }
     else
     {
+#ifdef MINECRAFT_PC
+        const bool fullScreen = minecraft->mLocalPlayers[playerId]->mViewport == C4JRender::eViewportType_FullScreen;
+        const bool chatOpen = fullScreen && PcSettingsNativeChat() && PcChatActive();
+        const int messageCount = (int)gui->mMessages[playerId].size();
+        const int first = chatOpen ? PcChatScroll(messageCount > 10 ? messageCount - 10 : 0) : 0;
+        if (chatOpen)
+            gApp.SetOpacityTimer(playerId);
+#else
+        const int first = 0;
+#endif
         for (int i = 0; i < 10; ++i)
         {
-            float opacity = static_cast<float>(gui->getOpacity(playerId, static_cast<unsigned int>(i)));
+            float opacity = static_cast<float>(gui->getOpacity(playerId, static_cast<unsigned int>(first + i)));
 #ifdef MINECRAFT_PC
-            if (minecraft->mLocalPlayers[playerId]->mViewport == C4JRender::eViewportType_FullScreen)
+            if (fullScreen && !PcSettingsNativeChat())
                 opacity = 0.0f;
+            else if (chatOpen)
+                opacity = first + i < messageCount ? 1.0f : 0.0f;
 #endif
             if (opacity > 0.0f)
             {
@@ -2192,8 +2271,11 @@ void UIScene_HUD::handleTimerComplete(int)
                 }
                 else
                 {
-                    std::wstring message = gui->mMessages[m_playerId].at(i).message;
+                    std::wstring message = gui->mMessages[m_playerId].at(first + i).message;
                     std::wstring escaped = escapeXML(message);
+#ifdef MINECRAFT_PC
+                    escaped = ChatColoursToHtml(escaped);
+#endif
                     m_messageLabels[i].setLabel(UIString(escaped), false, false);
                 }
             }

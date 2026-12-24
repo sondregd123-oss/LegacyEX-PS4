@@ -9,8 +9,13 @@
 #include "game/client/render/Model.hpp"
 #include "game/client/render/ModelDefinition.hpp"
 #include "game/client/render/Tesselator.hpp"
+#include "game/client/render/Renderer.hpp"
 #include "game/client/render/Textures.hpp"
 #include "game/client/render/VillagerModel.hpp"
+#include "game/client/render/WanderingTraderModel.hpp"
+#include "game/client/render/WanderingTraderRenderer.hpp"
+
+#include <map>
 #include "game/core/GlStateManager.hpp"
 #include "game/core/Minecraft.hpp"
 #include "game/core/Options.hpp"
@@ -30,9 +35,15 @@ static ResourceLocation SMITH_LOCATION(TN_MOB_VILLAGER_SMITH);
 static ResourceLocation BUTCHER_LOCATION(TN_MOB_VILLAGER_BUTCHER);
 
 VillagerRenderer::VillagerRenderer(EntityRenderDispatcher* dispatcher)
-    : MobRenderer(dispatcher, new VillagerModel(0.0F), 0.5F)
+    : MobRenderer(dispatcher,
+                  Villager::useTradeTiers() ? static_cast<Model*>(new WanderingTraderModel())
+                                            : static_cast<Model*>(new VillagerModel(0.0F)),
+                  0.5F)
 {
-    addLayer(new CustomHeadLayer(static_cast<VillagerModel*>(getModel())->mHead));
+    if (Villager::useTradeTiers())
+        addLayer(new VillagerItemInHandLayer());
+    else
+        addLayer(new CustomHeadLayer(static_cast<VillagerModel*>(getModel())->mHead));
 }
 
 Model* VillagerRenderer::getModel()
@@ -88,9 +99,34 @@ void VillagerRenderer::render(boost::shared_ptr<Entity>& entity, double x, doubl
     }
 }
 
+static const ResourceLocation* getLayeredLocation(Villager* villager)
+{
+    static std::map<int, ResourceLocation*> sLocations;
+    int skin = villager->getSkinId();
+    int biome = villager->getBiomeId();
+    int profession = villager->getVillagerProfession();
+    int badge = villager->getLevelBadge();
+    int key = skin | biome << 4 | profession << 8 | badge << 12;
+    std::map<int, ResourceLocation*>::iterator it = sLocations.find(key);
+    if (it != sLocations.end())
+        return it->second;
+
+    arrayWithLength<int> layers(4, true);
+    layers.data[0] = TN_MOB_VILLAGER_V2_BASE_1 + skin;
+    layers.data[1] = TN_MOB_VILLAGER_V2_BIOME_TAIGA + biome;
+    layers.data[2] = TN_MOB_VILLAGER_V2_ARMORER + profession;
+    layers.data[3] = TN_MOB_VILLAGER_V2_LEVEL_IRON + badge;
+    ResourceLocation* location = new ResourceLocation(layers);
+    delete[] layers.data;
+    sLocations[key] = location;
+    return location;
+}
+
 const ResourceLocation* VillagerRenderer::getTextureLocation(boost::shared_ptr<Entity>& entity)
 {
     boost::shared_ptr<Villager> villager = boost::static_pointer_cast<Villager>(entity);
+    if (Villager::useTradeTiers())
+        return getLayeredLocation(villager.get());
     switch (villager->getProfession())
     {
     case 0:
@@ -125,5 +161,35 @@ void VillagerRenderer::scale(boost::shared_ptr<LivingEntity>& entity, float)
 
 Model* VillagerRenderer::createModel(const ModelDefinition& definition)
 {
+    if (Villager::useTradeTiers())
+        return new WanderingTraderModel(definition);
     return new VillagerModel(0.0F, definition);
+}
+
+void VillagerRenderer::bindTexture(const ResourceLocation* location)
+{
+    if (Villager::useTradeTiers() && location->getTextureCount() > 1)
+        mDispatcher->mTextures->bindTextureLayers(location);
+    else
+        MobRenderer::bindTexture(location);
+}
+
+std::wstring VillagerRenderer::getModelName()
+{
+    if (Villager::useTradeTiers())
+        return L"villager_v2";
+    return MobRenderer::getModelName();
+}
+
+void VillagerRenderer::renderModel(boost::shared_ptr<LivingEntity>& entity, float limbSwing, float limbSwingAmount,
+                     float ageInTicks, float netHeadYaw, float headPitch, float scale)
+{
+    MobRenderer::renderModel(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, scale);
+    if (!Villager::useTradeTiers())
+        return;
+    boost::shared_ptr<Entity> renderEntity(entity);
+    const ResourceLocation* location = getTextureLocation(renderEntity);
+    int textureCount = location == NULL ? 0 : location->getTextureCount();
+    for (int layer = 1; layer < textureCount; ++layer)
+        gRenderer->TextureBind(layer, -1);
 }

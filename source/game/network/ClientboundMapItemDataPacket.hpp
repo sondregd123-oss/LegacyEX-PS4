@@ -37,6 +37,9 @@ public:
     bool isDuplicatePacket(boost::shared_ptr<ClientboundMapItemDataPacket> packet);
     static boost::shared_ptr<Packet> create() { return boost::shared_ptr<Packet>(new ClientboundMapItemDataPacket()); }
     unsigned char getScale();
+#ifdef MINECRAFT_PC
+    void setLocked(bool locked, int lockIndex);
+#endif
     int getWidth();
     int getHeight();
     int getStartX();
@@ -46,6 +49,10 @@ private:
     int mMapId;
     unsigned char mScale;
     bool mTrackingPosition;
+#ifdef MINECRAFT_PC
+    bool mLocked;
+    int mLockIndex;
+#endif
     std::vector<MapDecoration> mDecorations;
     int mStartX;
     int mStartY;

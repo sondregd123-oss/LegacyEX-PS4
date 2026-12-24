@@ -34,6 +34,7 @@ public:
 
 private:
 #ifdef MINECRAFT_PC
+    void AddUpdate114Icons();
     void AddModSprites();
 #endif
     int mIconType;

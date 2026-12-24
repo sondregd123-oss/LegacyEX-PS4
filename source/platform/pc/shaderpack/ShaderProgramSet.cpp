@@ -5,6 +5,7 @@
 #include <cctype>
 #include <cstdlib>
 #include <cstring>
+#include <set>
 
 #include "platform/pc/shaderpack/ShaderPackOptions.hpp"
 #include "platform/pc/shaderpack/ShaderPackProperties.hpp"
@@ -681,6 +682,23 @@ void ShaderProgramSet::LoadCompute(const ShaderPack& pack, const ShaderPackOptio
     }
 }
 
+bool ShaderProgramSet::ComputeText(const ShaderComputeSource& compute, std::string& text, std::string& error) const
+{
+    // compute shaders get the same translation as the other programs (shadow2D, texture2DLod, gl_Fog and the
+    // like are gone in the core profile they compile in); the geometry stage is the one without vertex inputs or
+    // fragment outputs to rewrite. The pack's main runs from a main of our own, as in the other stages.
+    GlslTranslator translator;
+    std::string parseError;
+    if (!translator.Parse(ShaderStage_Geometry, compute.text, parseError))
+    {
+        error = compute.path + ": " + parseError;
+        return false;
+    }
+    std::string header = mMacroText + ShaderAdapterHeader(ShaderAdapter_Quad, ShaderStage_Geometry, translator.Usage());
+    text = translator.Emit(compute.version, header, "void main()\n{\n    lce_pack_main();\n}\n", translator.Usage());
+    return true;
+}
+
 const ShaderLinkedProgram* ShaderProgramSet::LinkCompute(ShaderProgramSource& program, ShaderComputeSource& compute,
                                                          std::string& error)
 {
@@ -695,19 +713,9 @@ const ShaderLinkedProgram* ShaderProgramSet::LinkCompute(ShaderProgramSource& pr
         return nullptr;
     }
 
-    // compute shaders get the same translation as the other programs (shadow2D, texture2DLod, gl_Fog and the
-    // like are gone in the core profile they compile in); the geometry stage is the one without vertex inputs or
-    // fragment outputs to rewrite. The pack's main runs from a main of our own, as in the other stages.
-    GlslTranslator translator;
-    std::string parseError;
-    if (!translator.Parse(ShaderStage_Geometry, compute.text, parseError))
-    {
-        error = compute.path + ": " + parseError;
+    std::string text;
+    if (!ComputeText(compute, text, error))
         return nullptr;
-    }
-    std::string header = mMacroText + ShaderAdapterHeader(ShaderAdapter_Quad, ShaderStage_Geometry, translator.Usage());
-    std::string text = translator.Emit(compute.version, header, "void main()\n{\n    lce_pack_main();\n}\n",
-                                       translator.Usage());
     std::string log;
     GLuint shader = CompileShader(Gl::COMPUTE_SHADER, text, log);
     if (shader == 0)
@@ -961,17 +969,9 @@ std::string ShaderProgramSet::MapLog(const std::string& log, const std::vector<s
     return Trim(out);
 }
 
-const ShaderLinkedProgram* ShaderProgramSet::Link(ShaderProgramSource& program, ShaderAdapter adapter,
-                                                  std::string& error)
+bool ShaderProgramSet::StageTexts(const ShaderProgramSource& program, ShaderAdapter adapter,
+                                  std::string texts[ShaderStage_Count], std::string& error) const
 {
-    ShaderLinkedProgram& linked = program.linked[adapter];
-    if (program.attempted[adapter])
-        return linked.name != 0 ? &linked : nullptr;
-    program.attempted[adapter] = true;
-
-    if (!program.present || !program.enabled)
-        return nullptr;
-
     int version = 330;
     for (int stage = 0; stage < ShaderStage_Count; ++stage)
     {
@@ -982,7 +982,7 @@ const ShaderLinkedProgram* ShaderProgramSet::Link(ShaderProgramSource& program, 
     {
         error = program.name + " needs GLSL " + std::to_string(version) + " but the driver supports "
                 + std::to_string(mGlslVersion);
-        return nullptr;
+        return false;
     }
 
     int emitVersion = version;
@@ -997,31 +997,55 @@ const ShaderLinkedProgram* ShaderProgramSet::Link(ShaderProgramSource& program, 
     }
 
     const std::string& output0 = program.translator[ShaderStage_Fragment].Usage().output0;
-    GLuint shaders[ShaderStage_Count] = {};
-    std::string vertexText;
-    bool compiled = true;
-    for (int stage = 0; stage < ShaderStage_Count && compiled; ++stage)
+    for (int stage = 0; stage < ShaderStage_Count; ++stage)
     {
+        texts[stage].clear();
         if (program.path[stage].empty())
             continue;
         const GlslTranslator& translator = program.translator[stage];
         std::string header = mMacroText + ShaderAdapterHeader(adapter, static_cast<ShaderStage>(stage), translator.Usage());
         std::string footer = ShaderAdapterFooter(adapter, static_cast<ShaderStage>(stage), output0);
-        std::string text = translator.Emit(emitVersion, header, footer, program.linkedUsage);
+        texts[stage] = translator.Emit(emitVersion, header, footer, program.linkedUsage);
         if (emitVersion != version)
-            text.insert(text.find('\n') + 1, kVersion400Extensions);
+            texts[stage].insert(texts[stage].find('\n') + 1, kVersion400Extensions);
+    }
+    return true;
+}
+
+const ShaderLinkedProgram* ShaderProgramSet::Link(ShaderProgramSource& program, ShaderAdapter adapter,
+                                                  std::string& error)
+{
+    ShaderLinkedProgram& linked = program.linked[adapter];
+    if (program.attempted[adapter])
+        return linked.name != 0 ? &linked : nullptr;
+    program.attempted[adapter] = true;
+
+    if (!program.present || !program.enabled)
+        return nullptr;
+
+    std::string texts[ShaderStage_Count];
+    if (!StageTexts(program, adapter, texts, error))
+        return nullptr;
+
+    GLuint shaders[ShaderStage_Count] = {};
+    const std::string& vertexText = texts[ShaderStage_Vertex];
+    bool compiled = true;
+    for (int stage = 0; stage < ShaderStage_Count && compiled; ++stage)
+    {
+        if (program.path[stage].empty())
+            continue;
+        const std::string& text = texts[stage];
 
         std::string log;
         GLuint shader = CompileShader(kStageTypes[stage], text, log);
-        if (stage == ShaderStage_Vertex)
-            vertexText = text;
         if (shader == 0 && stage == ShaderStage_Fragment && !vertexText.empty())
         {
             std::string fixed = GlslTranslator::RequalifyDeclarations(
                 text, "out", "in", GlslTranslator::DeclaredNames(vertexText, "out"));
             std::string retryLog;
             if (fixed != text)
-                shader = CompileShader(kStageTypes[stage], fixed, retryLog);        }
+                shader = CompileShader(kStageTypes[stage], fixed, retryLog);
+        }
         if (shader == 0)
         {
             error = program.path[stage] + " (" + ShaderAdapterName(adapter) + ") failed to compile:\n"
@@ -1114,6 +1138,8 @@ void ShaderProgramSet::BindProgram(ShaderLinkedProgram& linked, const ShaderProg
     Gl::UseProgram(name);
     int nextUnit = ShaderTextureUnit_FirstPack;
     GLuint nextImage = 0;
+    bool straySampler = false;
+    bool albedoSampler = false;
     for (const Active& uniform : uniforms)
     {
         if (IsImageType(uniform.type))
@@ -1140,7 +1166,12 @@ void ShaderProgramSet::BindProgram(ShaderLinkedProgram& linked, const ShaderProg
             else
                 sampler.source = ResolveSampler(uniform.name, composite, watershadow);
             if (sampler.source == ShaderSource_None)
+            {
+                straySampler = true;
                 continue;
+            }
+            if (sampler.source == ShaderSource_Albedo)
+                albedoSampler = true;
             int unit = sampler.source == ShaderSource_Custom ? -1 : FixedUnit(sampler.source);
             if (unit < 0)
                 unit = nextUnit++;
@@ -1173,8 +1204,116 @@ void ShaderProgramSet::BindProgram(ShaderLinkedProgram& linked, const ShaderProg
                 linked.customUniforms.push_back(std::make_pair(custom, uniform.location));
         }
     }
+    linked.strayOnAlbedo = straySampler && !albedoSampler;
     linked.drawCache.assign(linked.drawUniforms.size() * 16, 3.4e38f);
     Gl::UseProgram(0);
+}
+
+void ShaderProgramSet::SubmitLink(ShaderProgramSource& program, ShaderAdapter adapter, std::vector<PendingLink>& pending)
+{
+    if (program.attempted[adapter] || !program.present || !program.enabled)
+        return;
+    std::string texts[ShaderStage_Count];
+    std::string error;
+    if (!StageTexts(program, adapter, texts, error))
+        return;
+
+    PendingLink link = {};
+    link.program = &program;
+    link.adapter = adapter;
+    link.name = Gl::CreateProgram();
+    for (int stage = 0; stage < ShaderStage_Count; ++stage)
+    {
+        if (program.path[stage].empty())
+            continue;
+        GLuint shader = Gl::CreateShader(kStageTypes[stage]);
+        const GLchar* pointer = texts[stage].c_str();
+        Gl::ShaderSource(shader, 1, &pointer, nullptr);
+        Gl::CompileShader(shader);
+        Gl::AttachShader(link.name, shader);
+        link.shaders[stage] = shader;
+    }
+    Gl::LinkProgram(link.name);
+    pending.push_back(link);
+}
+
+void ShaderProgramSet::SubmitCompute(ShaderProgramSource& program, ShaderComputeSource& compute,
+                                     std::vector<PendingLink>& pending)
+{
+    if (compute.attempted || compute.version > mGlslVersion)
+        return;
+    std::string text;
+    std::string error;
+    if (!ComputeText(compute, text, error))
+        return;
+
+    PendingLink link = {};
+    link.program = &program;
+    link.adapter = ShaderAdapter_Quad;
+    link.compute = &compute;
+    link.name = Gl::CreateProgram();
+    GLuint shader = Gl::CreateShader(Gl::COMPUTE_SHADER);
+    const GLchar* pointer = text.c_str();
+    Gl::ShaderSource(shader, 1, &pointer, nullptr);
+    Gl::CompileShader(shader);
+    Gl::AttachShader(link.name, shader);
+    link.shaders[0] = shader;
+    Gl::LinkProgram(link.name);
+    pending.push_back(link);
+}
+
+// Takes the programs SubmitLink/SubmitCompute started. One that compiled and linked is kept as it is; one that did
+// not is thrown away, and Link/LinkCompute builds it again with their retries and error messages.
+void ShaderProgramSet::FinishLinks(std::vector<PendingLink>& pending)
+{
+    for (PendingLink& link : pending)
+    {
+        bool good = true;
+        for (GLuint shader : link.shaders)
+        {
+            if (shader == 0)
+                continue;
+            GLint status = 0;
+            Gl::GetShaderiv(shader, Gl::COMPILE_STATUS, &status);
+            if (status == 0)
+                good = false;
+        }
+        if (good)
+        {
+            GLint status = 0;
+            Gl::GetProgramiv(link.name, Gl::LINK_STATUS, &status);
+            good = status != 0;
+        }
+        for (GLuint shader : link.shaders)
+        {
+            if (shader != 0)
+                Gl::DeleteShader(shader);
+        }
+        if (!good)
+        {
+            Gl::DeleteProgram(link.name);
+            continue;
+        }
+
+        if (link.compute != nullptr)
+        {
+            ShaderComputeSource& compute = *link.compute;
+            compute.attempted = true;
+            Gl::GetProgramiv(link.name, Gl::COMPUTE_WORK_GROUP_SIZE, compute.localSize);
+            for (int& size : compute.localSize)
+                size = std::max(1, size);
+            compute.linked.name = link.name;
+            BindProgram(compute.linked, *link.program, true);
+        }
+        else
+        {
+            ShaderProgramSource& program = *link.program;
+            program.attempted[link.adapter] = true;
+            program.linked[link.adapter].name = link.name;
+            BindProgram(program.linked[link.adapter], program, IsComposite(program));
+        }
+    }
+    pending.clear();
 }
 
 int ShaderProgramSet::CompileAll(std::vector<std::string>& errors)
@@ -1207,7 +1346,10 @@ int ShaderProgramSet::CompileAll(std::vector<std::string>& errors)
         {ShaderAdapter_Terrain, ShaderAdapter_Count, ShaderAdapter_Count},
     };
 
-    int linkedCount = 0;
+    // Every program is handed to the driver first and only then asked whether it worked: a driver that compiles on
+    // threads of its own (GL_KHR_parallel_shader_compile) does them side by side instead of one after another, which
+    // takes a heavy pack like Ray from minutes to seconds. The loops below then pick up the finished programs.
+    std::vector<PendingLink> pending;
     for (int program = 0; program < ShaderGbuffer_Count; ++program)
     {
         ShaderProgramSource* source = ResolveGbuffer(program);
@@ -1215,7 +1357,36 @@ int ShaderProgramSet::CompileAll(std::vector<std::string>& errors)
             continue;
         for (ShaderAdapter adapter : kDefaults[program])
         {
-            if (adapter == ShaderAdapter_Count || source->attempted[adapter])
+            if (adapter != ShaderAdapter_Count)
+                SubmitLink(*source, adapter, pending);
+        }
+    }
+    for (const std::vector<ShaderProgramSource*>& family : mPasses)
+    {
+        for (ShaderProgramSource* pass : family)
+        {
+            if (mComputeSupported)
+            {
+                for (ShaderComputeSource& compute : pass->compute)
+                    SubmitCompute(*pass, compute, pending);
+            }
+            if (pass->present)
+                SubmitLink(*pass, ShaderAdapter_Quad, pending);
+        }
+    }
+    FinishLinks(pending);
+
+    int linkedCount = 0;
+    std::set<std::pair<ShaderProgramSource*, int>> counted;
+    for (int program = 0; program < ShaderGbuffer_Count; ++program)
+    {
+        ShaderProgramSource* source = ResolveGbuffer(program);
+        if (source == nullptr)
+            continue;
+        for (ShaderAdapter adapter : kDefaults[program])
+        {
+            // a fallback program serves several gbuffers: count it once
+            if (adapter == ShaderAdapter_Count || !counted.insert(std::make_pair(source, (int)adapter)).second)
                 continue;
             std::string error;
             if (Link(*source, adapter, error) != nullptr)

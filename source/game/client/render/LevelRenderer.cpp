@@ -100,7 +100,7 @@ static unsigned int CommandBufferBudget()
     return budget > 0x40000000ull ? 0x40000000u : (unsigned int)budget;
 }
 
-static const unsigned int gChunkDimensionSizes[3] = {640, 80, 128};
+static const unsigned int gChunkDimensionSizes[3] = {704, 80, 128};
 #else
 static const unsigned int gChunkDimensionSizes[2] = {80, 20};
 #endif
@@ -116,7 +116,7 @@ float gCloudDriftAccum = 0.0f;
 bool gCloudDriftLatched = false;
 
 #ifdef MINECRAFT_PC
-int gChunkDimensionBases[4] = {0, 0x640000, 0x659000, 0x699000};
+int gChunkDimensionBases[4] = {0, 0x790000, 0x7a9000, 0x7e9000};
 #else
 int gChunkDimensionBases[4] = {0, 0x19000, 0x1a900, 0x1c640};
 #endif
@@ -4123,6 +4123,17 @@ void LevelRenderer::levelEvent(boost::shared_ptr<Player> player, int type, const
     case LevelEvent::PARTICLES_PLANT_GROWTH:
         DyeItem::addGrowthParticles(level, BlockPos(x, y, z), data);
         break;
+#ifdef MINECRAFT_PC
+    case LevelEvent::PARTICLES_KNOCKBACK_ROAR:
+        for (int i = 0; i < 40; ++i)
+        {
+            double xa = random->nextGaussian() * 0.2;
+            double ya = random->nextGaussian() * 0.2;
+            double za = random->nextGaussian() * 0.2;
+            level->addParticle(PARTICLE_KNOCKBACK_ROAR, x, y, z, xa, ya, za, arrayWithLength<int>());
+        }
+        break;
+#endif
     case LevelEvent::PARTICLES_DRAGON_FIREBALL_SPLASH:
     {
         for (int i = 0; i < 100; ++i)
@@ -4364,6 +4375,23 @@ void LevelRenderer::levelEvent(boost::shared_ptr<Player> player, int type, const
         level->playLocalSound(x + 0.5, y + 0.5, z + 0.5, SoundEvents::CAULDRON_CLEAN_BANNER,
                               SoundSource::eSoundSource_Blocks, 0.5f, random->nextFloat() * 0.1f + 0.9f, false, 16.0f);
         CauldronBlock::spawnBubbleParticles(mLevels[playerIndex], x, y, z, mLevels[playerIndex]->mRandom, data, 2);
+        break;
+    case LevelEvent::CAULDRON_FILL_LAVA:
+        level->playLocalSound(x + 0.5, y + 0.5, z + 0.5, SoundEvents::BUCKET_EMPTY_LAVA, SoundSource::eSoundSource_Blocks,
+                              0.5f, random->nextFloat() * 0.1f + 0.9f, false, 16.0f);
+        CauldronBlock::spawnLavaParticles(mLevels[playerIndex], x, y, z, mLevels[playerIndex]->mRandom, 2);
+        break;
+    case LevelEvent::CAULDRON_TAKE_LAVA:
+        level->playLocalSound(x + 0.5, y + 0.5, z + 0.5, SoundEvents::BUCKET_FILL_LAVA, SoundSource::eSoundSource_Blocks,
+                              0.5f, random->nextFloat() * 0.1f + 0.9f, false, 16.0f);
+        break;
+    case LevelEvent::GRINDSTONE_USE:
+        level->playLocalSound(x + 0.5, y + 0.5, z + 0.5, SoundEvents::GRINDSTONE_USE, SoundSource::eSoundSource_Blocks,
+                              1.0f, random->nextFloat() * 0.1f + 0.9f, false, 16.0f);
+        break;
+    case LevelEvent::CARTOGRAPHY_TABLE_TAKE_RESULT:
+        level->playLocalSound(x + 0.5, y + 0.5, z + 0.5, SoundEvents::CARTOGRAPHY_TABLE_TAKE_RESULT,
+                              SoundSource::eSoundSource_Blocks, 1.0f, random->nextFloat() * 0.1f + 0.9f, false, 16.0f);
         break;
     default:
         break;

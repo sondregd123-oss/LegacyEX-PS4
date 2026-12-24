@@ -1,4 +1,7 @@
 #include "game/world/generation/Village.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 #include <algorithm>
 #include <climits>
@@ -220,6 +223,10 @@ void Village::tick(int tick)
         countPopulation();
     if (tick % 30 == 0)
         countGolem();
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        return;
+#endif
     if (mGolems < mPopulation / 10 && mDoors.size() > 20 && mLevel->mRandom->nextInt(7000) == 0)
     {
         Vec3* pos = findRandomSpawnPos(mCenter, 2, 4, 2);

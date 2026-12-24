@@ -144,7 +144,13 @@ void ClientboundAddPlayerPacket::write(DataOutputStream* output)
     output->writeInt(mCapeId);
     output->writeInt(mPlayerPrivilege);
     output->writeInt(mGameType->getId());
+#ifdef MINECRAFT_PC
+    SynchedEntityData::PcSetLivingOwner(true);
+#endif
     mEntityData->packAll(output);
+#ifdef MINECRAFT_PC
+    SynchedEntityData::PcSetLivingOwner(false);
+#endif
 }
 
 void ClientboundAddPlayerPacket::handle(PacketListener* listener)

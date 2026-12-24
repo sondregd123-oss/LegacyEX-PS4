@@ -114,7 +114,26 @@ enum eAward
     eAward_Moskstraumen = 93,
     eAward_Castaway = 94,
     eAward_SleepWithTheFishes = 95,
-    eAward_Echolocation = 96
+    eAward_Echolocation = 96,
+#ifdef MINECRAFT_PC
+    eAward_DoABarrelRoll = 97,
+    eAward_MarineBiologist = 98,
+    eAward_Ahoy = 99,
+    eAward_TopOfTheWorld = 100,
+    eAward_WhereHaveYouBeen = 101,
+    eAward_Zoologist = 102,
+    eAward_Atlantis = 103,
+    eAward_OrganizationalWizard = 104,
+    eAward_FruitOnTheLoom = 105,
+    eAward_PlethoraOfCats = 106,
+    eAward_SailThe7Seas = 107,
+    eAward_BuyLowSellHigh = 108,
+    eAward_Disenchanted = 109,
+    eAward_IveGotABadFeelingAboutThis = 110,
+    eAward_KillTheBeast = 111,
+    eAward_SoundTheAlarm = 112,
+    eAward_WereBeingAttacked = 113,
+#endif
 };
 
 class GenericStats;
@@ -242,6 +261,25 @@ public:
     static Stat* castaway();
     static Stat* sleepWithTheFishes();
     static Stat* echolocation();
+#ifdef MINECRAFT_PC
+    static Stat* doABarrelRoll();
+    static Stat* marineBiologist();
+    static Stat* ahoy();
+    static Stat* topOfTheWorld();
+    static Stat* whereHaveYouBeen();
+    static Stat* zoologist();
+    static Stat* atlantis();
+    static Stat* organizationalWizard();
+    static Stat* fruitOnTheLoom();
+    static Stat* plethoraOfCats();
+    static Stat* sailThe7Seas();
+    static Stat* buyLowSellHigh();
+    static Stat* disenchanted();
+    static Stat* iveGotABadFeelingAboutThis();
+    static Stat* killTheBeast();
+    static Stat* soundTheAlarm();
+    static Stat* wereBeingAttacked();
+#endif
     static arrayWithLength<unsigned char> param_MG03Score(int value);
     static arrayWithLength<unsigned char> param_MG03BestTime(unsigned int value);
     static arrayWithLength<unsigned char> param_MG03RingCount(int value);
@@ -369,6 +407,9 @@ public:
     static arrayWithLength<unsigned char> param_castaway();
     static arrayWithLength<unsigned char> param_sleepWithTheFishes();
     static arrayWithLength<unsigned char> param_echolocation();
+#ifdef MINECRAFT_PC
+    static arrayWithLength<unsigned char> param_organizationalWizard();
+#endif
     virtual Stat* get_achievement(eAward award);
     virtual Stat* get_walkOneM();
     virtual Stat* get_swimOneM();

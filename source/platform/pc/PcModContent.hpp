@@ -11,7 +11,7 @@ class Item;
 class LevelData;
 class Recipes;
 
-const int kPcModFirstBlockId = 319;
+int PcModFirstBlockId();
 const int kPcModLastBlockId = 999;
 
 void PcModContentRegisterBlocks();

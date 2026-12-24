@@ -28,6 +28,10 @@ private:
     FJ_FuiNode* m_creditsContent;
     FJ_FuiNode* m_blendingContainer;
     int m_logoLanguage;
+#ifdef MINECRAFT_PC
+    int m_normalScrollTop;
+    int m_normalScrollBottom;
+#endif
 
 public:
     explicit FJ_CreditsMenu(fuiRenderNode* renderNode);
@@ -41,6 +45,9 @@ public:
     void AddImage(int image, bool requestNext);
     unsigned int SetNextLabel(std::wstring label, int type, bool requestNext);
     void SetLogoLanguage(int language);
+#ifdef MINECRAFT_PC
+    void SetFadeScale(float scale);
+#endif
 };
 
 #endif

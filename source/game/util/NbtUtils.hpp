@@ -15,6 +15,9 @@ public:
     static BlockPos readBlockPos(CompoundTag* tag);
     static CompoundTag* writeBlockPos(const BlockPos& pos);
     static void mapToBlock(std::wstring& name, int& data);
+#ifdef MINECRAFT_PC
+    static void mapToBlock114(std::wstring& name, int& data);
+#endif
     static const BlockState* readBlockState(CompoundTag* tag);
 };
 

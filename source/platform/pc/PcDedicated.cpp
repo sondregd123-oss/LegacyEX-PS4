@@ -7,10 +7,13 @@
 #include "game/server/MinecraftServer.hpp"
 #include "game/server/ServerPlayer.hpp"
 #include "game/core/Difficulty.hpp"
+#include "game/core/GameSessionData.hpp"
 #include "game/core/GameType.hpp"
 #include "game/network/PlayerInfoPacket.hpp"
 #include "game/network/ServerGamePacketListenerImpl.hpp"
 #include "game/world/generation/PlayerList.hpp"
+#include "platform/pc/PcCommandParser.hpp"
+#include "platform/pc/PcCommands.hpp"
 #include "platform/pc/PcNetworkSession.hpp"
 #include "platform/pc/PcOs.hpp"
 #include "platform/wiiu/C4JStorage.hpp"
@@ -25,7 +28,7 @@
 #include <string.h>
 #include <wctype.h>
 
-#include <set>
+#include <map>
 #include <string>
 
 extern C_4JProfile* gProfile;
@@ -41,16 +44,16 @@ const char OPS_FILE[] = "/ops.txt";
 
 bool s_dedicated = false;
 bool phantomsOn = true;
+int maxPlayers = GameSessionData::MAX_HUMAN_PLAYERS;
 int saveMinutes = 15;
 unsigned long long nextSaveTime = 0;
 volatile sig_atomic_t stopSignalled = 0;
 bool stopPending = false;
 unsigned long long nextStopCheck = 0;
 volatile sig_atomic_t saveNow = 0;
-volatile sig_atomic_t listNow = 0;
+bool autoSaveOn = true;
+bool savePending = false;
 C4JThreadImpl* consoleThread = 0;
-char pendingCommand[256];
-volatile sig_atomic_t commandReady = 0;
 
 bool SameText(const std::wstring& a, const std::wstring& b)
 {
@@ -62,24 +65,9 @@ bool SameText(const std::wstring& a, const std::wstring& b)
     return true;
 }
 
-bool IsCommand(const char* line, const char* name)
-{
-    const size_t len = strlen(name);
-    return strncmp(line, name, len) == 0 && (line[len] == 0 || line[len] == ' ');
-}
-
-void QueueCommand(const char* text)
-{
-    while (commandReady)
-        PcOsSleepMilliseconds(20);
-    strncpy(pendingCommand, text, sizeof(pendingCommand) - 1);
-    pendingCommand[sizeof(pendingCommand) - 1] = 0;
-    commandReady = 1;
-}
-
 int ConsoleThreadProc(void*)
 {
-    char buf[256];
+    char buf[512];
     while (fgets(buf, sizeof(buf), stdin) != 0)
     {
         char* cmd = buf;
@@ -90,43 +78,16 @@ int ConsoleThreadProc(void*)
             cmd[--len] = 0;
         if (len == 0)
             continue;
-        if (strcmp(cmd, "stop") == 0 || strcmp(cmd, "quit") == 0 || strcmp(cmd, "exit") == 0)
-            stopSignalled = 1;
-        else if (strcmp(cmd, "save") == 0 || strcmp(cmd, "save-all") == 0)
-            saveNow = 1;
-        else if (strcmp(cmd, "list") == 0)
-            listNow = 1;
-        else if (IsCommand(cmd, "op") || IsCommand(cmd, "deop") || IsCommand(cmd, "ops")
-                 || IsCommand(cmd, "difficulty") || IsCommand(cmd, "phantoms"))
-            QueueCommand(cmd);
-        else
+        if (strcmp(cmd, "stop") == 0)
         {
-            printf("[pc] server: commands: stop (save and shut down), save, list, op <player>, deop <player>, ops, "
-                   "difficulty <peaceful|easy|normal|hard>, phantoms <on|off>, help\n");
+            printf("[pc] server: Stopping the server\n");
             fflush(stdout);
+            stopSignalled = 1;
         }
+        else
+            PcCommandsQueueConsole(cmd);
     }
     return 0;
-}
-
-void ListPlayers()
-{
-    if (gMinecraftServer == 0 || gMinecraftServer->getPlayers() == 0)
-        return;
-    std::vector<boost::shared_ptr<ServerPlayer> >* all = gMinecraftServer->getPlayers()->getPlayers();
-    std::wstring names;
-    int n = 0;
-    for (size_t i = 0; i < all->size(); ++i)
-    {
-        boost::shared_ptr<ServerPlayer> p = all->at(i);
-        if (p->mHiddenHost)
-            continue;
-        if (n++ != 0)
-            names += L", ";
-        names += p->getName();
-    }
-    printf("[pc] server: %d player(s) online%s%ls\n", n, n != 0 ? ": " : "", names.c_str());
-    fflush(stdout);
 }
 
 std::string OperatorsPath()
@@ -165,9 +126,9 @@ std::string FormatUuid(const unsigned char uuid[16])
     return std::string(buf, 32);
 }
 
-std::set<std::string> ReadOperators()
+std::map<std::string, std::wstring> ReadOperators()
 {
-    std::set<std::string> ops;
+    std::map<std::string, std::wstring> ops;
     FILE* fp = fopen(OperatorsPath().c_str(), "r");
     if (fp == 0)
         return ops;
@@ -175,14 +136,26 @@ std::set<std::string> ReadOperators()
     while (fgets(buf, sizeof(buf), fp) != 0)
     {
         std::string uuid;
-        if (ParseUuid(buf, &uuid))
-            ops.insert(uuid);
+        if (!ParseUuid(buf, &uuid))
+            continue;
+        std::string name;
+        const char* hash = strchr(buf, '#');
+        if (hash != 0)
+        {
+            name = hash + 1;
+            while (!name.empty() && (name[0] == ' ' || name[0] == '\t'))
+                name.erase(0, 1);
+            while (!name.empty() && (name[name.size() - 1] == '\n' || name[name.size() - 1] == '\r'
+                                     || name[name.size() - 1] == ' '))
+                name.erase(name.size() - 1);
+        }
+        ops[uuid] = PcCommand::WidenUtf8(name);
     }
     fclose(fp);
     return ops;
 }
 
-bool WriteOperators(const std::set<std::string>& ops)
+bool WriteOperators(const std::map<std::string, std::wstring>& ops)
 {
     const std::string path = OperatorsPath();
     const std::string tmpPath = path + ".tmp";
@@ -190,8 +163,13 @@ bool WriteOperators(const std::set<std::string>& ops)
     if (fp == 0)
         return false;
     fprintf(fp, "# Identity uuids with host privileges on this server, one per line.\n");
-    for (std::set<std::string>::const_iterator it = ops.begin(); it != ops.end(); ++it)
-        fprintf(fp, "%s\n", it->c_str());
+    for (std::map<std::string, std::wstring>::const_iterator it = ops.begin(); it != ops.end(); ++it)
+    {
+        if (it->second.empty())
+            fprintf(fp, "%s\n", it->first.c_str());
+        else
+            fprintf(fp, "%s # %s\n", it->first.c_str(), PcCommand::NarrowUtf8(it->second).c_str());
+    }
     const bool ok = fclose(fp) == 0;
     return ok && PcOsReplaceFile(tmpPath.c_str(), path.c_str());
 }
@@ -207,18 +185,6 @@ bool PlayerUuid(boost::shared_ptr<ServerPlayer> player, std::string* uuid)
         return false;
     *uuid = FormatUuid(bytes);
     return true;
-}
-
-boost::shared_ptr<ServerPlayer> FindPlayer(const std::wstring& name)
-{
-    std::vector<boost::shared_ptr<ServerPlayer> >* all = gMinecraftServer->getPlayers()->getPlayers();
-    for (size_t i = 0; i < all->size(); ++i)
-    {
-        boost::shared_ptr<ServerPlayer> p = all->at(i);
-        if (!p->mHiddenHost && SameText(p->getName(), name))
-            return p;
-    }
-    return boost::shared_ptr<ServerPlayer>();
 }
 
 void SetOperatorPrivileges(boost::shared_ptr<ServerPlayer> p, bool on)
@@ -238,110 +204,6 @@ void SetOperatorPrivileges(boost::shared_ptr<ServerPlayer> p, bool on)
         p->enableAllPlayerPrivileges(false);
     }
     gMinecraftServer->getPlayers()->broadcastAll(boost::shared_ptr<Packet>(new PlayerInfoPacket(p)));
-}
-
-void ChangeOperator(const std::wstring& name, bool on)
-{
-    boost::shared_ptr<ServerPlayer> p = FindPlayer(name);
-    if (!p)
-    {
-        printf("[pc] server: %ls is not online (op and deop take a player who is in the world)\n", name.c_str());
-        return;
-    }
-    std::string uuid;
-    if (!PlayerUuid(p, &uuid))
-    {
-        printf("[pc] server: %ls did not join through the lobby, so their identity is not verified; add their uuid "
-               "to ops.txt instead\n", p->getName().c_str());
-        return;
-    }
-    std::set<std::string> ops = ReadOperators();
-    if (on)
-        ops.insert(uuid);
-    else
-        ops.erase(uuid);
-    if (!WriteOperators(ops))
-    {
-        printf("[pc] server: could not write %s\n", OperatorsPath().c_str());
-        return;
-    }
-    SetOperatorPrivileges(p, on);
-    printf("[pc] server: %ls %s host privileges (%s)\n", p->getName().c_str(), on ? "now has" : "no longer has",
-           uuid.c_str());
-}
-
-void ListOperators()
-{
-    std::set<std::string> ops = ReadOperators();
-    printf("[pc] server: %u operator(s) in %s\n", (unsigned int)ops.size(), OperatorsPath().c_str());
-    std::vector<boost::shared_ptr<ServerPlayer> >* all = gMinecraftServer->getPlayers()->getPlayers();
-    for (std::set<std::string>::const_iterator it = ops.begin(); it != ops.end(); ++it)
-    {
-        std::wstring onlineName;
-        for (size_t i = 0; i < all->size(); ++i)
-        {
-            std::string uuid;
-            if (PlayerUuid(all->at(i), &uuid) && uuid == *it)
-                onlineName = all->at(i)->getName();
-        }
-        printf("[pc] server:   %s%s%ls\n", it->c_str(), onlineName.empty() ? "" : "  online as ", onlineName.c_str());
-    }
-}
-
-void ChangeDifficulty(const char* arg)
-{
-    const char* names[] = {"peaceful", "easy", "normal", "hard"};
-    int d = -1;
-    for (int i = 0; i < 4; ++i)
-    {
-        std::string lower;
-        for (const char* c = arg; *c != 0; ++c)
-            lower += (char)tolower((unsigned char)(*c));
-        if (lower == names[i] || (arg[0] == '0' + i && arg[1] == 0))
-            d = i;
-    }
-    if (d < 0)
-    {
-        printf("[pc] server: difficulty is %s; use difficulty peaceful, easy, normal or hard\n",
-               names[gApp.GetGameHostOption(eGameHostOption_Difficulty) & 3]);
-        return;
-    }
-    gMinecraftServer->setDifficulty(Difficulty::byId(d));
-    printf("[pc] server: difficulty set to %s\n", names[d]);
-}
-
-void ChangePhantoms(const char* arg)
-{
-    if (strcmp(arg, "on") == 0 || strcmp(arg, "off") == 0)
-    {
-        phantomsOn = strcmp(arg, "on") == 0;
-        printf("[pc] server: phantoms %s until the server restarts (the startup option sets them for good)\n",
-               phantomsOn ? "spawn" : "no longer spawn");
-    }
-    else
-        printf("[pc] server: phantoms are %s; use phantoms on or off\n", phantomsOn ? "on" : "off");
-}
-
-void RunCommand(const char* cmd)
-{
-    const char* arg = strchr(cmd, ' ');
-    while (arg != 0 && *arg == ' ')
-        ++arg;
-    std::wstring name;
-    if (arg != 0)
-        for (const char* c = arg; *c != 0; ++c)
-            name += (wchar_t)((unsigned char)(*c));
-    if (IsCommand(cmd, "ops"))
-        ListOperators();
-    else if (IsCommand(cmd, "phantoms"))
-        ChangePhantoms(arg != 0 ? arg : "");
-    else if (IsCommand(cmd, "difficulty"))
-        ChangeDifficulty(arg != 0 ? arg : "");
-    else if (name.empty())
-        printf("[pc] server: %s needs a player name\n", IsCommand(cmd, "op") ? "op" : "deop");
-    else
-        ChangeOperator(name, IsCommand(cmd, "op"));
-    fflush(stdout);
 }
 
 void StopRequested()
@@ -373,7 +235,7 @@ bool PcIsServerOperator(INetworkPlayer* player)
     if (!s_dedicated || player == 0 || player->IsHost()
         || !PcNetworkSession::VerifiedUuid(player->GetSmallId(), bytes))
         return false;
-    std::set<std::string> operators = ReadOperators();
+    std::map<std::string, std::wstring> operators = ReadOperators();
     return operators.find(FormatUuid(bytes)) != operators.end();
 }
 
@@ -385,6 +247,20 @@ bool PcPhantomsEnabled()
 void PcSetPhantomsEnabled(bool on)
 {
     phantomsOn = on;
+}
+
+int PcMaxPlayers()
+{
+    return maxPlayers;
+}
+
+void PcSetMaxPlayers(int players)
+{
+    if (players < 1)
+        players = 1;
+    if (players > GameSessionData::MAX_HUMAN_PLAYERS)
+        players = GameSessionData::MAX_HUMAN_PLAYERS;
+    maxPlayers = players;
 }
 
 bool PcIsHiddenHost(INetworkPlayer* player)
@@ -454,28 +330,96 @@ void PcDedicatedTick()
         return;
     }
     HideHostPlayer();
-    if (listNow)
-    {
-        listNow = 0;
-        ListPlayers();
-    }
-    if (commandReady)
-    {
-        RunCommand(pendingCommand);
-        commandReady = 0;
-    }
-    if (saveNow)
-    {
-        saveNow = 0;
-        nextSaveTime = now;
-    }
-    if (now < nextSaveTime)
-        return;
     const int pad = gProfile->GetPrimaryPad();
-    if (gApp.GetXuiAction(pad) != eXuiAction_Idle || gStorage->GetSaveState() != C4JStorage::ESaveGame_Idle)
+    const bool idle =
+        gApp.GetXuiAction(pad) == eXuiAction_Idle && gStorage->GetSaveState() == C4JStorage::ESaveGame_Idle;
+    if (savePending && idle)
+    {
+        savePending = false;
+        PcCommandsSaveFinished();
+    }
+    const bool manual = saveNow != 0;
+    saveNow = 0;
+    if (!manual && (now < nextSaveTime || !autoSaveOn))
+    {
+        if (now >= nextSaveTime)
+            nextSaveTime = now + (unsigned long long)saveMinutes * MINUTE_NS;
         return;
+    }
+    if (!idle)
+    {
+        if (manual)
+            saveNow = 1;
+        return;
+    }
     nextSaveTime = now + (unsigned long long)saveMinutes * MINUTE_NS;
-    printf("[pc] server: saving the world (then every %d minutes)\n", saveMinutes);
+    if (manual)
+        printf("[pc] server: saving the world\n");
+    else
+        printf("[pc] server: saving the world (then every %d minutes)\n", saveMinutes);
     fflush(stdout);
+    savePending = manual;
     gApp.SetAction(pad, eXuiAction_AutoSave, 0);
+}
+
+void PcDedicatedRequestStop()
+{
+    stopSignalled = 1;
+}
+
+void PcDedicatedRequestSave()
+{
+    saveNow = 1;
+}
+
+bool PcDedicatedAutoSaveEnabled()
+{
+    return autoSaveOn;
+}
+
+void PcDedicatedSetAutoSave(bool on)
+{
+    autoSaveOn = on;
+}
+
+bool PcServerPlayerUuid(const boost::shared_ptr<ServerPlayer>& player, std::string* uuid)
+{
+    return player && PlayerUuid(player, uuid);
+}
+
+bool PcOperatorListed(const std::string& uuid)
+{
+    std::map<std::string, std::wstring> ops = ReadOperators();
+    return ops.find(uuid) != ops.end();
+}
+
+bool PcSetOperatorListed(const std::string& uuid, const std::wstring& name, bool listed)
+{
+    std::map<std::string, std::wstring> ops = ReadOperators();
+    if (listed)
+        ops[uuid] = name;
+    else
+        ops.erase(uuid);
+    return WriteOperators(ops);
+}
+
+bool PcFindListedOperator(const std::wstring& name, std::string* uuid, std::wstring* listedName)
+{
+    std::map<std::string, std::wstring> ops = ReadOperators();
+    for (std::map<std::string, std::wstring>::const_iterator it = ops.begin(); it != ops.end(); ++it)
+    {
+        if (!it->second.empty() && SameText(it->second, name))
+        {
+            *uuid = it->first;
+            *listedName = it->second;
+            return true;
+        }
+    }
+    return false;
+}
+
+void PcApplyOperatorPrivileges(const boost::shared_ptr<ServerPlayer>& player, bool on)
+{
+    if (player)
+        SetOperatorPrivileges(player, on);
 }

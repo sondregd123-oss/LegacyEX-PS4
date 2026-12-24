@@ -11,11 +11,13 @@ class CompoundTag;
 class DataFixerUpper;
 class DamageSource;
 class DifficultyInstance;
+class DwellerComponent;
 class Level;
 class MobGroupData;
 class Entity;
 class ResourceLocation;
 class LivingEntity;
+class RaidConfiguration;
 class SoundEvent;
 
 class VindicationIllager : public AbstractIllager
@@ -30,11 +32,22 @@ public:
     virtual EMobType getMobType();
     ResourceLocation* getDefaultLootTable();
     ResourceLocation* getDefaultGearTable();
+#ifdef MINECRAFT_PC
+    virtual void populateDefaultEquipmentSlots(const DifficultyInstance& difficulty);
+#endif
     bool isAgressive();
     void setAggressive(bool aggressive);
     virtual void addAdditonalSaveData(CompoundTag* tag);
     virtual int getArmPose();
     virtual void readAdditionalSaveData(CompoundTag* tag);
+#ifdef MINECRAFT_PC
+    virtual ~VindicationIllager();
+    virtual void onLoadedFromSave();
+    virtual bool shouldTick();
+    virtual void fireEvent(const std::wstring& event);
+    virtual DwellerComponent* getDweller();
+    virtual void die(const DamageSource* source);
+#endif
     MobGroupData* finalizeMobSpawn(const DifficultyInstance& difficulty, MobGroupData* data,
                                    const std::wstring& reason);
     virtual void customServerAiStep();
@@ -60,6 +73,9 @@ public:
     };
 
     bool mJohnny;
+#ifdef MINECRAFT_PC
+    RaidConfiguration* mRaidConfiguration;
+#endif
 };
 
 #endif

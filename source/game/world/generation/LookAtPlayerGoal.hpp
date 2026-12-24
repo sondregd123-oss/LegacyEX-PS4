@@ -24,6 +24,10 @@ public:
 
     LookAtPlayerGoal(Mob* mob, const std::type_info& lookAtType, float lookDistance);
     LookAtPlayerGoal(Mob* mob, const std::type_info& lookAtType, float lookDistance, float probability);
+#ifdef MINECRAFT_PC
+    LookAtPlayerGoal(Mob* mob, const std::type_info& lookAtType, float lookDistance, float probability,
+                     int horizontalAngle, int verticalAngle);
+#endif
     virtual bool canUse();
     virtual bool canContinueToUse();
     virtual void start();
@@ -42,6 +46,13 @@ private:
     int mLookTime;
     float mProbability;
     const std::type_info* mLookAtType;
+#ifdef MINECRAFT_PC
+    bool isInView(boost::shared_ptr<Entity> entity);
+
+    bool mHasViewAngles;
+    int mHalfHorizontalAngle;
+    int mHalfVerticalAngle;
+#endif
 };
 
 #endif

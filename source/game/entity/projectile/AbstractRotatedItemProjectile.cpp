@@ -1,6 +1,7 @@
 #include "game/entity/projectile/AbstractRotatedItemProjectile.hpp"
 #include "game/core/EntityType.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -26,6 +27,10 @@
 #include "game/world/block/Predicates.hpp"
 #include "game/world/generation/Player.hpp"
 
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
+
 bool sArrowTargetsPredicatesFunc(boost::shared_ptr<Entity> entity)
 {
     return entity->isPickable();
@@ -46,6 +51,7 @@ void fjSanitisePosAndVel(Entity* entity)
 }
 
 const EntityDataAccessor<unsigned char>* AbstractRotatedItemProjectile::DATA_FLAGS = NULL;
+const EntityDataAccessor<unsigned char>* AbstractRotatedItemProjectile::DATA_PIERCE_LEVEL = NULL;
 
 AbstractRotatedItemProjectile::AbstractRotatedItemProjectile(Level* level)
     : Entity(level, true),
@@ -81,6 +87,11 @@ void AbstractRotatedItemProjectile::doPostHurtEffects(const boost::shared_ptr<Li
 void AbstractRotatedItemProjectile::staticCtor()
 {
     DATA_FLAGS = SynchedEntityData::defineId(EntityType::ARROW, EntityType::ENTITY, EntityDataSerializers::BYTE);
+    if (PcUpdate114Enabled())
+    {
+        DATA_PIERCE_LEVEL = SynchedEntityData::defineId(EntityType::ARROW, EntityType::ENTITY,
+                                                        EntityDataSerializers::BYTE);
+    }
 }
 
 void AbstractRotatedItemProjectile::_init()
@@ -105,6 +116,7 @@ void AbstractRotatedItemProjectile::_init()
 void AbstractRotatedItemProjectile::defineSynchedData()
 {
     mEntityData->createDateItem(DATA_FLAGS, static_cast<unsigned char>(0));
+    mEntityData->createDateItem(DATA_PIERCE_LEVEL, static_cast<unsigned char>(0));
 }
 
 void AbstractRotatedItemProjectile::shoot(double x, double y, double z, float velocity, float inaccuracy)
@@ -159,6 +171,26 @@ void AbstractRotatedItemProjectile::setCritArrow(bool critical)
     setFlag(1, critical);
 }
 
+void AbstractRotatedItemProjectile::setShotFromCrossbow(bool shotFromCrossbow)
+{
+    setFlag(4, shotFromCrossbow);
+}
+
+bool AbstractRotatedItemProjectile::isShotFromCrossbow()
+{
+    return (mEntityData->get(DATA_FLAGS) & 4) != 0;
+}
+
+void AbstractRotatedItemProjectile::setPierceLevel(unsigned char pierceLevel)
+{
+    mEntityData->set(DATA_PIERCE_LEVEL, pierceLevel, true);
+}
+
+unsigned char AbstractRotatedItemProjectile::getPierceLevel()
+{
+    return mEntityData->get(DATA_PIERCE_LEVEL);
+}
+
 bool AbstractRotatedItemProjectile::onHit(const HitResult* result)
 {
     boost::shared_ptr<Entity> hitEntity = result->mEntity;
@@ -179,6 +211,24 @@ bool AbstractRotatedItemProjectile::onHit(const HitResult* result)
         mXd = result->mLocation->x - mX;
         mYd = result->mLocation->y - mY;
         mZd = result->mLocation->z - mZ;
+#ifdef MINECRAFT_PC
+        if (PcUpdate114Enabled() && result->mType == HitResult::BLOCK && mInTile->isProjectileSensitive())
+        {
+            mInTile->onProjectileHit(mLevel, pos);
+            if (std::fabs(mXd) < 0.001 && std::fabs(mZd) < 0.001)
+            {
+                setPos(result->mLocation->x, result->mLocation->y, result->mLocation->z);
+                mInGround = true;
+            }
+            else
+            {
+                mXd *= -0.008f;
+                mYd *= -0.008f;
+                mZd *= -0.008f;
+            }
+            return true;
+        }
+#endif
         double length = std::sqrt(mXd * mXd + mYd * mYd + mZd * mZd);
         if (length != 0.0)
         {
@@ -220,6 +270,8 @@ boost::shared_ptr<Entity> AbstractRotatedItemProjectile::findHitEntity(Vec3* fro
     {
         boost::shared_ptr<Entity> entity = entities->at(i);
         if (entity == mOwner && mFlightTime < 5)
+            continue;
+        if (std::find(mPiercedEntities.begin(), mPiercedEntities.end(), entity->getId()) != mPiercedEntities.end())
             continue;
         HitResult* hit = entity->mBoundingBox->grow(0.3)->clip(from, to);
         if (hit != NULL)
@@ -330,33 +382,51 @@ void AbstractRotatedItemProjectile::tick()
                    ? Vec3::newTemp(mX + mXd, mY + mYd, mZ + mZd)
                    : Vec3::newTemp(hitResult->mLocation->x, hitResult->mLocation->y, hitResult->mLocation->z);
 
-    boost::shared_ptr<Entity> hitEntity = findHitEntity(from, to);
-    if (hitEntity)
+    bool hitAgain = false;
+    do
     {
-        delete hitResult;
-        hitResult = new HitResult(hitEntity);
-    }
+        boost::shared_ptr<Entity> hitEntity = findHitEntity(from, to);
+        if (hitEntity)
+        {
+            delete hitResult;
+            hitResult = new HitResult(hitEntity);
+        }
 
-    if (hitResult != NULL && hitResult->mType == HitResult::ENTITY
-        && eTYPE_DERIVED_FROM(EntityType::PLAYER, hitResult->mEntity->GetType()))
-    {
-        boost::shared_ptr<Player> hitPlayer = boost::static_pointer_cast<Player>(hitResult->mEntity);
-        if (mOwner && eTYPE_DERIVED_FROM(EntityType::PLAYER, mOwner->GetType())
-            && !boost::static_pointer_cast<Player>(mOwner)->canHarmPlayer(hitPlayer))
+        if (hitResult != NULL && hitResult->mType == HitResult::ENTITY
+            && eTYPE_DERIVED_FROM(EntityType::PLAYER, hitResult->mEntity->GetType()))
+        {
+            boost::shared_ptr<Player> hitPlayer = boost::static_pointer_cast<Player>(hitResult->mEntity);
+            if (mOwner && eTYPE_DERIVED_FROM(EntityType::PLAYER, mOwner->GetType())
+                && !boost::static_pointer_cast<Player>(mOwner)->canHarmPlayer(hitPlayer))
+            {
+                delete hitResult;
+                hitResult = NULL;
+            }
+        }
+
+        if (hitResult != NULL)
+        {
+            if (!isNoPhysics())
+            {
+                onHit(hitResult);
+                delete hitResult;
+                hitResult = NULL;
+#ifdef MINECRAFT_PC
+                if (PcUpdate114Enabled())
+                    mHasImpulse = true;
+#endif
+            }
+        }
+
+#ifdef MINECRAFT_PC
+        hitAgain = PcUpdate114Enabled() && hitEntity != NULL && getPierceLevel() != 0;
+        if (hitAgain)
         {
             delete hitResult;
             hitResult = NULL;
         }
-    }
-
-    if (hitResult != NULL)
-    {
-        if (!isNoPhysics())
-        {
-            onHit(hitResult);
-            delete hitResult;
-        }
-    }
+#endif
+    } while (hitAgain && !mRemoved);
 
     if (isCritArrow())
     {
@@ -469,6 +539,13 @@ void AbstractRotatedItemProjectile::addAdditonalSaveData(CompoundTag* tag)
     tag->putByte(L"inGround", static_cast<unsigned char>(mInGround));
     tag->putByte(L"pickup", static_cast<unsigned char>(mPickup));
     tag->putBoolean(L"crit", isCritArrow());
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        tag->putByte(L"PierceLevel", getPierceLevel());
+        tag->putBoolean(L"ShotFromCrossbow", isShotFromCrossbow());
+    }
+#endif
 }
 
 void AbstractRotatedItemProjectile::readAdditionalSaveData(CompoundTag* tag)
@@ -489,6 +566,13 @@ void AbstractRotatedItemProjectile::readAdditionalSaveData(CompoundTag* tag)
     else if (tag->contains(L"player", Tag::TAG_ANY_NUMERIC))
         mPickup = tag->getBoolean(L"player") ? ePickup_Allowed : ePickup_Disallowed;
     setCritArrow(tag->getBoolean(L"crit"));
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        setPierceLevel(tag->getByte(L"PierceLevel"));
+        setShotFromCrossbow(tag->getBoolean(L"ShotFromCrossbow"));
+    }
+#endif
 }
 
 void AbstractRotatedItemProjectile::playerTouch(boost::shared_ptr<Player> player)

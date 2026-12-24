@@ -27,6 +27,9 @@ public:
         virtual std::wstring getSerializedName() const;
         int getTranslationKey();
         std::wstring getName();
+#ifdef MINECRAFT_PC
+        void rename(const std::wstring& name, int translationKey);
+#endif
 
     private:
         int mData;
@@ -39,6 +42,9 @@ public:
     static Variant* SANDSTONE;
     static Variant* CHISELED;
     static Variant* SMOOTH;
+#ifdef MINECRAFT_PC
+    static Variant* SMOOTH114;
+#endif
 
     SandStoneBlock();
     static void blockStaticCtor();
@@ -51,7 +57,7 @@ public:
     virtual void registerIcons(IconRegister* iconRegister);
 
 private:
-    TextureAtlasSprite* mTextures[3];
+    TextureAtlasSprite* mTextures[4];
     TextureAtlasSprite* mTopTexture;
     TextureAtlasSprite* mBottomTexture;
 };

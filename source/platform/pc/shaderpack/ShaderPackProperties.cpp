@@ -88,6 +88,46 @@ bool IsUnprocessedKey(const std::string& key)
            key.compare(0, 8, "profile.") == 0 || key.compare(0, 8, "version.") == 0 || key == "oldLighting" ||
            key == "separateAo";
 }
+
+bool IsNameCharacter(char character)
+{
+    return (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') ||
+           (character >= '0' && character <= '9') || character == '_';
+}
+
+// Iris runs shaders.properties through a C preprocessor with the option values defined, so a value can name an option:
+// Ray writes "uniform.float.rainWetness = smooth(1, rainStrength, RAIN_WET_HALFLIFE * 10.0, ...)". Names with an empty
+// value (on/off options) stay as they are, since program.*.enabled and the like test them by name.
+std::string ExpandMacros(const std::string& value, const ShaderMacros& macros, int depth)
+{
+    std::string out;
+    size_t position = 0;
+    while (position < value.size())
+    {
+        char character = value[position];
+        if (!IsNameCharacter(character))
+        {
+            out += character;
+            ++position;
+            continue;
+        }
+        size_t end = position;
+        while (end < value.size() && IsNameCharacter(value[end]))
+            ++end;
+        std::string name = value.substr(position, end - position);
+        position = end;
+
+        auto macro = macros.find(name);
+        bool isNumber = name[0] >= '0' && name[0] <= '9';
+        if (isNumber || macro == macros.end() || macro->second.empty() || depth >= 8)
+        {
+            out += name;
+            continue;
+        }
+        out += ExpandMacros(macro->second, macros, depth + 1);
+    }
+    return out;
+}
 }
 
 ShaderPropertyList ShaderParseProperties(const std::string& text)
@@ -209,7 +249,7 @@ void ShaderPackProperties::Parse(const std::string& text, const ShaderMacros& st
     for (const auto& entry : processed)
     {
         if (!IsUnprocessedKey(entry.first))
-            mEntries.push_back(entry);
+            mEntries.push_back(std::make_pair(entry.first, ExpandMacros(entry.second, allMacros, 0)));
     }
     for (const auto& entry : mEntries)
         mValues[entry.first] = entry.second;

@@ -37,8 +37,13 @@
 #include "game/world/Level.hpp"
 #include "game/world/generation/Player.hpp"
 
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
+
 const EntityDataAccessor<not_null_ptr<ItemInstance> >* FireworksRocketEntity::DATA_ITEM = NULL;
 const EntityDataAccessor<int>* FireworksRocketEntity::DATA_ATTACHED_TO_ENTITY = NULL;
+const EntityDataAccessor<bool>* FireworksRocketEntity::DATA_SHOT_AT_ANGLE = NULL;
 
 FireworksRocketEntity::FireworksRocketEntity(Level* level, const boost::shared_ptr<Player>& player,
                                              const not_null_ptr<ItemInstance>& item)
@@ -63,6 +68,17 @@ FireworksRocketEntity::FireworksRocketEntity(Level* level, double x, double y, d
 {
     _init(x, y, z, item);
     mOwner = boost::shared_ptr<Player>();
+}
+
+FireworksRocketEntity::FireworksRocketEntity(Level* level, double x, double y, double z,
+                                             not_null_ptr<ItemInstance> item, bool shotAtAngle)
+    : Entity(level, true),
+      mAttachedToEntity(),
+      mOwner()
+{
+    _init(x, y, z, item);
+    mOwner = boost::shared_ptr<Player>();
+    mEntityData->set(DATA_SHOT_AT_ANGLE, shotAtAngle, true);
 }
 
 FireworksRocketEntity::FireworksRocketEntity(Level* level, const not_null_ptr<ItemInstance>& item,
@@ -154,6 +170,41 @@ void FireworksRocketEntity::staticCtor()
                                                                EntityDataSerializers::INT);
     DATA_ITEM = SynchedEntityData::defineId<not_null_ptr<ItemInstance> >(
         EntityType::FIREWORKS_ROCKET_ENTITY, EntityType::ENTITY, EntityDataSerializers::ITEM_INSTANCE);
+    if (PcUpdate114Enabled())
+    {
+        DATA_SHOT_AT_ANGLE = SynchedEntityData::defineId<bool>(EntityType::FIREWORKS_ROCKET_ENTITY, EntityType::ENTITY,
+                                                               EntityDataSerializers::BOOLEAN);
+    }
+}
+
+bool FireworksRocketEntity::isShotAtAngle()
+{
+    return mEntityData->get(DATA_SHOT_AT_ANGLE);
+}
+
+void FireworksRocketEntity::shootFromCrossbow(boost::shared_ptr<Entity> shooter, float yRot, float inaccuracy)
+{
+    float yaw = yRot * Mth::DEG_TO_RAD;
+    float pitch = shooter->mXRot * Mth::DEG_TO_RAD;
+    float x = Mth::sin(yaw) * Mth::cos(pitch);
+    float y = Mth::sin(pitch);
+    float z = Mth::cos(yaw) * Mth::cos(pitch);
+    float length = Mth::sqrt(x * x + y * y + z * z);
+    x /= length;
+    y /= length;
+    z /= length;
+    float xd = mRandom->nextGaussianFloat() * 0.0075f * inaccuracy - x;
+    float yd = mRandom->nextGaussianFloat() * 0.0075f * inaccuracy - y;
+    float zd = mRandom->nextGaussianFloat() * 0.0075f * inaccuracy + z;
+    mXd = xd;
+    mYd = yd;
+    mZd = zd;
+    float horizontal = Mth::sqrt(xd * xd + zd * zd);
+    mYRot = static_cast<float>(atan2(xd, zd)) * Mth::RAD_TO_DEG;
+    mXRot = static_cast<float>(atan2(yd, horizontal)) * Mth::RAD_TO_DEG;
+    mYRotO = mYRot;
+    mXRotO = mXRot;
+    mLife = 0;
 }
 
 bool FireworksRocketEntity::isAttachedToEntity()
@@ -307,7 +358,7 @@ void FireworksRocketEntity::tick()
     }
     else
     {
-        if (!Minecraft::GetInstance()->GetMiniGame()->HasFeatureDirectionalFireworks())
+        if (!isShotAtAngle() && !Minecraft::GetInstance()->GetMiniGame()->HasFeatureDirectionalFireworks())
         {
             if (mDirectionalX == 0 && mDirectionalY == 0 && mDirectionalZ == 0)
             {
@@ -328,7 +379,7 @@ void FireworksRocketEntity::tick()
     double facingY = mYd;
     double facingZ = mZd;
 
-    if (!Minecraft::GetInstance()->GetMiniGame()->HasFeatureDirectionalFireworks())
+    if (!isShotAtAngle() && !Minecraft::GetInstance()->GetMiniGame()->HasFeatureDirectionalFireworks())
     {
         if (mDirectionalX == 0 && mDirectionalY == 0 && mDirectionalZ == 0)
         {
@@ -526,6 +577,10 @@ void FireworksRocketEntity::addAdditonalSaveData(CompoundTag* tag)
     {
         tag->put(L"FireworksItem", item->save(new CompoundTag()));
     }
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        tag->putBoolean(L"ShotAtAngle", isShotAtAngle());
+#endif
 }
 
 void FireworksRocketEntity::readAdditionalSaveData(CompoundTag* tag)
@@ -541,6 +596,10 @@ void FireworksRocketEntity::readAdditionalSaveData(CompoundTag* tag)
             mEntityData->set(DATA_ITEM, item, true);
         }
     }
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled() && tag->contains(L"ShotAtAngle"))
+        mEntityData->set(DATA_SHOT_AT_ANGLE, tag->getBoolean(L"ShotAtAngle"), true);
+#endif
 }
 
 bool FireworksRocketEntity::isAttackable()
@@ -567,6 +626,7 @@ void FireworksRocketEntity::defineSynchedData()
 {
     mEntityData->define(DATA_ITEM, ItemInstance::EMPTY);
     mEntityData->define(DATA_ATTACHED_TO_ENTITY, -1);
+    mEntityData->define(DATA_SHOT_AT_ANGLE, false);
 }
 
 Entity* FireworksRocketEntity::create(Level* level)

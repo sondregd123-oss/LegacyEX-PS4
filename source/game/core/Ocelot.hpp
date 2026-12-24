@@ -64,8 +64,17 @@ public:
     virtual unsigned int GetInteractTooltip(const EntityTooltipDataHolder& tooltipData);
     virtual void reassessTameGoals();
     virtual uint64_t GetType();
+#ifdef MINECRAFT_PC
+    virtual const SoundEvent* getEatingSound();
+    virtual void setTame(bool tame);
+#endif
 
 private:
+#ifdef MINECRAFT_PC
+    void registerGoals114();
+    bool mobInteract114(const boost::shared_ptr<Player>& player, InteractionHand::EInteractionHand hand);
+    unsigned int GetInteractTooltip114(const EntityTooltipDataHolder& tooltipData);
+#endif
     static const EntityDataAccessor<int>* DATA_CAT_TYPE;
     static const EntityDataAccessor<bool>* DATA_IS_TEMPTED;
     AvoidEntityGoal* mAvoidPlayersGoal;

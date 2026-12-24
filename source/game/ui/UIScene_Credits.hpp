@@ -48,6 +48,9 @@ public:
     virtual void handleRequestMoreData(int id, bool forward);
     virtual int getSceneType();
     void setLogoLanguage(int language);
+#ifdef MINECRAFT_PC
+    virtual void render(int width, int height, C4JRender::eViewportType viewport);
+#endif
 
 private:
     int m_currentCredit;

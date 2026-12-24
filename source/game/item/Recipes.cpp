@@ -1,6 +1,7 @@
 #include "game/item/Recipes.hpp"
 #ifdef MINECRAFT_PC
 #include "platform/pc/PcModContent.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 #endif
 
 #include <cwchar>
@@ -15,12 +16,22 @@
 #include "game/item/FireworksRecipe.hpp"
 #include "game/item/Items.hpp"
 #include "game/item/MapCloningRecipe.hpp"
+#include "game/item/MapExtendingRecipe.hpp"
+#include "game/item/MapLockingRecipe.hpp"
 #include "game/item/RepairItemRecipe.hpp"
 #include "game/world/block/Blocks.hpp"
+#include "game/world/block/FlowerBlock.hpp"
 #include "game/world/block/NewStoneSlabBlock.hpp"
 #include "game/world/block/PlanksBlock.hpp"
 #include "game/world/block/PrismarineBlock.hpp"
+#include "game/world/block/PrismarineSlabBlock.hpp"
+#include "game/world/block/PurpurSlabBlock.hpp"
+#include "game/world/block/QuartzBlock.hpp"
+#include "game/world/block/RedSandStoneBlock.hpp"
+#include "game/world/block/SandStoneBlock.hpp"
 #include "game/world/block/StoneBlock.hpp"
+#include "game/world/block/StoneBrickBlock.hpp"
+#include "game/world/block/StonecutterBlock.hpp"
 #include "game/world/block/StoneSlabBlock.hpp"
 #include "game/world/block/WallBlock.hpp"
 #include "game/core/FoodRecipies.hpp"
@@ -71,6 +82,14 @@ Recipes::Recipes()
     mShulkerBoxRecipes = new ShulkerBoxRecipes();
     mArmorDyeRecipe = new ArmorDyeRecipe;
     mRecipes[eRecipeCategory_Crafting].push_back(new MapCloningRecipe());
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        mRecipes[eRecipeCategory_Cartography].push_back(new MapCloningRecipe());
+        mRecipes[eRecipeCategory_Cartography].push_back(new MapExtendingRecipe());
+        mRecipes[eRecipeCategory_Cartography].push_back(new MapLockingRecipe());
+    }
+#endif
     mFireworksRecipe = new FireworksRecipe();
     mRepairItemRecipe = new RepairItemRecipe();
     mBookCloningRecipe = new BookCloningRecipe();
@@ -107,11 +126,48 @@ Recipes::Recipes()
                     new ItemInstance(Blocks::stripped_log_acacia, 1), L'S');
     addShapedRecipe(new ItemInstance(Blocks::planks, 4, PlanksBlock::Variant::DARK_OAK->getData()), L"sczg", L"#", L'#',
                     new ItemInstance(Blocks::stripped_log_dark_oak, 1), L'S');
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        addShapedRecipe(new ItemInstance(Blocks::wood, 3, 0), L"ssczg", L"##", L"##", L'#',
+                        new ItemInstance(Blocks::log, 1, 0), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::wood, 3, 1), L"ssczg", L"##", L"##", L'#',
+                        new ItemInstance(Blocks::log, 1, PlanksBlock::Variant::SPRUCE->getData()), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::wood, 3, 2), L"ssczg", L"##", L"##", L'#',
+                        new ItemInstance(Blocks::log, 1, PlanksBlock::Variant::BIRCH->getData()), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::wood, 3, 3), L"ssczg", L"##", L"##", L'#',
+                        new ItemInstance(Blocks::log, 1, PlanksBlock::Variant::JUNGLE->getData()), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::wood, 3, 4), L"ssczg", L"##", L"##", L'#',
+                        new ItemInstance(Blocks::log2, 1, PlanksBlock::Variant::ACACIA->getData() - 4), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::wood, 3, 5), L"ssczg", L"##", L"##", L'#',
+                        new ItemInstance(Blocks::log2, 1, PlanksBlock::Variant::DARK_OAK->getData() - 4), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::planks, 4, 0), L"sczg", L"#", L'#', new ItemInstance(Blocks::wood, 1, 0),
+                        L'S');
+        addShapedRecipe(new ItemInstance(Blocks::planks, 4, PlanksBlock::Variant::BIRCH->getData()), L"sczg", L"#",
+                        L'#', new ItemInstance(Blocks::wood, 1, 2), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::planks, 4, PlanksBlock::Variant::SPRUCE->getData()), L"sczg", L"#",
+                        L'#', new ItemInstance(Blocks::wood, 1, 1), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::planks, 4, PlanksBlock::Variant::JUNGLE->getData()), L"sczg", L"#",
+                        L'#', new ItemInstance(Blocks::wood, 1, 3), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::planks, 4, PlanksBlock::Variant::ACACIA->getData()), L"sczg", L"#",
+                        L'#', new ItemInstance(Blocks::wood, 1, 4), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::planks, 4, PlanksBlock::Variant::DARK_OAK->getData()), L"sczg", L"#",
+                        L'#', new ItemInstance(Blocks::wood, 1, 5), L'S');
+    }
+#endif
     addShapedRecipe(new ItemInstance(Items::stick, 4), L"ssctg", L"#", L"#", L'#', Blocks::planks, L'S');
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        addShapedRecipe(new ItemInstance(Items::stick, 1), L"ssctg", L"#", L"#", L'#', Blocks::bamboo, L'S');
+#endif
     mToolRecipies->addRecipes(this);
     mFoodRecipies->addRecipes(this);
     addShapedRecipe(new ItemInstance(Blocks::quartz_block, 1), L"sscig", L"##", L"##", L'#', Items::quartz, L'S');
     mStructureRecipies->addRecipes(this);
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        StonecutterBlock::addRecipes(this);
+#endif
     mShulkerBoxRecipes->addRecipes(this);
     for (int colour = 0; colour < 16; ++colour)
     {
@@ -122,7 +178,18 @@ Recipes::Recipes()
                     Blocks::obsidian, L'B', Items::book, L'D', Items::diamond, L'S');
     addShapedRecipe(new ItemInstance(Blocks::anvil, 1), L"sssctcig", L"III", L" i ", L"iii", L'I', Blocks::iron_block,
                     L'i', Items::ironIngot, L'S');
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        addShapedRecipe(new ItemInstance(Blocks::grindstone, 1), L"ssciczctg", L"TST", L"P P", L'T', Items::stick, L'S',
+                        new ItemInstance(Blocks::purpur_slab, 1, PurpurSlabBlock::Variant::STONE->getData()), L'P',
+                        Blocks::planks, L'S');
+#endif
     addShapedRecipe(new ItemInstance(Blocks::ladder, 3), L"ssscig", L"# #", L"###", L"# #", L'#', Items::stick, L'S');
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        addShapedRecipe(new ItemInstance(Blocks::scaffolding, 6), L"sssctcig", L"#S#", L"# #", L"# #", L'#',
+                        Blocks::bamboo, L'S', Items::string, L'S');
+#endif
     addShapedRecipe(new ItemInstance(Blocks::fence, 3), L"ssciczg", L"W#W", L"W#W", L'#', Items::stick, L'W',
                     new ItemInstance(Blocks::planks, 1, PlanksBlock::Variant::OAK->getData()), L'S');
     addShapedRecipe(new ItemInstance(Blocks::birch_fence, 3), L"ssciczg", L"W#W", L"W#W", L'#', Items::stick, L'W',
@@ -139,6 +206,49 @@ Recipes::Recipes()
                     L"###", L"###", L'#', Blocks::cobblestone, L'S');
     addShapedRecipe(new ItemInstance(Blocks::cobblestone_wall, 6, WallBlock::Variant::MOSSY->getData()), L"ssctg",
                     L"###", L"###", L'#', Blocks::mossy_cobblestone, L'S');
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        addShapedRecipe(new ItemInstance(Blocks::cobblestone_wall, 6, WallBlock::Variant::STONE_BRICK->getData()),
+                        L"ssczg", L"###", L"###", L'#',
+                        new ItemInstance(Blocks::stonebrick, 1, StoneBrickBlock::Variant::DEFAULT->getData()), L'S');
+        addShapedRecipe(
+            new ItemInstance(Blocks::cobblestone_wall, 6, WallBlock::Variant::MOSSY_STONE_BRICK->getData()), L"ssczg",
+            L"###", L"###", L'#', new ItemInstance(Blocks::stonebrick, 1, StoneBrickBlock::Variant::MOSSY->getData()),
+            L'S');
+        addShapedRecipe(new ItemInstance(Blocks::cobblestone_wall, 6, WallBlock::Variant::BRICK->getData()), L"ssctg",
+                        L"###", L"###", L'#', Blocks::brick_block, L'S');
+        addShapedRecipe(new ItemInstance(Blocks::cobblestone_wall, 6, WallBlock::Variant::ANDESITE->getData()),
+                        L"ssczg", L"###", L"###", L'#',
+                        new ItemInstance(Blocks::stone, 1, StoneBlock::Variant::ANDESITE->getData()), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::cobblestone_wall, 6, WallBlock::Variant::DIORITE->getData()),
+                        L"ssczg", L"###", L"###", L'#',
+                        new ItemInstance(Blocks::stone, 1, StoneBlock::Variant::DIORITE->getData()), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::cobblestone_wall, 6, WallBlock::Variant::GRANITE->getData()),
+                        L"ssczg", L"###", L"###", L'#',
+                        new ItemInstance(Blocks::stone, 1, StoneBlock::Variant::GRANITE->getData()), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::cobblestone_wall, 6, WallBlock::Variant::SANDSTONE->getData()),
+                        L"ssczg", L"###", L"###", L'#',
+                        new ItemInstance(Blocks::sandstone, 1, SandStoneBlock::SANDSTONE->getData()), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::cobblestone_wall, 6, WallBlock::Variant::RED_SANDSTONE->getData()),
+                        L"ssczg", L"###", L"###", L'#',
+                        new ItemInstance(Blocks::red_sandstone, 1, RedSandStoneBlock::Variant::DEFAULT->getData()),
+                        L'S');
+        addShapedRecipe(new ItemInstance(Blocks::cobblestone_wall, 6, WallBlock::Variant::NETHER_BRICK->getData()),
+                        L"ssctg", L"###", L"###", L'#', Blocks::nether_brick, L'S');
+        addShapedRecipe(
+            new ItemInstance(Blocks::cobblestone_wall, 6, WallBlock::Variant::RED_NETHER_BRICK->getData()), L"ssctg",
+            L"###", L"###", L'#', Blocks::red_nether_brick, L'S');
+        addShapedRecipe(new ItemInstance(Blocks::cobblestone_wall, 6, WallBlock::Variant::END_STONE_BRICK->getData()),
+                        L"ssctg", L"###", L"###", L'#', Blocks::end_bricks, L'S');
+        addShapedRecipe(new ItemInstance(Blocks::cobblestone_wall, 6, WallBlock::Variant::PRISMARINE->getData()),
+                        L"ssczg", L"###", L"###", L'#',
+                        new ItemInstance(Blocks::prismarine, 1, PrismarineBlock::Variant::ROUGH->getData()), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::nether_brick_fence, 6), L"ssctcig", L"#B#", L"#B#", L'#',
+                        Blocks::nether_brick, L'B', Items::netherbrick, L'S');
+    }
+    else
+#endif
     addShapedRecipe(new ItemInstance(Blocks::nether_brick_fence, 6), L"ssctg", L"###", L"###", L'#',
                     Blocks::nether_brick, L'S');
     addShapedRecipe(new ItemInstance(Blocks::iron_bars, 16), L"sscig", L"###", L"###", L'#', Items::ironIngot, L'S');
@@ -192,30 +302,98 @@ Recipes::Recipes()
                     new ItemInstance(Blocks::planks, 1, PlanksBlock::Variant::ACACIA->getData()), L'S');
     addShapedRecipe(new ItemInstance(Blocks::dark_oak_stairs, 4), L"sssczg", L"#  ", L"## ", L"###", L'#',
                     new ItemInstance(Blocks::planks, 1, PlanksBlock::Variant::DARK_OAK->getData()), L'S');
-    addShapedRecipe(new ItemInstance(Blocks::stone_stairs, 4), L"sssctg", L"#  ", L"## ", L"###", L'#',
-                    Blocks::cobblestone, L'S');
-    addShapedRecipe(new ItemInstance(Blocks::brick_stairs, 4), L"sssctg", L"#  ", L"## ", L"###", L'#',
-                    Blocks::brick_block, L'S');
-    addShapedRecipe(new ItemInstance(Blocks::stone_brick_stairs, 4), L"sssctg", L"#  ", L"## ", L"###", L'#',
-                    Blocks::stonebrick, L'S');
-    addShapedRecipe(new ItemInstance(Blocks::nether_brick_stairs, 4), L"sssctg", L"#  ", L"## ", L"###", L'#',
-                    Blocks::nether_brick, L'S');
-    addShapedRecipe(new ItemInstance(Blocks::sandstone_stairs, 4), L"sssctg", L"#  ", L"## ", L"###", L'#',
-                    Blocks::sandstone, L'S');
-    addShapedRecipe(new ItemInstance(Blocks::red_sandstone_stairs, 4), L"sssctg", L"#  ", L"## ", L"###", L'#',
-                    Blocks::red_sandstone, L'S');
-    addShapedRecipe(new ItemInstance(Blocks::quartz_stairs, 4), L"sssctg", L"#  ", L"## ", L"###", L'#',
-                    Blocks::quartz_block, L'S');
-    addShapedRecipe(new ItemInstance(Blocks::purpur_stairs, 4, 0), L"sssctg", L"#  ", L"## ", L"###", L'#',
-                    Blocks::purpur_block, L'S');
-    addShapedRecipe(new ItemInstance(Blocks::purpur_stairs, 4, 0), L"sssctg", L"#  ", L"## ", L"###", L'#',
-                    Blocks::purpur_pillar, L'S');
-    addShapedRecipe(new ItemInstance(Blocks::prismarine_stairs, 4, 0), L"sssczg", L"#  ", L"## ", L"###", L'#',
-                    new ItemInstance(Blocks::prismarine, 1, PrismarineBlock::Variant::ROUGH->getData()), L'S');
-    addShapedRecipe(new ItemInstance(Blocks::prismarine_bricks_stairs, 4, 0), L"sssczg", L"#  ", L"## ", L"###", L'#',
-                    new ItemInstance(Blocks::prismarine, 1, PrismarineBlock::Variant::BRICKS->getData()), L'S');
-    addShapedRecipe(new ItemInstance(Blocks::dark_prismarine_stairs, 4, 0), L"sssczg", L"#  ", L"## ", L"###", L'#',
-                    new ItemInstance(Blocks::prismarine, 1, PrismarineBlock::Variant::DARK->getData()), L'S');
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        addShapedRecipe(new ItemInstance(Blocks::cobblestone_stairs, 4), L"sssctg", L"#  ", L"## ", L"###", L'#',
+                        Blocks::cobblestone, L'S');
+        addShapedRecipe(new ItemInstance(Blocks::mossy_cobblestone_stairs, 4), L"sssctg", L"#  ", L"## ", L"###",
+                        L'#', Blocks::mossy_cobblestone, L'S');
+        addShapedRecipe(new ItemInstance(Blocks::brick_stairs, 4), L"sssctg", L"#  ", L"## ", L"###", L'#',
+                        Blocks::brick_block, L'S');
+        addShapedRecipe(new ItemInstance(Blocks::stone_brick_stairs, 4), L"sssczg", L"#  ", L"## ", L"###", L'#',
+                        new ItemInstance(Blocks::stonebrick, 1, StoneBrickBlock::DEFAULT_META), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::mossy_stone_brick_stairs, 4), L"sssczg", L"#  ", L"## ", L"###",
+                        L'#', new ItemInstance(Blocks::stonebrick, 1, StoneBrickBlock::MOSSY_META), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::nether_brick_stairs, 4), L"sssctg", L"#  ", L"## ", L"###", L'#',
+                        Blocks::nether_brick, L'S');
+        addShapedRecipe(new ItemInstance(Blocks::sandstone_stairs, 4), L"sssczg", L"#  ", L"## ", L"###", L'#',
+                        new ItemInstance(Blocks::sandstone, 1, SandStoneBlock::SANDSTONE->getData()), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::red_sandstone_stairs, 4), L"sssczg", L"#  ", L"## ", L"###", L'#',
+                        new ItemInstance(Blocks::red_sandstone, 1, RedSandStoneBlock::Variant::DEFAULT->getData()),
+                        L'S');
+        addShapedRecipe(new ItemInstance(Blocks::quartz_stairs, 4), L"sssczg", L"#  ", L"## ", L"###", L'#',
+                        new ItemInstance(Blocks::quartz_block, 1, QuartzBlock::Variant::DEFAULT->getData()), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::purpur_stairs, 4, 0), L"sssctg", L"#  ", L"## ", L"###", L'#',
+                        Blocks::purpur_block, L'S');
+        addShapedRecipe(new ItemInstance(Blocks::purpur_stairs, 4, 0), L"sssctg", L"#  ", L"## ", L"###", L'#',
+                        Blocks::purpur_pillar, L'S');
+        addShapedRecipe(new ItemInstance(Blocks::prismarine_stairs, 4, 0), L"sssczg", L"#  ", L"## ", L"###", L'#',
+                        new ItemInstance(Blocks::prismarine, 1, PrismarineBlock::Variant::ROUGH->getData()), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::prismarine_bricks_stairs, 4, 0), L"sssczg", L"#  ", L"## ", L"###",
+                        L'#', new ItemInstance(Blocks::prismarine, 1, PrismarineBlock::Variant::BRICKS->getData()),
+                        L'S');
+        addShapedRecipe(new ItemInstance(Blocks::dark_prismarine_stairs, 4, 0), L"sssczg", L"#  ", L"## ", L"###",
+                        L'#', new ItemInstance(Blocks::prismarine, 1, PrismarineBlock::Variant::DARK->getData()), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::stone_stairs, 4), L"sssczg", L"#  ", L"## ", L"###", L'#',
+                        new ItemInstance(Blocks::stone, 1, StoneBlock::Variant::STONE->getData()), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::mossy_cobblestone_stairs, 4), L"sssctg", L"#  ", L"## ", L"###",
+                        L'#', Blocks::mossy_cobblestone, L'S');
+        addShapedRecipe(new ItemInstance(Blocks::andesite_stairs, 4), L"sssczg", L"#  ", L"## ", L"###", L'#',
+                        new ItemInstance(Blocks::stone, 1, StoneBlock::Variant::ANDESITE->getData()), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::diorite_stairs, 4), L"sssczg", L"#  ", L"## ", L"###", L'#',
+                        new ItemInstance(Blocks::stone, 1, StoneBlock::Variant::DIORITE->getData()), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::granite_stairs, 4), L"sssczg", L"#  ", L"## ", L"###", L'#',
+                        new ItemInstance(Blocks::stone, 1, StoneBlock::Variant::GRANITE->getData()), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::smooth_andesite_stairs, 4), L"sssczg", L"#  ", L"## ", L"###",
+                        L'#', new ItemInstance(Blocks::stone, 1, StoneBlock::Variant::SMOOTH_ANDESITE->getData()),
+                        L'S');
+        addShapedRecipe(new ItemInstance(Blocks::smooth_diorite_stairs, 4), L"sssczg", L"#  ", L"## ", L"###", L'#',
+                        new ItemInstance(Blocks::stone, 1, StoneBlock::Variant::SMOOTH_DIORITE->getData()), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::smooth_granite_stairs, 4), L"sssczg", L"#  ", L"## ", L"###", L'#',
+                        new ItemInstance(Blocks::stone, 1, StoneBlock::Variant::SMOOTH_GRANITE->getData()), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::smooth_quartz_stairs, 4), L"sssczg", L"#  ", L"## ", L"###", L'#',
+                        new ItemInstance(Blocks::quartz_block, 1, QuartzBlock::Variant::SMOOTH114->getData()), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::smooth_sandstone_stairs, 4), L"sssczg", L"#  ", L"## ", L"###",
+                        L'#', new ItemInstance(Blocks::sandstone, 1, SandStoneBlock::SMOOTH114->getData()), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::smooth_red_sandstone_stairs, 4), L"sssczg", L"#  ", L"## ", L"###",
+                        L'#',
+                        new ItemInstance(Blocks::red_sandstone, 1, RedSandStoneBlock::Variant::SMOOTH114->getData()),
+                        L'S');
+        addShapedRecipe(new ItemInstance(Blocks::red_nether_brick_stairs, 4), L"sssctg", L"#  ", L"## ", L"###",
+                        L'#', Blocks::red_nether_brick, L'S');
+        addShapedRecipe(new ItemInstance(Blocks::end_brick_stairs, 4), L"sssctg", L"#  ", L"## ", L"###", L'#',
+                        Blocks::end_bricks, L'S');
+    }
+    else
+#endif
+    {
+        addShapedRecipe(new ItemInstance(Blocks::stone_stairs, 4), L"sssctg", L"#  ", L"## ", L"###", L'#',
+                        Blocks::cobblestone, L'S');
+        addShapedRecipe(new ItemInstance(Blocks::brick_stairs, 4), L"sssctg", L"#  ", L"## ", L"###", L'#',
+                        Blocks::brick_block, L'S');
+        addShapedRecipe(new ItemInstance(Blocks::stone_brick_stairs, 4), L"sssctg", L"#  ", L"## ", L"###", L'#',
+                        Blocks::stonebrick, L'S');
+        addShapedRecipe(new ItemInstance(Blocks::nether_brick_stairs, 4), L"sssctg", L"#  ", L"## ", L"###", L'#',
+                        Blocks::nether_brick, L'S');
+        addShapedRecipe(new ItemInstance(Blocks::sandstone_stairs, 4), L"sssctg", L"#  ", L"## ", L"###", L'#',
+                        Blocks::sandstone, L'S');
+        addShapedRecipe(new ItemInstance(Blocks::red_sandstone_stairs, 4), L"sssctg", L"#  ", L"## ", L"###", L'#',
+                        Blocks::red_sandstone, L'S');
+        addShapedRecipe(new ItemInstance(Blocks::quartz_stairs, 4), L"sssctg", L"#  ", L"## ", L"###", L'#',
+                        Blocks::quartz_block, L'S');
+        addShapedRecipe(new ItemInstance(Blocks::purpur_stairs, 4, 0), L"sssctg", L"#  ", L"## ", L"###", L'#',
+                        Blocks::purpur_block, L'S');
+        addShapedRecipe(new ItemInstance(Blocks::purpur_stairs, 4, 0), L"sssctg", L"#  ", L"## ", L"###", L'#',
+                        Blocks::purpur_pillar, L'S');
+        addShapedRecipe(new ItemInstance(Blocks::prismarine_stairs, 4, 0), L"sssczg", L"#  ", L"## ", L"###", L'#',
+                        new ItemInstance(Blocks::prismarine, 1, PrismarineBlock::Variant::ROUGH->getData()), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::prismarine_bricks_stairs, 4, 0), L"sssczg", L"#  ", L"## ", L"###",
+                        L'#', new ItemInstance(Blocks::prismarine, 1, PrismarineBlock::Variant::BRICKS->getData()),
+                        L'S');
+        addShapedRecipe(new ItemInstance(Blocks::dark_prismarine_stairs, 4, 0), L"sssczg", L"#  ", L"## ", L"###",
+                        L'#', new ItemInstance(Blocks::prismarine, 1, PrismarineBlock::Variant::DARK->getData()), L'S');
+    }
     mArmorRecipes->addRecipes(this);
     mClothDyeRecipes->addRecipes(this);
     addShapedRecipe(new ItemInstance(Blocks::snow, 1), L"sscig", L"##", L"##", L'#', Items::snowball, L'S');
@@ -227,8 +405,107 @@ Recipes::Recipes()
                     Blocks::sand, L'T');
     addShapedRecipe(new ItemInstance(Blocks::stone_slab, 6, StoneSlabBlock::Variant::COBBLESTONE->getData()), L"sctg",
                     L"###", L'#', Blocks::cobblestone, L'S');
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        addShapedRecipe(new ItemInstance(Blocks::stone_slab, 6, StoneSlabBlock::Variant::STONE->getData()), L"sctg",
+                        L"###", L'#', Blocks::smooth_stone, L'S');
+    else
+#endif
     addShapedRecipe(new ItemInstance(Blocks::stone_slab, 6, StoneSlabBlock::Variant::STONE->getData()), L"sctg", L"###",
                     L'#', Blocks::stone, L'S');
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        addShapedRecipe(new ItemInstance(Blocks::stone_slab, 6, StoneSlabBlock::Variant::BRICK->getData()), L"sctg",
+                        L"###", L'#', Blocks::brick_block, L'S');
+        addShapedRecipe(new ItemInstance(Blocks::stone_slab, 6, StoneSlabBlock::Variant::SMOOTHBRICK->getData()),
+                        L"sczg", L"###", L'#',
+                        new ItemInstance(Blocks::stonebrick, 1, StoneBrickBlock::Variant::DEFAULT->getData()), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::stone_slab, 6, StoneSlabBlock::Variant::NETHERBRICK->getData()),
+                        L"sctg", L"###", L'#', Blocks::nether_brick, L'S');
+        addShapedRecipe(new ItemInstance(Blocks::stone_slab, 6, StoneSlabBlock::Variant::SAND->getData()), L"sczg",
+                        L"###", L'#', new ItemInstance(Blocks::sandstone, 1, SandStoneBlock::SANDSTONE->getData()),
+                        L'S');
+        addShapedRecipe(new ItemInstance(Blocks::stone_slab2, 6, NewStoneSlabBlock::Variant::RED_SANDSTONE->getData()),
+                        L"sczg", L"###", L'#',
+                        new ItemInstance(Blocks::red_sandstone, 1, RedSandStoneBlock::Variant::DEFAULT->getData()),
+                        L'S');
+        addShapedRecipe(new ItemInstance(Blocks::stone_slab, 6, StoneSlabBlock::Variant::SAND->getData()), L"sczg",
+                        L"###", L'#', new ItemInstance(Blocks::sandstone, 1, SandStoneBlock::CHISELED->getData()),
+                        L'S');
+        addShapedRecipe(new ItemInstance(Blocks::stone_slab2, 6, NewStoneSlabBlock::Variant::RED_SANDSTONE->getData()),
+                        L"sczg", L"###", L'#',
+                        new ItemInstance(Blocks::red_sandstone, 1, RedSandStoneBlock::Variant::CHISELED->getData()),
+                        L'S');
+        addShapedRecipe(
+            new ItemInstance(Blocks::stone_slab2, 6, NewStoneSlabBlock::Variant::SMOOTH_RED_SANDSTONE->getData()),
+            L"sczg", L"###", L'#',
+            new ItemInstance(Blocks::red_sandstone, 1, RedSandStoneBlock::Variant::SMOOTH114->getData()), L'S');
+
+        StoneBlock::Variant* stones[6] = {StoneBlock::Variant::ANDESITE,       StoneBlock::Variant::SMOOTH_ANDESITE,
+                                          StoneBlock::Variant::DIORITE,        StoneBlock::Variant::SMOOTH_DIORITE,
+                                          StoneBlock::Variant::GRANITE,        StoneBlock::Variant::SMOOTH_GRANITE};
+        NewStoneSlabBlock::Variant* stoneSlabs[6] = {
+            NewStoneSlabBlock::Variant::ANDESITE, NewStoneSlabBlock::Variant::POLISHED_ANDESITE,
+            NewStoneSlabBlock::Variant::DIORITE,  NewStoneSlabBlock::Variant::POLISHED_DIORITE,
+            NewStoneSlabBlock::Variant::GRANITE,  NewStoneSlabBlock::Variant::POLISHED_GRANITE};
+        for (int i = 0; i < 6; i++)
+        {
+            addShapedRecipe(new ItemInstance(Blocks::stone_slab2, 6, stoneSlabs[i]->getData()), L"sczg", L"###", L'#',
+                            new ItemInstance(Blocks::stone, 1, stones[i]->getData()), L'S');
+        }
+
+        addShapedRecipe(new ItemInstance(Blocks::stone_slab, 6, StoneSlabBlock::Variant::QUARTZ->getData()), L"sczg",
+                        L"###", L'#',
+                        new ItemInstance(Blocks::quartz_block, 1, QuartzBlock::Variant::DEFAULT->getData()), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::purpur_slab, 6, 0), L"sctg", L"###", L'#', Blocks::purpur_block,
+                        L'S');
+        addShapedRecipe(new ItemInstance(Blocks::purpur_slab, 6, 0), L"sctg", L"###", L'#', Blocks::purpur_pillar,
+                        L'S');
+        addShapedRecipe(
+            new ItemInstance(Blocks::purpur_slab, 6, PurpurSlabBlock::Variant::MOSSY_STONE_BRICKS->getData()),
+            L"sczg", L"###", L'#', new ItemInstance(Blocks::stonebrick, 1, StoneBrickBlock::Variant::MOSSY->getData()),
+            L'S');
+        addShapedRecipe(new ItemInstance(Blocks::purpur_slab, 6, PurpurSlabBlock::Variant::SMOOTH_QUARTZ->getData()),
+                        L"sczg", L"###", L'#',
+                        new ItemInstance(Blocks::quartz_block, 1, QuartzBlock::Variant::SMOOTH114->getData()), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::purpur_slab, 6, PurpurSlabBlock::Variant::STONE->getData()),
+                        L"sczg", L"###", L'#',
+                        new ItemInstance(Blocks::stone, 1, StoneBlock::Variant::STONE->getData()), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::purpur_slab, 6, PurpurSlabBlock::Variant::CUT_SANDSTONE->getData()),
+                        L"sczg", L"###", L'#',
+                        new ItemInstance(Blocks::sandstone, 6, SandStoneBlock::SMOOTH->getData()), L'S');
+        addShapedRecipe(
+            new ItemInstance(Blocks::purpur_slab, 6, PurpurSlabBlock::Variant::CUT_RED_SANDSTONE->getData()),
+            L"sczg", L"###", L'#',
+            new ItemInstance(Blocks::red_sandstone, 6, RedSandStoneBlock::Variant::SMOOTH->getData()), L'S');
+        addShapedRecipe(
+            new ItemInstance(Blocks::purpur_slab, 6, PurpurSlabBlock::Variant::END_STONE_BRICK->getData()), L"sctg",
+            L"###", L'#', Blocks::end_bricks, L'S');
+
+        addShapedRecipe(new ItemInstance(Blocks::prismarine_slab, 6, PrismarineBlock::Variant::ROUGH->getData()),
+                        L"sczg", L"###", L'#',
+                        new ItemInstance(Blocks::prismarine, 1, PrismarineBlock::Variant::ROUGH->getData()), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::prismarine_slab, 6, PrismarineBlock::Variant::BRICKS->getData()),
+                        L"sczg", L"###", L'#',
+                        new ItemInstance(Blocks::prismarine, 1, PrismarineBlock::Variant::BRICKS->getData()), L'S');
+        addShapedRecipe(new ItemInstance(Blocks::prismarine_slab, 6, PrismarineBlock::Variant::DARK->getData()),
+                        L"sczg", L"###", L'#',
+                        new ItemInstance(Blocks::prismarine, 1, PrismarineBlock::Variant::DARK->getData()), L'S');
+        addShapedRecipe(
+            new ItemInstance(Blocks::prismarine_slab, 6, PrismarineSlabBlock::Variant::MOSSY_COBBLESTONE->getData()),
+            L"sczg", L"###", L'#', new ItemInstance(Blocks::mossy_cobblestone, 1, 0), L'S');
+        addShapedRecipe(
+            new ItemInstance(Blocks::prismarine_slab, 6, PrismarineSlabBlock::Variant::RED_NETHER_BRICK->getData()),
+            L"sczg", L"###", L'#', new ItemInstance(Blocks::red_nether_brick, 1, 0), L'S');
+        addShapedRecipe(
+            new ItemInstance(Blocks::prismarine_slab, 6, PrismarineSlabBlock::Variant::SMOOTH_SANDSTONE->getData()),
+            L"sczg", L"###", L'#', new ItemInstance(Blocks::sandstone, 1, SandStoneBlock::SMOOTH114->getData()),
+            L'S');
+    }
+    else
+    {
+#endif
     addShapedRecipe(new ItemInstance(Blocks::stone_slab, 6, StoneSlabBlock::Variant::BRICK->getData()), L"sctg", L"###",
                     L'#', Blocks::brick_block, L'S');
     addShapedRecipe(new ItemInstance(Blocks::stone_slab, 6, StoneSlabBlock::Variant::SMOOTHBRICK->getData()), L"sctg",
@@ -252,6 +529,9 @@ Recipes::Recipes()
     addShapedRecipe(new ItemInstance(Blocks::prismarine_slab, 6, PrismarineBlock::Variant::DARK->getData()), L"sczg",
                     L"###", L'#', new ItemInstance(Blocks::prismarine, 1, PrismarineBlock::Variant::DARK->getData()),
                     L'S');
+#ifdef MINECRAFT_PC
+    }
+#endif
     addShapedRecipe(new ItemInstance(Blocks::wooden_slab, 6, 0), L"sczg", L"###", L'#',
                     new ItemInstance(Blocks::planks, 1, PlanksBlock::Variant::OAK->getData()), L'S');
     addShapedRecipe(new ItemInstance(Blocks::wooden_slab, 6, PlanksBlock::Variant::BIRCH->getData()), L"sczg", L"###",
@@ -311,10 +591,22 @@ Recipes::Recipes()
     addShapedRecipe(new ItemInstance(Items::bread, 1), L"scig", L"###", L'#', Items::wheat, L'F');
     addShapedRecipe(new ItemInstance(Items::bow, 1), L"ssscicig", L" #X", L"# X", L" #X", L'X', Items::string, L'#',
                     Items::stick, L'T');
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        addShapedRecipe(new ItemInstance(Items::crossbow, 1), L"ssscicicictg", L"#I#", L"STS", L" # ", L'#',
+                        Items::stick, L'S', Items::string, L'I', Items::ironIngot, L'T', Blocks::tripwire_hook, L'T');
+    }
+#endif
     addShapedRecipe(new ItemInstance(Items::arrow, 4), L"ssscicicig", L"X", L"#", L"Y", L'Y', Items::feather, L'X',
                     Items::flint, L'#', Items::stick, L'T');
     mTippedArrowRecipe->addRecipes(this);
     mWeaponRecipies->addRecipes(this);
+    if (PcUpdate114Enabled())
+    {
+        addShapedRecipe(new ItemInstance(Items::shield), L"sssctcig", L"WoW", L"WWW", L" W ", L'W', Blocks::planks,
+                        L'o', Items::ironIngot, L'T');
+    }
     addShapedRecipe(new ItemInstance(Items::bucket, 1), L"sscig", L"# #", L" # ", L'#', Items::ironIngot, L'T');
     addShapedRecipe(new ItemInstance(Items::bowl, 4), L"ssctg", L"# #", L" # ", L'#', Blocks::planks, L'T');
     addShapedRecipe(new ItemInstance(Items::glassBottle, 3), L"ssctg", L"# #", L" # ", L'#', Blocks::glass, L'T');
@@ -323,6 +615,13 @@ Recipes::Recipes()
                     new ItemInstance(Items::coal, 1, 1), L'#', Items::stick, L'T');
     addShapedRecipe(new ItemInstance(Blocks::torch, 4), L"ssczcig", L"X", L"#", L'X',
                     new ItemInstance(Items::coal, 1, 0), L'#', Items::stick, L'T');
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        addShapedRecipe(new ItemInstance(Blocks::lantern, 1), L"ssscictg", L"###", L"#X#", L"###", L'#',
+                        Items::ironNugget, L'X', Blocks::torch, L'T');
+    }
+#endif
     addShapedRecipe(new ItemInstance(Blocks::glowstone, 1), L"sscig", L"##", L"##", L'#', Items::glowstoneDust, L'T');
     addShapedRecipe(new ItemInstance(Blocks::sea_lantern, 1, 0), L"ssscicig", L"SCS", L"CCC", L"SCS", L'S',
                     Items::prismarineShard, L'C', Items::prismarineCrystals, L'T');
@@ -403,6 +702,34 @@ Recipes::Recipes()
                     L'T');
     addShapedRecipe(new ItemInstance(Items::brewingStand, 1), L"ssctcig", L" B ", L"###", L'#', Blocks::cobblestone,
                     L'B', Items::blazeRod, L'S');
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        addShapedRecipe(new ItemInstance(Blocks::composter, 1), L"sssctg", L"# #", L"# #", L"###", L'#',
+                        Blocks::wooden_slab, L'T');
+        addShapedRecipe(new ItemInstance(Blocks::lectern, 1), L"sssctctg", L"###", L" B ", L" # ", L'#',
+                        Blocks::wooden_slab, L'B', Blocks::bookshelf, L'S');
+        addShapedRecipe(new ItemInstance(Blocks::loom, 1), L"ssctcig", L"BB", L"##", L'#', Blocks::planks, L'B',
+                        Items::string, L'S');
+        addShapedRecipe(new ItemInstance(Blocks::stonecutter, 1), L"ssctcig", L" X ", L"###", L'#', Blocks::stone,
+                        L'X', Items::ironIngot, L'S');
+        addShapedRecipe(new ItemInstance(Blocks::blast_furnace, 1), L"sssctctcig", L"III", L"IFI", L"###", L'#',
+                        Blocks::smooth_stone, L'F', Blocks::furnace, L'I', Items::ironIngot, L'S');
+        Block* logs[] = {Blocks::log,
+                         Blocks::log2,
+                         Blocks::stripped_log_acacia,
+                         Blocks::stripped_log_birch,
+                         Blocks::stripped_log_dark_oak,
+                         Blocks::stripped_log_jungle,
+                         Blocks::stripped_log_oak,
+                         Blocks::stripped_log_spruce};
+        for (int i = 0; i < 8; i++)
+        {
+            addShapedRecipe(new ItemInstance(Blocks::smoker, 1), L"sssctctg", L" # ", L"#F#", L" # ", L'#', logs[i],
+                            L'F', Blocks::furnace, L'S');
+        }
+    }
+#endif
     addShapedRecipe(new ItemInstance(Blocks::lit_pumpkin, 1), L"ssctctg", L"A", L"B", L'A', Blocks::carved_pumpkin,
                     L'B', Blocks::torch, L'T');
     addShapedRecipe(new ItemInstance(Blocks::jukebox, 1), L"sssctcig", L"###", L"#X#", L"###", L'#', Blocks::planks,
@@ -418,6 +745,22 @@ Recipes::Recipes()
                     L'X', Items::redstone, L'M');
     addShapedRecipe(new ItemInstance(Blocks::bookshelf, 1), L"sssctcig", L"###", L"XXX", L"###", L'#', Blocks::planks,
                     L'X', Items::book, L'D');
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        addShapelessRecipe(new ItemInstance(Items::bannerPattern, 1, 0), L"izg", Items::paper,
+                           new ItemInstance(Items::skull, 1, 4), L'D');
+        addShapelessRecipe(new ItemInstance(Items::bannerPattern, 1, 1), L"izg", Items::paper,
+                           new ItemInstance(Items::skull, 1, 1), L'D');
+        addShapelessRecipe(new ItemInstance(Items::bannerPattern, 1, 2), L"izg", Items::paper,
+                           new ItemInstance(Blocks::red_flower, 1, FlowerBlock::Flower::OXEYE_DAISY->getData()), L'D');
+        addShapelessRecipe(new ItemInstance(Items::bannerPattern, 1, 3), L"izg", Items::paper,
+                           new ItemInstance(Items::goldenApple, 1, 1), L'D');
+        addShapelessRecipe(new ItemInstance(Items::bannerPattern, 1, 4), L"itg", Items::paper, Blocks::brick_block,
+                           L'D');
+        addShapelessRecipe(new ItemInstance(Items::bannerPattern, 1, 5), L"itg", Items::paper, Blocks::vine, L'D');
+    }
+#endif
     addShapedRecipe(new ItemInstance(Items::painting, 1), L"ssscictg", L"###", L"#X#", L"###", L'#', Items::stick, L'X',
                     Blocks::wool, L'D');
     addShapedRecipe(new ItemInstance(Items::itemFrame, 1), L"ssscicig", L"###", L"#X#", L"###", L'#', Items::stick,
@@ -425,13 +768,36 @@ Recipes::Recipes()
     addShapedRecipe(new ItemInstance(Blocks::dried_kelp_block, 1), L"ssscig", L"###", L"###", L"###", L'#',
                     Items::driedKelp, L'D');
     addShapedRecipe(new ItemInstance(Items::driedKelp, 9), L"sctg", L"#", L'#', Blocks::dried_kelp_block, L'D');
+    if (PcUpdate114Enabled())
+    {
+        addShapedRecipe(new ItemInstance(Blocks::packed_ice, 1), L"sssctg", L"###", L"###", L"###", L'#', Blocks::ice,
+                        L'D');
+    }
     addShapedRecipe(new ItemInstance(Blocks::blue_ice, 1), L"sssctg", L"###", L"###", L"###", L'#', Blocks::packed_ice,
                     L'D');
     addShapedRecipe(new ItemInstance(Blocks::conduit, 1), L"ssscicig", L"###", L"#X#", L"###", L'#', Items::nautilus,
                     L'X', Items::nautilusCore, L'M');
     mOreRecipies->addRecipes(this);
-    addShapedRecipe(new ItemInstance(Items::sign, 3), L"sssctcig", L"###", L"###", L" X ", L'#', Blocks::planks, L'X',
-                    Items::stick, L'D');
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        addShapedRecipe(new ItemInstance(Items::sign, 3), L"sssczcig", L"###", L"###", L" X ", L'#',
+                        new ItemInstance(Blocks::planks, 1, 0), L'X', Items::stick, L'D');
+        addShapedRecipe(new ItemInstance(Items::spruceSign, 3), L"sssczcig", L"###", L"###", L" X ", L'#',
+                        new ItemInstance(Blocks::planks, 1, 1), L'X', Items::stick, L'D');
+        addShapedRecipe(new ItemInstance(Items::birchSign, 3), L"sssczcig", L"###", L"###", L" X ", L'#',
+                        new ItemInstance(Blocks::planks, 1, 2), L'X', Items::stick, L'D');
+        addShapedRecipe(new ItemInstance(Items::acaciaSign, 3), L"sssczcig", L"###", L"###", L" X ", L'#',
+                        new ItemInstance(Blocks::planks, 1, 4), L'X', Items::stick, L'D');
+        addShapedRecipe(new ItemInstance(Items::jungleSign, 3), L"sssczcig", L"###", L"###", L" X ", L'#',
+                        new ItemInstance(Blocks::planks, 1, 3), L'X', Items::stick, L'D');
+        addShapedRecipe(new ItemInstance(Items::darkOakSign, 3), L"sssczcig", L"###", L"###", L" X ", L'#',
+                        new ItemInstance(Blocks::planks, 1, 5), L'X', Items::stick, L'D');
+    }
+    else
+#endif
+        addShapedRecipe(new ItemInstance(Items::sign, 3), L"sssctcig", L"###", L"###", L" X ", L'#', Blocks::planks,
+                        L'X', Items::stick, L'D');
     addShapedRecipe(new ItemInstance(Blocks::piston, 1), L"sssctcicictg", L"TTT", L"#X#", L"#R#", L'#',
                     Blocks::cobblestone, L'X', Items::ironIngot, L'R', Items::redstone, L'T', Blocks::planks, L'M');
     addShapedRecipe(new ItemInstance(Blocks::sticky_piston, 1), L"sscictg", L"S", L"P", L'S', Items::slimeBall, L'P',
@@ -452,6 +818,22 @@ Recipes::Recipes()
                     new ItemInstance(Items::dye, 1, -1), L'G', Items::leatherBoots, L'0');
     addShapedRecipe(new ItemInstance(Items::leatherHorseArmor, 1), eRecipeCategory_Dyeing, L"ssczcig", L" D", L" G",
                     L'D', new ItemInstance(Items::dye, 1, -1), L'G', Items::leatherHorseArmor, L'0');
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        for (int colour = 0; colour < 16; ++colour)
+        {
+            std::vector<int> dyes = DyeColor::byBlockData(colour)->getItemDataValues();
+            for (size_t i = 0; i < dyes.size(); ++i)
+            {
+                addShapedRecipe(new ItemInstance(Items::bed, 1, colour), eRecipeCategory_Dyeing, L"ssczczg", L" D",
+                                L" G", L'D', new ItemInstance(Items::dye, 1, dyes[i]), L'G',
+                                new ItemInstance(Items::bed, 1, -1), L'0');
+            }
+        }
+    }
+    else
+#endif
     for (int colour = 0; colour < 16; ++colour)
     {
         addShapedRecipe(new ItemInstance(Items::bed, 1, colour), eRecipeCategory_Dyeing, L"ssczczg", L" D", L" G", L'D',
@@ -463,6 +845,47 @@ Recipes::Recipes()
                                Blocks::cyan_shulker_box,       Blocks::purple_shulker_box, Blocks::blue_shulker_box,
                                Blocks::brown_shulker_box,      Blocks::green_shulker_box,  Blocks::red_shulker_box,
                                Blocks::black_shulker_box};
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        for (int colour = 0; colour < 16; ++colour)
+        {
+            std::vector<int> dyes = DyeColor::byBlockData(colour)->getItemDataValues();
+            for (size_t i = 0; i < dyes.size(); ++i)
+            {
+                addShapedRecipe(new ItemInstance(shulkerBoxes[colour], 1, colour), eRecipeCategory_Dyeing,
+                                L"ssczczg", L" D", L" G", L'D', new ItemInstance(Items::dye, 1, dyes[i]), L'G',
+                                new ItemInstance(Blocks::undyed_shulker_box, 1), L'0');
+            }
+        }
+        for (int from = 0; from < 16; ++from)
+        {
+            for (int colour = 0; colour < 16; ++colour)
+            {
+                if (colour == from)
+                    continue;
+                std::vector<int> dyes = DyeColor::byBlockData(colour)->getItemDataValues();
+                for (size_t i = 0; i < dyes.size(); ++i)
+                {
+                    addShapedRecipe(new ItemInstance(shulkerBoxes[colour], 1, colour), eRecipeCategory_Dyeing,
+                                    L"ssczczg", L" D", L" G", L'D', new ItemInstance(Items::dye, 1, dyes[i]), L'G',
+                                    new ItemInstance(shulkerBoxes[from], 1, from), L'0');
+                }
+            }
+        }
+        for (int colour = 0; colour < 16; ++colour)
+        {
+            std::vector<int> dyes = DyeColor::byBlockData(colour)->getItemDataValues();
+            for (size_t i = 0; i < dyes.size(); ++i)
+            {
+                addShapelessRecipe(new ItemInstance(Blocks::wool, 1, colour), eRecipeCategory_Dyeing, L"zzg",
+                                   new ItemInstance(Items::dye, 1, dyes[i]), new ItemInstance(Blocks::wool, 1, -1),
+                                   L'0');
+            }
+        }
+    }
+    else
+#endif
     for (int colour = 0; colour < 16; ++colour)
     {
         addShapedRecipe(new ItemInstance(shulkerBoxes[colour], 1, colour), eRecipeCategory_Dyeing, L"ssczczg", L" D",
@@ -470,6 +893,10 @@ Recipes::Recipes()
                         new ItemInstance(Blocks::purple_shulker_box, 1, -1), L'0');
     }
     mBannerRecipes->addRecipes(this);
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        addShapelessRecipe(new ItemInstance(Items::map, 1), eRecipeCategory_Cartography, L"ig", Items::paper, L'T');
+#endif
 #ifdef MINECRAFT_PC
     PcModContentAddRecipes(this);
 #endif
@@ -790,8 +1217,13 @@ not_null_ptr<ItemInstance> Recipes::getItemFor(boost::shared_ptr<CraftingContain
         for (std::vector<Recipe*>::iterator current = mRecipes[category].begin(); current != end; ++current)
         {
             Recipe* candidate = *current;
+#ifdef MINECRAFT_PC
+            if (candidate->matches(craftingContainer, level) && !candidate->isStonecutterRecipe())
+                return candidate->assemble(craftingContainer);
+#else
             if (candidate->matches(craftingContainer, level))
                 return candidate->assemble(craftingContainer);
+#endif
         }
     }
     return ItemInstance::EMPTY;

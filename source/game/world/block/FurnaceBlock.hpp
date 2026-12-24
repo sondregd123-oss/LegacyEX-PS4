@@ -18,6 +18,7 @@ class Mirror;
 class Random;
 class Rotation;
 class TextureAtlasSprite;
+class SoundEvent;
 class Item;
 class ItemInstance;
 class LivingEntity;
@@ -59,13 +60,23 @@ public:
     virtual BlockStateDefinition* createBlockStateDefinition();
     virtual TextureAtlasSprite* getTexture(const Direction* direction, const BlockState* state);
     virtual void registerIcons(IconRegister* iconRegister);
+#ifdef MINECRAFT_PC
+    virtual EPistonPushReaction getPistonPushReaction(const BlockState* state);
+#endif
 
+#ifdef MINECRAFT_PC
+protected:
+#else
 private:
+#endif
     static bool sKeepInventory;
 
     bool mLit;
     TextureAtlasSprite* mTopIcon;
     TextureAtlasSprite* mFrontIcon;
+#ifdef MINECRAFT_PC
+    const SoundEvent* mCrackleSound;
+#endif
 };
 
 #endif

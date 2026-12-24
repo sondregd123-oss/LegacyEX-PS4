@@ -1,4 +1,11 @@
 #include "game/world/block/ChorusFlowerBlock.hpp"
+#ifdef MINECRAFT_PC
+#include "game/core/EntityType.hpp"
+#include "game/entity/mob/Entity.hpp"
+#include "game/item/Item.hpp"
+#include "game/world/Level.hpp"
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/world/LevelEvent.hpp"
 
 #include "game/core/Direction.hpp"
@@ -394,3 +401,20 @@ EBlockFaceShape ChorusFlowerBlock::getBlockFaceShape(LevelSource*, const BlockSt
 {
     return BLOCK_FACE_UNDEFINED;
 }
+
+#ifdef MINECRAFT_PC
+void ChorusFlowerBlock::entityInside(Level* level, const BlockPos& pos, const BlockState* state,
+                                     const boost::shared_ptr<Entity>& entity)
+{
+    if (!PcUpdate114Enabled() || level->mIsClientSide)
+    {
+        return;
+    }
+
+    if ((entity->GetType() & EntityType::ARROW) == EntityType::ARROW)
+    {
+        level->destroyBlock(pos, false);
+        Block::popResource(level, pos, not_null_ptr<ItemInstance>(new ItemInstance(Item::byBlock(this))));
+    }
+}
+#endif

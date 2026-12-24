@@ -9,7 +9,7 @@ class DebugReadListener : public LeaderboardReadListener
 public:
     virtual ~DebugReadListener();
 
-    virtual bool OnStatsReadComplete(LeaderboardManager::eStatsReturn eResult, int iUserIndex,
+    virtual bool OnStatsReadComplete(LeaderboardManager::eStatsReturn eResult, int iNumResults,
                                      LeaderboardManager::ReadView readView);
 };
 

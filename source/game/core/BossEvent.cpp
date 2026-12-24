@@ -9,7 +9,22 @@ BossEvent::BossEvent(const std::wstring& id, int nameId, const std::wstring& nam
     this->percent = 1.0f;
     this->color = color;
     this->overlay = overlay;
+#ifdef MINECRAFT_PC
+    this->nameValue = -1;
+#endif
 }
+
+#ifdef MINECRAFT_PC
+int BossEvent::getNameValue()
+{
+    return nameValue;
+}
+
+void BossEvent::setNameValue(int nameValue)
+{
+    this->nameValue = nameValue;
+}
+#endif
 
 std::wstring BossEvent::getId()
 {

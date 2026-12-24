@@ -60,6 +60,10 @@ UIScene_ContainerMenu::UIScene_ContainerMenu(int playerId, void* data, UILayer* 
         m_chestLabel.init(UIString(L10N::GetString(IDS_CONTAINER_MINECART)));
     else if (typeId == ClientboundContainerOpenPacket::SHULKER_BOX)
         m_chestLabel.init(UIString(L10N::GetString(IDS_CONTAINER_SHULKER_BOX)));
+#ifdef MINECRAFT_PC
+    else if (typeId == ClientboundContainerOpenPacket::BARREL)
+        m_chestLabel.init(UIString(L10N::GetString(IDS_TILE_BARREL)));
+#endif
     else
         m_chestLabel.init(UIString(L10N::GetString(IDS_CHEST)));
 

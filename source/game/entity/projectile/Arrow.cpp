@@ -18,6 +18,10 @@
 #include "game/minigame/MiniGameDef.hpp"
 #include "game/world/Level.hpp"
 
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
+
 Arrow::Arrow(Level* level) : AbstractRotatedItemProjectile(level)
 {
     _init();
@@ -85,9 +89,36 @@ void Arrow::setEnchantmentEffectsFromEntity(const boost::shared_ptr<LivingEntity
         setSecondsOnFire(100);
 }
 
+#ifdef MINECRAFT_PC
+bool Arrow::onHit(const HitResult* result)
+{
+    if (PcUpdate114Enabled() && result->mEntity == NULL)
+    {
+        setPierceLevel(0);
+        setShotFromCrossbow(false);
+        mPiercedEntities.clear();
+    }
+    return AbstractRotatedItemProjectile::onHit(result);
+}
+#endif
+
 void Arrow::onHitEntity(const HitResult* result)
 {
     boost::shared_ptr<Entity> entity = result->mEntity;
+#ifdef MINECRAFT_PC
+    int pierceLevel = PcUpdate114Enabled() ? getPierceLevel() : 0;
+    if (pierceLevel > 0)
+    {
+        if (mPiercedEntities.size() > static_cast<unsigned int>(pierceLevel))
+        {
+            remove();
+            return;
+        }
+        mPiercedEntities.push_back(entity->getId());
+    }
+#else
+    int pierceLevel = 0;
+#endif
     const float speed = Mth::sqrt(mXd * mXd + mYd * mYd + mZd * mZd);
     float damage = mRandom->nextFloat(1.0f, 5.0f)
                    + (speed * 0.97f
@@ -120,7 +151,7 @@ void Arrow::onHitEntity(const HitResult* result)
         if (eTYPE_DERIVED_FROM(EntityType::LIVING_ENTITY, result->mEntity->GetType()))
         {
             boost::shared_ptr<LivingEntity> living = boost::static_pointer_cast<LivingEntity>(entity);
-            if (!mLevel->mIsClientSide)
+            if (!mLevel->mIsClientSide && pierceLevel == 0)
                 living->setArrowCount(living->getArrowCount() + 1);
             if (mKnockback > 0)
             {
@@ -144,17 +175,20 @@ void Arrow::onHitEntity(const HitResult* result)
         }
 
         playSound(SoundEvents::ARROW_HIT, 1.0f, 1.2f / (mRandom->nextFloat() * 0.2f + 0.9f));
-        if (result->mEntity->GetType() != EntityType::ENDER_DRAGON)
+        if (pierceLevel == 0 && result->mEntity->GetType() != EntityType::ENDER_DRAGON)
             remove();
     }
     else
     {
-        mXd *= -0.1f;
-        mYd *= -0.1f;
-        mZd *= -0.1f;
-        mFlightTime = 0;
-        mYRot += 180.0f;
-        mYRotO += 180.0f;
+        if (!mLevel->mIsClientSide || pierceLevel == 0)
+        {
+            mXd *= -0.1f;
+            mYd *= -0.1f;
+            mZd *= -0.1f;
+            mFlightTime = 0;
+            mYRot += 180.0f;
+            mYRotO += 180.0f;
+        }
         setCritArrow(false);
         if (!mLevel->mIsClientSide && mXd * mXd + mYd * mYd + mZd * mZd < 0.001f)
         {

@@ -42,6 +42,10 @@ public:
     static const std::wstring SET_ITEM_NAME_PACKET;
     static const std::wstring SET_RENAME_ITEM_PACKET;
     static const std::wstring PICK_ITEM_PACKET;
+#ifdef MINECRAFT_PC
+    static const std::wstring SET_MAP_NAME_PACKET;
+    static const std::wstring SET_RENAME_MAP_PACKET;
+#endif
     static const std::wstring CLIENT_BRAND_PACKET;
 
     static boost::shared_ptr<Packet> create()

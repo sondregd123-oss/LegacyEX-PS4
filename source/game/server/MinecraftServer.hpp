@@ -65,6 +65,9 @@ public:
     void setDifficulty(const Difficulty* difficulty);
     static int runPostUpdate(void* argument);
     void postProcessTerminate(ProgressRenderer* progressRenderer);
+#ifdef MINECRAFT_PC
+    void updateOldWorldEdges(bool overwriteEdges, ProgressRenderer* progressRenderer);
+#endif
     ServerLevel* getLevel(int dimension);
     void saveGameRules();
     void endProgress();
@@ -164,6 +167,9 @@ public:
 
 private:
     int tickCount;
+#ifdef MINECRAFT_PC
+    bool mSentSwordBlocking;
+#endif
     std::wstring progressName;
     int progress;
     CommandDispatcher* commandDispatcher;

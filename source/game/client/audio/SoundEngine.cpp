@@ -658,8 +658,10 @@ void SoundEngine::playUI(const SoundEvent* sound, float volume, float pitch)
     info.pitch = pitch;
     info.soundEvent = sound;
     info.isUI = true;
+#ifndef MINECRAFT_PC
     info.routeToDRC = true;
     m_platformSoundEngine->startSound(&info, sizeof(AudioInfo), eventName);
+#endif
     info.routeToDRC = false;
     m_platformSoundEngine->startSound(&info, sizeof(AudioInfo), eventName);
 }

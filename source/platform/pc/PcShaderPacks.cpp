@@ -58,8 +58,7 @@ bool s_frameEligible = false;
 bool s_worldActive = false;
 bool s_worldDrawn = false;
 unsigned int s_framebuffer = 0;
-int s_width = 0;
-int s_height = 0;
+int s_view[4] = {};
 bool s_optionsChanged = false;
 int s_optionsVersion = 0;
 ShaderIdMappings s_ids;
@@ -384,17 +383,6 @@ void FillWorldState(GameRenderer* gameRenderer, float partialTick, Minecraft* mi
         gRenderer->TextureSize(minecraft->mTextures->loadTexture(BLOCKS_LOCATION.getTexture()), &state.atlasWidth,
                                &state.atlasHeight);
 }
-
-int LocalPlayerCount(Minecraft* minecraft)
-{
-    int count = 0;
-    for (int index = 0; index < 4; ++index)
-    {
-        if (minecraft->mLocalPlayers[index] != nullptr)
-            ++count;
-    }
-    return count;
-}
 }
 
 void PcShaderPacksRequestPack(const std::string& name)
@@ -659,7 +647,7 @@ int PcShaderPacksOptionsVersion()
 void PcShaderPacksBeginFrame(bool eligible)
 {
     Minecraft* minecraft = Minecraft::GetInstance();
-    s_frameEligible = eligible && minecraft != nullptr && LocalPlayerCount(minecraft) <= 1;
+    s_frameEligible = eligible && minecraft != nullptr;
     s_worldActive = false;
     s_worldDrawn = false;
 }
@@ -670,7 +658,7 @@ bool PcShaderPacksBeginWorld(GameRenderer* gameRenderer, float partialTick)
     if (!s_frameEligible)
         return false;
     s_frameEligible = false;
-    if (!PcShaderPackTarget(&s_framebuffer, &s_width, &s_height))
+    if (!PcShaderPackTarget(&s_framebuffer, s_view))
         return false;
     EnsureManager();
     ShaderPackManager& manager = ShaderPackManager::Get();
@@ -693,7 +681,14 @@ bool PcShaderPacksBeginWorld(GameRenderer* gameRenderer, float partialTick)
     if (minecraft->mPlayer != nullptr)
         ShaderPipeline::Get().SetLightmapTexture(gRenderer->TextureGlName(
             static_cast<int>(gameRenderer->getLightTexture(minecraft->mPlayer->mUserIndex, minecraft->mLevel))));
-    s_worldActive = ShaderPipeline::Get().BeginWorld(state, s_width, s_height);
+    const int player = minecraft->mPlayer != nullptr ? static_cast<int>(minecraft->mPlayer->mUserIndex) : 0;
+    int firstPlayer = player;
+    for (int index = 3; index >= 0; --index)
+    {
+        if (minecraft->mLocalPlayers[index] != nullptr)
+            firstPlayer = index;
+    }
+    s_worldActive = ShaderPipeline::Get().BeginWorld(state, player, player == firstPlayer, s_view[2], s_view[3]);
     s_worldDrawn = s_worldActive;
     PcShaderPackRestore();
     return s_worldActive;
@@ -750,7 +745,7 @@ void PcShaderPacksEndWorld()
         return;
     PassScope scope("Shader pack composite and final");
     s_worldActive = false;
-    ShaderPipeline::Get().EndWorld(s_framebuffer, s_width, s_height);
+    ShaderPipeline::Get().EndWorld(s_framebuffer, s_view[0], s_view[1], s_view[2], s_view[3]);
     PcShaderPackRestore();
 }
 

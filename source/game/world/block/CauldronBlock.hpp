@@ -10,6 +10,7 @@
 
 class AABB;
 class BlockEntity;
+class CauldronBlockEntity;
 class BlockPos;
 class BlockState;
 class BlockStateDefinition;
@@ -31,7 +32,12 @@ public:
     static const std::wstring TEXTURE_INNER;
     static const std::wstring TEXTURE_BOTTOM;
     static const std::wstring TEXTURE_WATER;
+    static const std::wstring TEXTURE_LAVA;
     static AbstractProperty<int>* LEVEL;
+    static AbstractProperty<int>* LIQUID_TYPE;
+
+    static int getLiquidType(const BlockState* state);
+    static bool isCauldron(Block* block);
 
     CauldronBlock();
     virtual boost::shared_ptr<BlockEntity> newBlockEntity(Level*, int);
@@ -48,7 +54,7 @@ public:
     void decrementStack(not_null_ptr<ItemInstance>);
     virtual bool use(Level*, const BlockPos&, const BlockState*, boost::shared_ptr<Player>,
                      InteractionHand::EInteractionHand, const Direction*, float, float, float, bool);
-    virtual void setWaterLevel(Level*, const BlockPos&, const BlockState*, int);
+    virtual void setWaterLevel(Level*, const BlockPos&, const BlockState*, int, int liquidType = 0);
     virtual void handleRain(Level*, const BlockPos&);
     virtual Item* getResource(const BlockState*, Random*, int);
     virtual not_null_ptr<ItemInstance> getCloneItemInstance(Level*, const BlockPos&, const BlockState*);
@@ -72,12 +78,19 @@ public:
     static void spawnExplosionParticles(Level*, double, double, double, Random*, int, int);
     virtual EPistonPushReaction getPistonPushReaction(const BlockState*);
     virtual bool ParticlesSurviveWithin();
+    static void spawnLavaParticles(Level*, double, double, double, Random*, int);
+    virtual void onPlace(Level*, const BlockPos&, const BlockState*);
+    virtual void neighborChanged(const BlockState*, Level*, const BlockPos&, Block*, const BlockPos&);
 
 private:
+    static bool hasWaterAbove(Level* level, const BlockPos& pos);
+    void resetContents(boost::shared_ptr<CauldronBlockEntity> cauldron);
+
     TextureAtlasSprite* mInnerIcon;
     TextureAtlasSprite* mTopIcon;
     TextureAtlasSprite* mBottomIcon;
     TextureAtlasSprite* mWaterIcon;
+    TextureAtlasSprite* mLavaIcon;
 };
 
 #endif

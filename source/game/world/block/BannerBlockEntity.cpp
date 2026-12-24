@@ -17,11 +17,17 @@
 #include "game/world/DimensionType.hpp"
 #include "game/world/Level.hpp"
 #include "game/world/block/BlockItem.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 const std::wstring BannerBlockEntity::TAG_BASE = L"Base";
 const std::wstring BannerBlockEntity::TAG_PATTERNS = L"Patterns";
 const std::wstring BannerBlockEntity::TAG_PATTERN = L"Pattern";
 const std::wstring BannerBlockEntity::TAG_COLOR = L"Color";
+#ifdef MINECRAFT_PC
+const std::wstring BannerBlockEntity::TAG_TYPE = L"Type";
+#endif
 
 BannerBlockEntity::BannerBlockEntity() : BlockEntity(), mName(), mTextureHashName(), mCustomName()
 {
@@ -32,6 +38,9 @@ BannerBlockEntity::BannerBlockEntity() : BlockEntity(), mName(), mTextureHashNam
     mPatternDataSet = false;
     mTextureHashName = L"";
     mCustomName = boost::shared_ptr<CensoredString>(new CensoredString());
+#ifdef MINECRAFT_PC
+    mType = 0;
+#endif
 }
 
 BannerBlockEntity::~BannerBlockEntity()
@@ -88,6 +97,9 @@ void BannerBlockEntity::setItemValues(not_null_ptr<ItemInstance> item, bool useB
     {
         mPatterns = static_cast<ListTag*>(tag->getList(TAG_PATTERNS, Tag::TAG_COMPOUND)->copy());
     }
+#ifdef MINECRAFT_PC
+    mType = tag != NULL && tag->contains(TAG_TYPE) ? tag->getInt(TAG_TYPE) : 0;
+#endif
     mBaseColor = useBannerItemColor ? getColor(item) : BannerItem::getColor(item);
 
     delete mPatternList;
@@ -128,6 +140,10 @@ not_null_ptr<ItemInstance> BannerBlockEntity::getItem()
 {
     not_null_ptr<ItemInstance> item(BannerItem::makeBanner(mBaseColor, mPatterns));
     addTags(item, mBaseColor->getItemData(), NULL);
+#ifdef MINECRAFT_PC
+    if (mType != 0)
+        static_cast<CompoundTag*>(item->getOrCreateTagElement(BlockItem::BLOCK_ENTITY_TAG))->putInt(TAG_TYPE, mType);
+#endif
     if (hasCustomName())
         item->setHoverName(getName());
     return item;
@@ -137,6 +153,10 @@ CompoundTag* BannerBlockEntity::save(CompoundTag* tag)
 {
     BlockEntity::save(tag);
     tag->putInt(TAG_BASE, mBaseColor->getItemData());
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        tag->putInt(TAG_TYPE, mType);
+#endif
     if (mPatterns != NULL)
     {
         tag->put(TAG_PATTERNS, mPatterns->copy());
@@ -160,6 +180,9 @@ void BannerBlockEntity::load(CompoundTag* tag)
     mCustomName->loadFromTag(tag);
     mBaseColor = DyeColor::byItemData(tag->getInt(L"Base"));
     mPatterns = static_cast<ListTag*>(tag->getList(TAG_PATTERNS, Tag::TAG_COMPOUND)->copy());
+#ifdef MINECRAFT_PC
+    mType = tag->getInt(TAG_TYPE);
+#endif
 
     delete mPatternList;
     delete mColorList;
@@ -294,6 +317,13 @@ void BannerBlockEntity::removeLastPattern(not_null_ptr<ItemInstance> item)
         }
     }
 }
+
+#ifdef MINECRAFT_PC
+int BannerBlockEntity::getType()
+{
+    return mType;
+}
+#endif
 
 boost::shared_ptr<BlockEntity> BannerBlockEntity::clone()
 {

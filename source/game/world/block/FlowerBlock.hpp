@@ -34,14 +34,22 @@ public:
             FLOWER_ORANGE_TULIP = 6,
             FLOWER_WHITE_TULIP = 7,
             FLOWER_PINK_TULIP = 8,
-            FLOWER_OXEYE_DAISY = 9
+            FLOWER_OXEYE_DAISY = 9,
+#ifdef MINECRAFT_PC
+            FLOWER_CORNFLOWER = 10,
+            FLOWER_LILY_OF_THE_VALLEY = 11
+#endif
         };
 
         enum
         {
             FLOWER_COUNT = 10,
             YELLOW_FLOWER_COUNT = 1,
-            RED_FLOWER_COUNT = 9
+            RED_FLOWER_COUNT = 9,
+#ifdef MINECRAFT_PC
+            FLOWER_COUNT_114 = 12,
+            RED_FLOWER_COUNT_114 = 11
+#endif
         };
 
         Flower(FlowerCategory* category, int data, const std::wstring& name, int nameId, int descriptionId,
@@ -63,9 +71,18 @@ public:
         static std::pair<Flower**, int> byCategory(const FlowerCategory* category);
         static Flower* byData(const FlowerCategory* category, int data);
 
+#ifdef MINECRAFT_PC
+        static int getFlowerCount();
+        static int getRedFlowerCount();
+
+        static Flower* FLOWERS[FLOWER_COUNT_114];
+        static Flower* YELLOW_FLOWERS[YELLOW_FLOWER_COUNT];
+        static Flower* RED_FLOWERS[RED_FLOWER_COUNT_114];
+#else
         static Flower* FLOWERS[FLOWER_COUNT];
         static Flower* YELLOW_FLOWERS[YELLOW_FLOWER_COUNT];
         static Flower* RED_FLOWERS[RED_FLOWER_COUNT];
+#endif
         static Flower* DANDELION;
         static Flower* POPPY;
         static Flower* BLUE_ORCHID;
@@ -76,6 +93,10 @@ public:
         static Flower* WHITE_TULIP;
         static Flower* PINK_TULIP;
         static Flower* OXEYE_DAISY;
+#ifdef MINECRAFT_PC
+        static Flower* CORNFLOWER;
+        static Flower* LILY_OF_THE_VALLEY;
+#endif
 
         FlowerCategory* mCategory;
         int mData;

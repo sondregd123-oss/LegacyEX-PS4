@@ -7,6 +7,7 @@ class Minecraft;
 
 void PcChatTick(Minecraft* minecraft, int pad, bool gameActive);
 bool PcChatActive();
+int PcChatScroll(int most);
 bool PcChatOnScreenKeyboard();
 std::wstring PcChatText();
 

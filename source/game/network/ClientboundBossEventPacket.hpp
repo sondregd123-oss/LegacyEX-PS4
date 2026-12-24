@@ -41,6 +41,9 @@ public:
     std::wstring getName();
     int getNameId();
     float getPercent();
+#ifdef MINECRAFT_PC
+    int getNameValue();
+#endif
     BossEvent::BossBarColor getColor();
     BossEvent::BossBarOverlay getOverlay();
     bool shouldDarkenScreen();
@@ -63,6 +66,9 @@ private:
     bool darkenScreen;
     bool playMusic;
     bool createWorldFog;
+#ifdef MINECRAFT_PC
+    int nameValue;
+#endif
 };
 
 #endif

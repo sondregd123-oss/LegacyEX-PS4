@@ -61,6 +61,11 @@ void BiomeSource::_init()
     mPlayerSpawnBiomes.push_back(Biome::FOREST_HILLS);
     mPlayerSpawnBiomes.push_back(Biome::JUNGLE);
     mPlayerSpawnBiomes.push_back(Biome::JUNGLE_HILLS);
+    if (Biome::BAMBOO_JUNGLE != NULL)
+    {
+        mPlayerSpawnBiomes.push_back(Biome::BAMBOO_JUNGLE);
+        mPlayerSpawnBiomes.push_back(Biome::BAMBOO_JUNGLE_HILLS);
+    }
 }
 
 void BiomeSource::_init(long long seed, LevelType* levelType, SuperflatConfig* levelTypeOptions, LevelData* levelData,

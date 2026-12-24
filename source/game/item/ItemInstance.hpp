@@ -144,6 +144,8 @@ public:
     bool hasAdventureModePlaceTagForBlock(Block* block);
     int getPopTime() const;
     void setPopTime(int time);
+    long long getShieldDownTime() const;
+    void setShieldDownTime(long long time);
     void set4JData(int data);
     int get4JData();
     bool hasPotionStrengthBar();
@@ -172,6 +174,7 @@ public:
 private:
     int mCount;
     int mPopTime;
+    long long mShieldDownTime;
     Item* mItem;
     CompoundTag* mTag;
     unsigned char mEmptyCache;

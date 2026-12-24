@@ -430,7 +430,11 @@ bool WitherBoss::canFly()
     return true;
 }
 
+#ifdef MINECRAFT_PC
+void WitherBoss::makeStuckInWeb(float)
+#else
 void WitherBoss::makeStuckInWeb()
+#endif
 {
 }
 

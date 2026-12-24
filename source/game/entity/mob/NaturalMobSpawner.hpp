@@ -2,15 +2,21 @@
 #define GAME_ENTITY_MOB_NATURALMOBSPAWNER_HPP
 
 #include <boost/unordered_map.hpp>
+#include <boost/unordered_set.hpp>
+
+#include "game/world/biome/Biome.hpp"
 
 #include "game/entity/mob/Mob.hpp"
 #include "game/entity/mob/MobCache.hpp"
 #include "game/world/chunk/ChunkPos.hpp"
 
 class Biome;
+class MobCategory;
+class MobGroupData;
 class BlockPos;
 class BlockState;
 class Level;
+class MutableBlockPos;
 class Random;
 class ServerLevel;
 
@@ -33,6 +39,15 @@ public:
     static void spawnMobsForChunkGeneration(Level* level, Biome* biome, int x, int y, int z, int count, Random* random);
 
 private:
+#ifdef MINECRAFT_PC
+    bool spawnPatrol(ServerLevel* level, MobCategory* category, Biome::MobSpawnerData* spawnerData,
+                     const BlockPos& pos, const BlockPos& sharedSpawn,
+                     boost::unordered_set<const MobGroupData*>& groupDatas, unsigned int& instanceCount,
+                     int& clusterSize);
+    static bool findOutpostSpawn(ServerLevel* level, Biome::MobSpawnerData* spawnerData, MutableBlockPos& pos);
+
+    long long mNextPatrolTime;
+#endif
     static const long long CHUNK_POLL_REFRESH_MS = 1000;
     enum
     {

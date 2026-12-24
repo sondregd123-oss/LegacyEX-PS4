@@ -42,6 +42,9 @@ public:
 
     int getBlockData() const;
     int getItemData() const;
+#ifdef MINECRAFT_PC
+    std::vector<int> getItemDataValues() const;
+#endif
     int getName() const;
     int getUseName() const;
     int getTextureDiffuseColor() const;
@@ -62,7 +65,11 @@ private:
     friend class StainedGlassBlock;
 
     static const DyeColor* BY_BLOCK_DATA[16];
+#ifdef MINECRAFT_PC
+    static const DyeColor* BY_ITEM_DATA[20];
+#else
     static const DyeColor* BY_ITEM_DATA[16];
+#endif
 
     int blockData;
     int itemData;

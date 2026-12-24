@@ -230,7 +230,8 @@ void ItemEntityRenderer::render(boost::shared_ptr<Entity>& entity, double x, dou
     }
 
     bool special = item->getItem() == Items::skull || item->getItem() == Items::banner
-                   || item->getItem() == Item::byBlock(Blocks::conduit);
+                   || item->getItem() == Item::byBlock(Blocks::conduit)
+                   || (Items::shield != NULL && item->getItem() == Items::shield);
 
     if (special
         || (item->getItem()->getIconType() == 0 && block != NULL

@@ -34,6 +34,15 @@ public:
     int size();
     bool empty();
     iterator erase(iterator position);
+
+    static const int TIER_COUNT = 6;
+    void setTierXpRequirement(int tier, int experience);
+    int getTierXpRequirement(int tier);
+    int getTierForXp(int experience);
+    void setSpecialPrice(int specialPrice);
+
+private:
+    int mTierXpRequirements[TIER_COUNT];
 };
 
 #endif

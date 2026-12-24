@@ -21,6 +21,8 @@ static ResourceLocation LLAMA_DECOR_TEXTURES[16] = {
     ResourceLocation(TN_MOB_LLAMA_DECOR_DECOR_BROWN),   ResourceLocation(TN_MOB_LLAMA_DECOR_DECOR_GREEN),
     ResourceLocation(TN_MOB_LLAMA_DECOR_DECOR_RED),     ResourceLocation(TN_MOB_LLAMA_DECOR_DECOR_BLACK)};
 
+static ResourceLocation TRADER_LLAMA_DECOR_TEXTURE(std::wstring(L"mob/llama/decor/trader_llama_decor"));
+
 LlamaDecorLayer::LlamaDecorLayer(LlamaRenderer* renderer) : mModel(new LlamaModel(0.5f))
 {
     mRenderer = renderer;
@@ -35,12 +37,19 @@ void LlamaDecorLayer::render(boost::shared_ptr<LivingEntity>& entity, float limb
                              bool bUseDisplayList)
 {
     boost::shared_ptr<Llama> llama = boost::static_pointer_cast<Llama>(entity);
-    if (!llama->hasSwag())
+    if (llama->hasSwag())
+    {
+        mRenderer->bindTexture(&LLAMA_DECOR_TEXTURES[llama->getSwag()->getBlockData()]);
+    }
+    else if (llama->isTraderLlama())
+    {
+        mRenderer->bindTexture(&TRADER_LLAMA_DECOR_TEXTURE);
+    }
+    else
     {
         return;
     }
 
-    mRenderer->bindTexture(&LLAMA_DECOR_TEXTURES[llama->getSwag()->getBlockData()]);
     mModel->copyPropertiesFrom(mRenderer->getModel());
     boost::shared_ptr<Entity> renderEntity(llama);
     mModel->render(renderEntity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, scale, bUseDisplayList);

@@ -16,6 +16,9 @@
 #include <unistd.h>
 
 #ifdef PC_PS4
+#include "platform/pc/PcPs4.hpp"
+#endif
+#ifdef PC_PS4
 #include <signal.h>
 #include <stdint.h>
 #include <orbis/Net.h>
@@ -111,6 +114,17 @@ void EnableOption(int sock, int level, int option)
     int on = 1;
     setsockopt(sock, level, option, &on, sizeof(on));
 }
+
+// Every new socket: a send after the other side closed must fail, not end the app with SIGPIPE.
+void NoSignalOnClosed(int sock)
+{
+#ifdef PC_PS4
+    const int kSoNoSigPipe = 0x0800; // FreeBSD's SO_NOSIGPIPE
+    EnableOption(sock, SOL_SOCKET, kSoNoSigPipe);
+#else
+    (void)sock;
+#endif
+}
 }
 
 bool PcOsNetInitialise()
@@ -118,7 +132,8 @@ bool PcOsNetInitialise()
 #ifdef PC_PS4
     if (s_netReady)
         return true;
-    signal(SIGPIPE, SIG_IGN);
+    const int ignored = PcPs4IgnoreClosedSockets();
+    printf("[ps4] net: ignoring closed connections %s\n", ignored == 0 ? "ok" : "FAILED");
     int r = sceNetInit();
     if (r < 0)
         printf("[ps4] net: sceNetInit failed (0x%08x)\n", static_cast<unsigned int>(r));
@@ -273,6 +288,7 @@ PcOsSocket PcOsTcpAccept(PcOsSocket listener, unsigned int* addr)
     if (s < 0)
         return kPcOsInvalidSocket;
     EnableOption(s, IPPROTO_TCP, TCP_NODELAY);
+    NoSignalOnClosed(s);
     if (addr != 0)
         *addr = ntohl(peer.sin_addr.s_addr);
     return s;
@@ -289,6 +305,7 @@ PcOsSocket PcOsTcpConnect(unsigned int addr, unsigned short port)
         NET_FAIL("tcp socket for", addr, port);
         return kPcOsInvalidSocket;
     }
+    NoSignalOnClosed(s);
     sockaddr_in sa = MakeAddress(addr, port);
     if (connect(s, reinterpret_cast<sockaddr*>(&sa), sizeof(sa)) != 0)
     {

@@ -18,7 +18,11 @@ WebBlock::WebBlock() : Block(Material::WEB)
 void WebBlock::entityInside(Level* level, const BlockPos& pos, const BlockState* state,
                             const boost::shared_ptr<Entity>& entity)
 {
+#ifdef MINECRAFT_PC
+    entity->makeStuckInWeb(0.25f);
+#else
     entity->makeStuckInWeb();
+#endif
 
     if (entity->GetType() == EntityType::FIREWORKS_ROCKET_ENTITY
         && Minecraft::GetInstance()->GetMiniGame()->HasFeatureDirectionalFireworks())

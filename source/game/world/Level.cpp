@@ -82,6 +82,10 @@
 #include "game/core/XMem.hpp"
 #include "game/core/MemSect.hpp"
 #include "platform/wiiu/TLSStorageCafe.hpp"
+#ifdef MINECRAFT_PC
+#include "game/world/block/CauldronBlock.hpp"
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 static unsigned int sInstaTickTlsIndex = TlsAlloc();
 static unsigned int sLightingCacheTlsIndex = TlsAlloc();
@@ -2573,6 +2577,10 @@ void Level::playSound(boost::shared_ptr<Player> player, const BlockPos& pos, con
 void Level::playSound(boost::shared_ptr<Player> player, double x, double y, double z, const SoundEvent* sound,
                       SoundSource::ESoundSource source, float volume, float pitch, float range)
 {
+#ifdef MINECRAFT_PC
+    if (sound == NULL)
+        return;
+#endif
     std::vector<LevelListener*>::iterator end = mListeners.end();
     for (std::vector<LevelListener*>::iterator it = mListeners.begin(); it != end; ++it)
     {
@@ -3174,6 +3182,13 @@ int Level::getAuxValueForMap(PlayerUID uid, int dimension, int x, int z, int sca
     return mSavedDataStorage->getAuxValueForMap(uid, dimension, x, z, scale);
 }
 
+#ifdef MINECRAFT_PC
+int Level::getAuxValueForLockedMap(PlayerUID uid, int mapId, int* lockIndex)
+{
+    return mSavedDataStorage->getAuxValueForLockedMap(uid, mapId, lockIndex);
+}
+#endif
+
 void Level::globalLevelEvent(int type, const BlockPos& pos, int data)
 {
     std::vector<LevelListener*>::iterator end = mListeners.end();
@@ -3622,6 +3637,13 @@ BlockPos* Level::findNearestMapFeature(const std::wstring& feature, const BlockP
 {
     return NULL;
 }
+
+#ifdef MINECRAFT_PC
+bool Level::isPosInFeature(const std::wstring& feature, const BlockPos& pos)
+{
+    return false;
+}
+#endif
 
 bool Level::isHumidAt(const BlockPos& pos)
 {
@@ -4427,6 +4449,13 @@ void Level::setBlockEntity(const BlockPos& pos, boost::shared_ptr<BlockEntity> e
         {
             chunk->setBlockEntity(pos, entity);
         }
+#ifdef MINECRAFT_PC
+        if (chunk == NULL || chunk->isEmpty())
+        {
+            LeaveCriticalSection(&mBlockEntityMutex);
+            return;
+        }
+#endif
         AddToBlockEntityList(entity);
     }
     LeaveCriticalSection(&mBlockEntityMutex);
@@ -5192,10 +5221,25 @@ bool Level::isInLava(Entity* entity, AABB* box)
                 Block* block = Block::byId(getElement(entity->mTickCache, x, y, z) >> 4);
                 if (block != NULL && block->mMaterial == Material::LAVA)
                 {
+#ifdef MINECRAFT_PC
+                    entity->mInLavaCauldron = false;
+#endif
                     entity->mLavaCacheResult = true;
                     return true;
                 }
+#ifdef MINECRAFT_PC
+                if (PcUpdate114Enabled() && CauldronBlock::isCauldron(block)
+                    && CauldronBlock::getLiquidType(getBlockState(BlockPos(x, y, z))) == 1)
+                {
+                    entity->mInLavaCauldron = true;
+                    entity->mLavaCacheResult = true;
+                    return true;
+                }
+#endif
             }
+#ifdef MINECRAFT_PC
+    entity->mInLavaCauldron = false;
+#endif
     entity->mLavaCacheResult = false;
     return false;
 }
@@ -5304,6 +5348,45 @@ int Level::countInstanceOfInRange(unsigned long long type, bool exact, int range
     LeaveCriticalSection(&mEntityMutex);
     return matches;
 }
+
+#ifdef MINECRAFT_PC
+int Level::countInstanceOfInRange(unsigned long long type, bool exact, int range, int x, int y, int z, int flag,
+                                  bool flagValue)
+{
+    int matches = 0;
+    EnterCriticalSection(&mEntityMutex);
+    for (std::vector<boost::shared_ptr<Entity> >::iterator it = mEntities.begin(); it != mEntities.end(); ++it)
+    {
+        int distance = static_cast<int>((*it)->distanceTo(x, y, z));
+        if (distance * distance > range * range)
+            continue;
+        if (flag >= 0 && (*it)->getSharedFlag(flag) != flagValue)
+            continue;
+        unsigned long long entityType = (*it)->GetType();
+        if (exact || (type & 0x3fULL) != 0 ? entityType == type : (entityType & type) == type)
+            ++matches;
+    }
+    LeaveCriticalSection(&mEntityMutex);
+    return matches;
+}
+
+int Level::countInstanceOfInColumns(unsigned long long type, bool exact, const BoundingBox& box)
+{
+    int matches = 0;
+    EnterCriticalSection(&mEntityMutex);
+    for (std::vector<boost::shared_ptr<Entity> >::iterator it = mEntities.begin(); it != mEntities.end(); ++it)
+    {
+        Entity* entity = it->get();
+        if (entity->mX < box.x0 || entity->mX > box.x1 || entity->mZ < box.z0 || entity->mZ > box.z1)
+            continue;
+        unsigned long long entityType = entity->GetType();
+        if (exact || (type & 0x3fULL) != 0 ? entityType == type : (entityType & type) == type)
+            ++matches;
+    }
+    LeaveCriticalSection(&mEntityMutex);
+    return matches;
+}
+#endif
 
 bool Level::mayPlace(Block* block, const BlockPos& pos, bool replaceable, const Direction* direction,
                      boost::shared_ptr<Entity> entity)

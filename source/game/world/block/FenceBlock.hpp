@@ -41,6 +41,7 @@ public:
     static unsigned int getAABBIndex(const BlockState* state);
     virtual const AABB* getShape(const BlockState* state, LevelSource* levelSource, const BlockPos& pos);
     virtual bool isSolidRender(const BlockState* state) const;
+    virtual bool canHoldHangingBlock(const BlockState* state);
     virtual bool isCubeShaped(const BlockState* state);
     virtual bool isPathfindable(LevelSource* levelSource, const BlockPos& pos);
     static bool isExceptionBlockForAttachingPlusPiston(Block* block);

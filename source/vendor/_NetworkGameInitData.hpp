@@ -34,6 +34,10 @@ public:
     int m_biomeCentreZChunk;
     LevelType* m_levelType;
     unsigned char m_recordLevelResume;
+#ifdef MINECRAFT_PC
+    // PC port: the Native Structures option of a new world (LevelData::getNativeStructures)
+    bool m_nativeStructures;
+#endif
 };
 
 #endif

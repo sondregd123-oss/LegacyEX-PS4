@@ -35,8 +35,10 @@
 #include "platform/pc/PcSaveFileSplit.hpp"
 #include "platform/pc/PcModContent.hpp"
 #include "platform/pc/PcNativeMods.hpp"
+#include "platform/pc/PcCommands.hpp"
 #include "platform/pc/PcScripts.hpp"
 #include "platform/pc/PcVoice.hpp"
+#include "game/network/ClientPacketListener.hpp"
 #endif
 #include "game/data/ConsoleSaveFileReadOnly.hpp"
 #include "game/data/ElementStorage.hpp"
@@ -112,6 +114,9 @@ MinecraftServer::MinecraftServer()
 {
     mPlayers = 0;
     tickCount = 0;
+#ifdef MINECRAFT_PC
+    mSentSwordBlocking = false;
+#endif
     shuttingDown = false;
     unusedValue0 = 0;
     initialised = false;
@@ -357,6 +362,55 @@ void MinecraftServer::endProgress()
     progress = 0;
 }
 
+#ifdef MINECRAFT_PC
+void MinecraftServer::updateOldWorldEdges(bool overwriteEdges, ProgressRenderer* progressRenderer)
+{
+    static const int EDGE_OCEAN_CHUNKS = 2;
+
+    LevelData* levelData = mLevels.data[0]->getLevelData();
+    const int oldWidth = levelData->getOldXZSize();
+    if (oldWidth >= levelData->getXZSize())
+        return;
+
+    printf("[pc] world: made larger, from %d to %d chunks; the old edge is %s\n", oldWidth, levelData->getXZSize(),
+           overwriteEdges ? "overwritten" : "kept");
+    fflush(stdout);
+
+    ServerChunkCache* overworld = static_cast<ServerChunkCache*>(mLevels.data[0]->getChunkSource());
+    ServerChunkCache* nether = static_cast<ServerChunkCache*>(mLevels.data[1]->getChunkSource());
+
+    if (overwriteEdges && levelData->getGeneratorType() != LevelType::FLAT)
+    {
+        const int first = -(oldWidth / 2);
+        const int last = oldWidth / 2 - 1;
+        for (int x = first; x <= last; ++x)
+        {
+            const bool wholeRow = x < first + EDGE_OCEAN_CHUNKS || x > last - EDGE_OCEAN_CHUNKS;
+            for (int z = first; z <= last; ++z)
+            {
+                if (wholeRow || z < first + EDGE_OCEAN_CHUNKS || z > last - EDGE_OCEAN_CHUNKS)
+                    overworld->overwriteChunk(x, z);
+            }
+            progressRenderer->progressStagePercentage((x - first + 1) * 100 / oldWidth);
+            CompressedBlockStorage::tick();
+            SparseLightStorage::tick();
+            SparseDataStorage::tick();
+        }
+    }
+
+    const int oldNetherHalf = levelData->getOldNetherWidth() / 2;
+    const int first = -oldNetherHalf;
+    const int last = oldNetherHalf - 1;
+    for (int along = first; along <= last; ++along)
+    {
+        nether->removeOldNetherWall(along, first, first, last);
+        nether->removeOldNetherWall(along, last, first, last);
+        nether->removeOldNetherWall(first, along, first, last);
+        nether->removeOldNetherWall(last, along, first, last);
+    }
+}
+#endif
+
 bool MinecraftServer::loadLevel(LevelStorageSource* storageSource, const std::wstring& name, long long seed,
                                 LevelType* levelType, _NetworkGameInitData* initData)
 {
@@ -393,15 +447,25 @@ bool MinecraftServer::loadLevel(LevelStorageSource* storageSource, const std::ws
         ConsoleSaveFile* saveFile;
         LevelGenerationOptions* levelGen = gApp.getLevelGenerationOptions();
         unsigned int baseSaveSize = 0;
-#ifdef PC_PS4
+#ifdef MINECRAFT_PC
+        if (gStorage->GetSaveSize() != 0)
+        {
+            printf("[pc] world: opening a saved world\n");
+        }
+        else if (levelGen == 0)
+        {
+            printf("[pc] world: new world from the seed (no pack world chosen)\n");
+        }
+        else if (levelGen->requiresBaseSave())
         {
             unsigned int size = 0;
-            const bool has = levelGen != 0 && levelGen->getBaseSaveData(size) != 0;
-            printf("[ps4] levelgen: new world, options %s, requires base save %d, base save %s (%u bytes)\n",
-                   levelGen != 0 ? "set" : "none", levelGen != 0 ? levelGen->requiresBaseSave() : 0,
-                   has ? "loaded" : "missing", size);
-            fflush(stdout);
+            levelGen->getBaseSaveData(size);
+            if (size != 0)
+                printf("[pc] world: new world from a pack's save (%u KB)\n", size / 1024);
+            else
+                printf("[pc] world: the pack's save was not loaded; the world is made from the seed\n");
         }
+        fflush(stdout);
 #endif
         if (levelGen != 0 && levelGen->requiresBaseSave() && levelGen->getBaseSaveData(baseSaveSize) != 0
             && baseSaveSize != 0 && levelGen->getRequiredGameRules() != 0 && levelGen->isLocal()
@@ -425,6 +489,10 @@ bool MinecraftServer::loadLevel(LevelStorageSource* storageSource, const std::ws
     }
 
     LevelData* levelData = storage->prepareLevel();
+#ifdef MINECRAFT_PC
+    const bool overwriteEdges = !gApp.GetNewWorldSizeUsesMoat();
+    gApp.SetNewWorldSize(0, 0, true);
+#endif
     LevelSettings* levelSettings;
     if (levelData == 0)
     {
@@ -437,11 +505,19 @@ bool MinecraftServer::loadLevel(LevelStorageSource* storageSource, const std::ws
         if (initData->m_levelTypeOptions != 0)
             levelSettings->setLevelTypeOptions(initData->m_levelTypeOptions);
         levelData = new LevelData(levelSettings, name);
+#ifdef MINECRAFT_PC
+        levelData->setNativeStructures(initData->m_nativeStructures);
+#endif
     }
     else
     {
         levelData->setLevelName(name);
         levelSettings = new LevelSettings(levelData);
+#ifdef MINECRAFT_PC
+        const EWorldSize worldSize = WorldSize::fromWidth(levelData->getXZSize());
+        if (worldSize != eWorldSize_Unknown)
+            gApp.SetGameHostOption(eGameHostOption_WorldSize, worldSize);
+#endif
     }
 #ifdef MINECRAFT_PC
     PcModContentBeginWorld(levelData);
@@ -547,6 +623,10 @@ bool MinecraftServer::loadLevel(LevelStorageSource* storageSource, const std::ws
     postProcessTerminating = false;
     postProcessThread->SetProcessor(2);
     postProcessThread->Run();
+
+#ifdef MINECRAFT_PC
+    updateOldWorldEdges(overwriteEdges, progressRenderer);
+#endif
 
 #ifdef PC_PS4
     const long long spawnAreaStart = System::processTimeInMilliSecs();
@@ -975,6 +1055,13 @@ void MinecraftServer::tick()
     PcScriptsHostTick();
     PcNativeModsHostTick();
     PcVoiceServerTick();
+    PcCommandsServerTick();
+    bool swordBlocking = gApp.GetSwordBlocking();
+    if (swordBlocking != mSentSwordBlocking)
+    {
+        mSentSwordBlocking = swordBlocking;
+        mPlayers->broadcastAll(ClientPacketListener::makeSwordBlockingPacket(swordBlocking));
+    }
 #endif
 }
 

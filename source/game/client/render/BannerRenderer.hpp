@@ -24,6 +24,9 @@ public:
                                    const std::vector<const DyeColor*>* colors, bool layered);
     virtual void render(boost::shared_ptr<BlockEntity> blockEntity, double x, double y, double z, float partialTicks,
                         int breakProgress, bool bTranslucent, float alpha, bool bUseDisplayList);
+#ifdef MINECRAFT_PC
+    void renderIllagerBanner(double x, double y, double z, bool bTranslucent, float alpha, bool longPole);
+#endif
 
 private:
     BannerModel* mModel;

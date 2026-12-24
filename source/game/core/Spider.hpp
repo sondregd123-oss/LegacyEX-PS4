@@ -68,7 +68,11 @@ public:
     virtual void playStepSound(const BlockPos& pos, Block* block);
     virtual ResourceLocation* getDefaultLootTable();
     virtual bool onLadder();
+#ifdef MINECRAFT_PC
+    virtual void makeStuckInWeb(float multiplier);
+#else
     virtual void makeStuckInWeb();
+#endif
     virtual EMobType getMobType();
     virtual bool canBeAffected(MobEffectInstance* effect);
     virtual bool isClimbing();

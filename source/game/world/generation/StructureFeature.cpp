@@ -16,9 +16,15 @@
 #include "game/world/block/BlockPos.hpp"
 #include "game/world/chunk/ChunkPos.hpp"
 #include "game/world/chunk/ChunkPrimer.hpp"
+#include "game/world/chunk/LevelChunk.hpp"
 #include "game/world/generation/StructureFeatureIO.hpp"
 #include "game/world/generation/StructureFeatureSavedData.hpp"
+#include "game/world/generation/StructurePiece.hpp"
 #include "game/world/generation/StructureStart.hpp"
+#ifdef MINECRAFT_PC
+#include "game/core/BoundingBox.hpp"
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 BoundingBox* StructureStart::getBoundingBox()
 {
@@ -142,6 +148,36 @@ StructureStart* StructureFeature::getStructureAt(const BlockPos& pos)
          it != mStructureMap.end(); ++it)
     {
         StructureStart* start = it->second;
+#ifdef MINECRAFT_PC
+        if (PcUpdate114Enabled())
+        {
+            if (!start->isValid())
+            {
+                continue;
+            }
+
+            int margin = start->getInsideMargin();
+            BoundingBox* startBox = start->getBoundingBox();
+            if (pos.x < startBox->x0 - margin || pos.x > startBox->x1 + margin || pos.z < startBox->z0 - margin
+                || pos.z > startBox->z1 + margin)
+            {
+                continue;
+            }
+
+            std::vector<StructurePiece*>* pieces = start->getPieces();
+            for (std::vector<StructurePiece*>::iterator piece = pieces->begin(); piece != pieces->end(); piece++)
+            {
+                BoundingBox box((*piece)->getBoundingBox());
+                box.move(0, (*piece)->getInsideYOffset(), 0);
+                if (pos.x >= box.x0 - margin && pos.x <= box.x1 + margin && pos.y >= box.y0 - margin
+                    && pos.y <= box.y1 + margin && pos.z >= box.z0 - margin && pos.z <= box.z1 + margin)
+                {
+                    return start;
+                }
+            }
+            continue;
+        }
+#endif
         if (start->isValid())
         {
             if (start->getBoundingBox()->isInside(pos))
@@ -282,3 +318,26 @@ bool StructureFeature::canPlaceFeatureInChunk(bool defaultValue, EFeatureTypes t
     }
     return defaultValue;
 }
+
+#ifdef MINECRAFT_PC
+void StructureFeature::addSpawnAreas(LevelChunk* chunk)
+{
+    if (chunk == NULL)
+        return;
+    BoundingBox chunkBox(chunk->x * 16, chunk->getMinHeight(), chunk->z * 16, chunk->x * 16 + 15,
+                         chunk->getMaxHeight(), chunk->z * 16 + 15);
+    for (boost::unordered_map<long long, StructureStart*>::iterator it = mStructureMap.begin();
+         it != mStructureMap.end(); ++it)
+    {
+        StructureStart* start = it->second;
+        if (!start->isValid())
+            continue;
+        std::vector<StructurePiece*>* pieces = start->getPieces();
+        for (std::vector<StructurePiece*>::iterator piece = pieces->begin(); piece != pieces->end(); ++piece)
+        {
+            if ((*piece)->getBoundingBox()->intersects(&chunkBox))
+                (*piece)->addSpawnAreas(chunk);
+        }
+    }
+}
+#endif

@@ -444,7 +444,7 @@ const BlockState* VillagePieces::VillagePiece::biomeBlock(const BlockState* stat
             return Blocks::sandstone_stairs->defaultBlockState()->setValue(StairBlock::FACING,
                                                                            state->getValue(StairBlock::FACING));
         }
-        if (state->getBlock() == Blocks::stone_stairs)
+        if (state->getBlock() == Blocks::cobblestone_stairs)
         {
             return Blocks::sandstone_stairs->defaultBlockState()->setValue(StairBlock::FACING,
                                                                            state->getValue(StairBlock::FACING));
@@ -878,7 +878,7 @@ bool VillagePieces::SimpleHouse::postProcess(Level* level, Random& random, Bound
     const BlockState* cobblestone = biomeBlock(Blocks::cobblestone->defaultBlockState());
     const BlockState* planks = biomeBlock(Blocks::planks->defaultBlockState());
     const BlockState* stairsNorth = biomeBlock(
-        Blocks::stone_stairs->defaultBlockState()->setValue(StairBlock::FACING, Direction::NORTH));
+        Blocks::cobblestone_stairs->defaultBlockState()->setValue(StairBlock::FACING, Direction::NORTH));
     const BlockState* log = biomeBlock(Blocks::log->defaultBlockState());
     const BlockState* fence = biomeBlock(Blocks::fence->defaultBlockState());
     Random selectorRandom = random;
@@ -1023,11 +1023,11 @@ bool VillagePieces::SmallTemple::postProcess(Level* level, Random& random, Bound
 
     const BlockState* cobblestone = biomeBlock(Blocks::cobblestone->defaultBlockState());
     const BlockState* stairsNorth = biomeBlock(
-        Blocks::stone_stairs->defaultBlockState()->setValue(StairBlock::FACING, Direction::NORTH));
+        Blocks::cobblestone_stairs->defaultBlockState()->setValue(StairBlock::FACING, Direction::NORTH));
     const BlockState* stairsWest = biomeBlock(
-        Blocks::stone_stairs->defaultBlockState()->setValue(StairBlock::FACING, Direction::WEST));
+        Blocks::cobblestone_stairs->defaultBlockState()->setValue(StairBlock::FACING, Direction::WEST));
     const BlockState* stairsEast = biomeBlock(
-        Blocks::stone_stairs->defaultBlockState()->setValue(StairBlock::FACING, Direction::EAST));
+        Blocks::cobblestone_stairs->defaultBlockState()->setValue(StairBlock::FACING, Direction::EAST));
     Random selectorRandom = random;
 
     generateBox(level, box, 1, 1, 1, 3, 3, 7, Blocks::air->defaultBlockState(), Blocks::air->defaultBlockState(),
@@ -1164,7 +1164,7 @@ bool VillagePieces::BookHouse::postProcess(Level* level, Random& random, Boundin
         Blocks::oak_stairs->defaultBlockState()->setValue(StairBlock::FACING, Direction::EAST));
     const BlockState* planks = biomeBlock(Blocks::planks->defaultBlockState());
     const BlockState* stoneStairsNorth = biomeBlock(
-        Blocks::stone_stairs->defaultBlockState()->setValue(StairBlock::FACING, Direction::NORTH));
+        Blocks::cobblestone_stairs->defaultBlockState()->setValue(StairBlock::FACING, Direction::NORTH));
     const BlockState* fence = biomeBlock(Blocks::fence->defaultBlockState());
     Random selectorRandom = random;
 
@@ -1316,7 +1316,7 @@ bool VillagePieces::SmallHut::postProcess(Level* level, Random& random, Bounding
     const BlockState* cobblestone = biomeBlock(Blocks::cobblestone->defaultBlockState());
     const BlockState* planks = biomeBlock(Blocks::planks->defaultBlockState());
     const BlockState* stairsNorth = biomeBlock(
-        Blocks::stone_stairs->defaultBlockState()->setValue(StairBlock::FACING, Direction::NORTH));
+        Blocks::cobblestone_stairs->defaultBlockState()->setValue(StairBlock::FACING, Direction::NORTH));
     const BlockState* log = biomeBlock(Blocks::log->defaultBlockState());
     const BlockState* fence = biomeBlock(Blocks::fence->defaultBlockState());
     Random selectorRandom = random;
@@ -1805,7 +1805,7 @@ bool VillagePieces::Smithy::postProcess(Level* level, Random& random, BoundingBo
         Blocks::oak_stairs->defaultBlockState()->setValue(StairBlock::FACING, Direction::WEST));
     const BlockState* planks = biomeBlock(Blocks::planks->defaultBlockState());
     const BlockState* stoneStairsNorth = biomeBlock(
-        Blocks::stone_stairs->defaultBlockState()->setValue(StairBlock::FACING, Direction::NORTH));
+        Blocks::cobblestone_stairs->defaultBlockState()->setValue(StairBlock::FACING, Direction::NORTH));
     const BlockState* log = biomeBlock(Blocks::log->defaultBlockState());
     const BlockState* fence = biomeBlock(Blocks::fence->defaultBlockState());
     Random selectorRandom = random;

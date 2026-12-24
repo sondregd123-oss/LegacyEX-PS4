@@ -54,9 +54,13 @@ enum EHowToPlayPage
     EHowToPlayPage_Oceans,
     EHowToPlayPage_OceanMobs,
     EHowToPlayPage_Conduit,
+    EHowToPlayPage_Scaffolding,
+    EHowToPlayPage_Raids,
     EHowToPlayPage_HostOptions,
     EHowToPlayPage_Count
 };
+
+bool IsHowToPlayPageAvailable(int page);
 
 class UIScene_HowToPlay : public UIScene
 {

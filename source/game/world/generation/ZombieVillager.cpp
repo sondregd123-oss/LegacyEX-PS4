@@ -1,4 +1,6 @@
+#include "platform/pc/PcUpdate114.hpp"
 #include "game/world/generation/ZombieVillager.hpp"
+#include "game/core/Mth.hpp"
 
 #include "game/entity/mob/EntityEvent.hpp"
 #include "game/core/StringIds.hpp"
@@ -29,6 +31,8 @@
 
 const EntityDataAccessor<bool>* ZombieVillager::DATA_CONVERTING_ID = NULL;
 const EntityDataAccessor<int>* ZombieVillager::DATA_PROFESSION_ID = NULL;
+const EntityDataAccessor<int>* ZombieVillager::DATA_BIOME_ID = NULL;
+const EntityDataAccessor<int>* ZombieVillager::DATA_SKIN_ID = NULL;
 
 ZombieVillager::ZombieVillager(Level* level) : Zombie(level, false)
 {
@@ -53,6 +57,13 @@ void ZombieVillager::staticCtor()
                                                            EntityDataSerializers::BOOLEAN);
     DATA_PROFESSION_ID = SynchedEntityData::defineId<int>(EntityType::ZOMBIE_VILLAGER, EntityType::ZOMBIE,
                                                           EntityDataSerializers::INT);
+    if (PcUpdate114Enabled())
+    {
+        DATA_BIOME_ID = SynchedEntityData::defineId<int>(EntityType::ZOMBIE_VILLAGER, EntityType::ZOMBIE,
+                                                         EntityDataSerializers::INT);
+        DATA_SKIN_ID = SynchedEntityData::defineId<int>(EntityType::ZOMBIE_VILLAGER, EntityType::ZOMBIE,
+                                                        EntityDataSerializers::INT);
+    }
 }
 
 void ZombieVillager::defineSynchedData()
@@ -60,6 +71,30 @@ void ZombieVillager::defineSynchedData()
     Zombie::defineSynchedData();
     mEntityData->createDateItem(DATA_CONVERTING_ID, false);
     mEntityData->createDateItem(DATA_PROFESSION_ID, 0);
+    mEntityData->createDateItem(DATA_BIOME_ID, static_cast<int>(Villager::BIOME_PLAINS));
+    mEntityData->createDateItem(DATA_SKIN_ID, 0);
+}
+
+int ZombieVillager::getVillagerProfession()
+{
+    return Mth::clamp(mEntityData->get(DATA_PROFESSION_ID), 0, Villager::PROFESSION_COUNT - 1);
+}
+
+int ZombieVillager::getBiomeId()
+{
+    return Mth::clamp(mEntityData->get(DATA_BIOME_ID), 0, Villager::BIOME_COUNT - 1);
+}
+
+int ZombieVillager::getSkinId()
+{
+    return Mth::clamp(mEntityData->get(DATA_SKIN_ID), 0, Villager::SKIN_COUNT - 1);
+}
+
+void ZombieVillager::setVillagerData(int profession, int biome, int skin)
+{
+    mEntityData->set(DATA_PROFESSION_ID, profession, true);
+    mEntityData->set(DATA_BIOME_ID, biome, true);
+    mEntityData->set(DATA_SKIN_ID, skin, true);
 }
 
 int ZombieVillager::getProfession()
@@ -81,7 +116,16 @@ bool ZombieVillager::isConverting()
 void ZombieVillager::addAdditonalSaveData(CompoundTag* tag)
 {
     Mob::addAdditonalSaveData(tag);
-    tag->putInt(std::wstring(L"Profession"), getProfession());
+    if (Villager::useTradeTiers())
+    {
+        tag->putInt(std::wstring(L"Profession"), getVillagerProfession());
+        tag->putInt(std::wstring(L"Biome"), getBiomeId());
+        tag->putInt(std::wstring(L"SkinID"), getSkinId());
+    }
+    else
+    {
+        tag->putInt(std::wstring(L"Profession"), getProfession());
+    }
     tag->putInt(std::wstring(L"ConversionTime"), isConverting() ? mConversionTime : -1);
     if (!mConversionPlayer.empty())
         tag->putString(std::wstring(L"ConversionPlayer"), mConversionPlayer);
@@ -103,6 +147,22 @@ void ZombieVillager::readAdditionalSaveData(CompoundTag* tag)
 {
     Mob::readAdditionalSaveData(tag);
     setProfession(tag->getInt(std::wstring(L"Profession")));
+    if (Villager::useTradeTiers())
+    {
+        if (tag->contains(std::wstring(L"Biome")))
+        {
+            mEntityData->set(DATA_BIOME_ID, tag->getInt(std::wstring(L"Biome")), true);
+        }
+        else
+        {
+            static const int professions[6] = {Villager::PROFESSION_FARMER, Villager::PROFESSION_LIBRARIAN,
+                                               Villager::PROFESSION_CLERIC, Villager::PROFESSION_ARMORER,
+                                               Villager::PROFESSION_BUTCHER, Villager::PROFESSION_NITWIT};
+            setProfession(professions[getProfession()]);
+            mEntityData->set(DATA_BIOME_ID, static_cast<int>(Villager::BIOME_PLAINS), true);
+        }
+        mEntityData->set(DATA_SKIN_ID, tag->getInt(std::wstring(L"SkinID")), true);
+    }
     if (tag->contains(std::wstring(L"ConversionTime"), 99) && tag->getInt(std::wstring(L"ConversionTime")) >= 0)
     {
         startConverting(tag->contains(std::wstring(L"ConversionPlayer"))
@@ -115,6 +175,13 @@ void ZombieVillager::readAdditionalSaveData(CompoundTag* tag)
 MobGroupData* ZombieVillager::finalizeMobSpawn(const DifficultyInstance& difficulty, MobGroupData* data,
                                                const std::wstring& dataString)
 {
+    if (Villager::useTradeTiers())
+    {
+        mEntityData->set(DATA_PROFESSION_ID, mRandom->nextInt(Villager::PROFESSION_COUNT), true);
+        mEntityData->set(DATA_BIOME_ID, mRandom->nextInt(Villager::BIOME_COUNT), true);
+        mEntityData->set(DATA_SKIN_ID, mRandom->nextInt(Villager::SKIN_COUNT), true);
+        return Zombie::finalizeMobSpawn(difficulty, data, std::wstring(L""));
+    }
     setProfession(mLevel->mRandom->nextInt(6));
     return Zombie::finalizeMobSpawn(difficulty, data, std::wstring(L""));
 }
@@ -208,8 +275,16 @@ void ZombieVillager::finishConversion()
 {
     boost::shared_ptr<Villager> villager(new Villager(mLevel));
     villager->copyPosition(shared_from_this());
-    villager->setProfession(getProfession());
-    villager->finalizeMobSpawn(mLevel->getCurrentDifficultyAt(BlockPos(villager)), NULL, false, std::wstring(L""));
+    if (Villager::useTradeTiers())
+    {
+        villager->setVillagerData(getVillagerProfession(), getBiomeId(), getSkinId());
+    }
+    else
+    {
+        villager->setProfession(getProfession());
+        villager->finalizeMobSpawn(mLevel->getCurrentDifficultyAt(BlockPos(villager)), NULL, false,
+                                   std::wstring(L""));
+    }
     villager->setRewardPlayersInVillage();
     if (isBaby())
         villager->setAge(-24000);

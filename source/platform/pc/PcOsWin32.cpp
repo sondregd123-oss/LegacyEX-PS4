@@ -58,6 +58,122 @@ void PcOsCalendarFromUnixSeconds(long long secs, bool local, PcOsCalendar* calen
         ::Sleep(INFINITE);
 }
 
+std::string PcOsDesktopName()
+{
+    char name[128];
+    DWORD needed = 0;
+    if (!GetUserObjectInformationA(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, name, sizeof(name), &needed))
+        return "";
+    return name;
+}
+
+bool PcOsStartSelf(const char* arguments, const char* const* variables, int variableCount)
+{
+    char program[MAX_PATH];
+    if (GetModuleFileNameA(0, program, MAX_PATH) == 0)
+        return false;
+    std::string commandLine = std::string("\"") + program + "\" " + arguments;
+    std::vector<char> commandBuffer(commandLine.begin(), commandLine.end());
+    commandBuffer.push_back(0);
+    for (int i = 0; i < variableCount; i++)
+        SetEnvironmentVariableA(variables[i * 2], variables[i * 2 + 1]);
+    STARTUPINFOA startup;
+    ZeroMemory(&startup, sizeof(startup));
+    startup.cb = sizeof(startup);
+    PROCESS_INFORMATION process;
+    BOOL started = FALSE;
+    char loader[MAX_PATH];
+    const DWORD loaderLength = GetEnvironmentVariableA("WINELOADER", loader, sizeof(loader));
+    if (variableCount > 0 && loaderLength > 4 && loaderLength < sizeof(loader) && strncmp(loader, "\\??\\", 4) == 0)
+    {
+        const std::string loaderPath = std::string("\\\\?\\") + (loader + 4);
+        const std::string loaderHostPath = PcOsHostPath(loaderPath.c_str());
+        std::string hostCommand = "env";
+        for (int i = 0; i < variableCount; i++)
+            hostCommand += std::string(" \"") + variables[i * 2] + "=" + variables[i * 2 + 1] + "\"";
+        hostCommand += " \"" + loaderHostPath + "\" ";
+        const std::string desktop = PcOsDesktopName();
+        if (!desktop.empty() && desktop != "Default")
+            hostCommand += "explorer.exe \"/desktop=" + desktop + "\" ";
+        hostCommand += commandLine;
+        const char* const envPrograms[3] = {"\\\\?\\unix\\usr\\bin\\env", "\\\\?\\unix\\system\\bin\\env",
+                                            "\\\\?\\unix\\bin\\env"};
+        for (int i = 0; i < 3 && !started && !loaderHostPath.empty(); i++)
+        {
+            std::vector<char> hostBuffer(hostCommand.begin(), hostCommand.end());
+            hostBuffer.push_back(0);
+            started =
+                CreateProcessA(envPrograms[i], &hostBuffer[0], 0, 0, FALSE, CREATE_NO_WINDOW, 0, 0, &startup, &process);
+        }
+    }
+    if (!started)
+        started = CreateProcessA(program, &commandBuffer[0], 0, 0, FALSE, CREATE_NO_WINDOW, 0, 0, &startup, &process);
+    for (int i = 0; i < variableCount; i++)
+        SetEnvironmentVariableA(variables[i * 2], 0);
+    if (!started)
+        return false;
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+    return true;
+}
+
+void* PcOsStartProgram(const std::vector<std::string>& command)
+{
+    std::string line;
+    for (size_t i = 0; i < command.size(); i++)
+        line += (i > 0 ? " \"" : "\"") + command[i] + "\"";
+    std::vector<WCHAR> wide(line.size() + 1);
+    if (MultiByteToWideChar(CP_ACP, 0, line.c_str(), -1, &wide[0], (int)wide.size()) == 0)
+        return 0;
+    STARTUPINFOW startup;
+    ZeroMemory(&startup, sizeof(startup));
+    startup.cb = sizeof(startup);
+    PROCESS_INFORMATION process;
+    if (!CreateProcessW(0, &wide[0], 0, 0, FALSE, CREATE_NO_WINDOW, 0, 0, &startup, &process))
+        return 0;
+    AllowSetForegroundWindow(process.dwProcessId);
+    CloseHandle(process.hThread);
+    return process.hProcess;
+}
+
+bool PcOsProgramRunning(void* process, int* exitCode)
+{
+    if (WaitForSingleObject((HANDLE)process, 0) == WAIT_TIMEOUT)
+        return true;
+    DWORD code = 1;
+    GetExitCodeProcess((HANDLE)process, &code);
+    CloseHandle((HANDLE)process);
+    *exitCode = (int)code;
+    return false;
+}
+
+std::string PcOsProgramFolder()
+{
+    char path[MAX_PATH];
+    DWORD length = GetModuleFileNameA(0, path, MAX_PATH);
+    while (length > 0 && path[length - 1] != '\\' && path[length - 1] != '/')
+        --length;
+    return std::string(path, length);
+}
+
+std::string PcOsHostPath(const char* path)
+{
+    typedef char*(CDECL * UnixFileNameProc)(const WCHAR*);
+    UnixFileNameProc unixFileName = reinterpret_cast<UnixFileNameProc>(
+        reinterpret_cast<void*>(GetProcAddress(GetModuleHandleA("kernel32.dll"), "wine_get_unix_file_name")));
+    if (unixFileName == 0)
+        return "";
+    WCHAR wide[MAX_PATH];
+    if (MultiByteToWideChar(CP_ACP, 0, path, -1, wide, MAX_PATH) == 0)
+        return "";
+    char* host = unixFileName(wide);
+    if (host == 0)
+        return "";
+    std::string result = host;
+    HeapFree(GetProcessHeap(), 0, host);
+    return result;
+}
+
 void PcOsSleepMilliseconds(unsigned int ms)
 {
     ::Sleep(ms);
@@ -135,6 +251,16 @@ bool PcOsFreePages(void* address, size_t)
     return VirtualFree(address, 0, MEM_RELEASE) != 0;
 }
 
+void* PcOsReservePages(size_t size)
+{
+    return VirtualAlloc(0, size, MEM_RESERVE, PAGE_NOACCESS);
+}
+
+bool PcOsCommitPages(void* address, size_t size)
+{
+    return VirtualAlloc(address, size, MEM_COMMIT, PAGE_READWRITE) != 0;
+}
+
 void PcOsPhysicalMemory(unsigned long long* total, unsigned long long* available)
 {
     MEMORYSTATUSEX status;
@@ -183,6 +309,11 @@ bool PcOsMakeDirectory(const char* path)
 bool PcOsReplaceFile(const char* from, const char* to)
 {
     return MoveFileExA(from, to, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+}
+
+bool PcOsSyncFile(FILE* file)
+{
+    return file != NULL && fflush(file) == 0 && _commit(_fileno(file)) == 0;
 }
 
 bool PcOsRemoveFile(const char* path)

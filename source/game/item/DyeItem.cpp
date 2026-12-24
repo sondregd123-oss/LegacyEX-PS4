@@ -25,9 +25,26 @@
 #include "game/world/block/OldLogBlock.hpp"
 #include "game/world/block/PlanksBlock.hpp"
 #include "game/world/generation/Player.hpp"
+#include "game/core/StringIds.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 
 const int DyeItem::DYE_COLORS[16] = {0x1E1B1B, 0xB3312C, 0x3B511A, 0x51301A, 0x253192, 0x7B2FBE, 0x287697, 0xABABAB,
                                      0x434343, 0xD88198, 0x41CD34, 0xDECF2A, 0x6689D3, 0xC354CD, 0xEB8844, 0xF0F0F0};
+
+#ifdef MINECRAFT_PC
+static const int gDyeNames114[20] = {
+    IDS_ITEM_INK_SAC,           IDS_ITEM_DYE_POWDER_RED,    IDS_ITEM_DYE_POWDER_GREEN,  IDS_ITEM_COCOA_BEANS,
+    IDS_ITEM_LAPIS_LAZULI,      IDS_ITEM_DYE_POWDER_PURPLE, IDS_ITEM_DYE_POWDER_CYAN,   IDS_ITEM_DYE_POWDER_SILVER,
+    IDS_ITEM_DYE_POWDER_GRAY,   IDS_ITEM_DYE_POWDER_PINK,   IDS_ITEM_DYE_POWDER_LIME,   IDS_ITEM_DYE_POWDER_YELLOW,
+    static_cast<int>(0x42FCCD5A), IDS_ITEM_DYE_POWDER_MAGENTA, IDS_ITEM_DYE_POWDER_ORANGE, IDS_ITEM_BONE_MEAL,
+    IDS_ITEM_DYE_POWDER_BLACK,  IDS_ITEM_DYE_POWDER_BLUE,   IDS_ITEM_DYE_POWDER_BROWN,  IDS_ITEM_DYE_POWDER_WHITE};
+static const int gDyeDescriptions114[20] = {
+    IDS_DESC_INK_SAC,    IDS_DESC_DYE_RED,  IDS_DESC_DYE_GREEN,     IDS_DESC_COCOA_BEANS, IDS_DESC_LAPIS_LAZULI,
+    IDS_DESC_DYE_PURPLE, IDS_DESC_DYE_CYAN, IDS_DESC_DYE_LIGHTGRAY, IDS_DESC_DYE_GRAY,    IDS_DESC_DYE_PINK,
+    IDS_DESC_DYE_LIME,   IDS_DESC_DYE_YELLOW, IDS_DESC_DYE_LIGHTBLUE, IDS_DESC_DYE_MAGENTA, IDS_DESC_DYE_ORANGE,
+    IDS_DESC_BONE_MEAL,  IDS_DESC_DYE_BLACK, IDS_DESC_DYE_BLUE,     IDS_DESC_DYE_BROWN,   IDS_DESC_DYE_WHITE};
+static const int gDyeTextures114[20] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0, 4, 3, 15};
+#endif
 
 DyeItem::DyeItem() : Item()
 {
@@ -38,11 +55,23 @@ DyeItem::DyeItem() : Item()
 
 int DyeItem::getDescriptionId(not_null_ptr<ItemInstance> itemInstance)
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        return gDyeNames114[Mth::clamp(itemInstance->getAuxValue(), 0, 19)];
+    }
+#endif
     return DyeColor::byItemData(itemInstance->getAuxValue())->getName();
 }
 
 int DyeItem::getUseDescriptionId(not_null_ptr<ItemInstance> itemInstance)
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        return gDyeDescriptions114[Mth::clamp(itemInstance->getAuxValue(), 0, 19)];
+    }
+#endif
     return DyeColor::byItemData(itemInstance->getAuxValue())->getUseName();
 }
 
@@ -89,6 +118,12 @@ InteractionResult::EInteractionResult DyeItem::useOn(boost::shared_ptr<Player> p
     }
 
     const DyeColor* color = DyeColor::byItemData(itemInstance->getAuxValue());
+#ifdef MINECRAFT_PC
+    if (itemInstance->getAuxValue() >= 16)
+    {
+        color = NULL;
+    }
+#endif
 
     if (color == DyeColor::WHITE)
     {
@@ -188,11 +223,32 @@ bool DyeItem::interactEnemy(not_null_ptr<ItemInstance> itemInstance, boost::shar
 
 TextureAtlasSprite* DyeItem::getIcon(int auxValue)
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        return mIcons[Mth::clamp(auxValue, 0, 19)];
+    }
+#endif
     return mIcons[Mth::clamp(auxValue, 0, 15)];
 }
 
 void DyeItem::registerIcons(IconRegister* iconRegister)
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        for (int i = 0; i < 20; ++i)
+        {
+            std::wstring name = getIconName() + L"_" + DyeColor::TEXTURE_NAMES[gDyeTextures114[i]];
+            if (i >= 16)
+            {
+                name += L"1";
+            }
+            mIcons[i] = iconRegister->registerIcon(name);
+        }
+        return;
+    }
+#endif
     for (int i = 0; i < 16; ++i)
     {
         mIcons[i] = iconRegister->registerIcon(getIconName() + L"_" + DyeColor::TEXTURE_NAMES[i]);

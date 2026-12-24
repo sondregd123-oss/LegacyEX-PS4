@@ -30,6 +30,7 @@
 #include "game/ui/ItemTooltipDataHolder.hpp"
 #include "game/world/block/Block.hpp"
 #include "game/world/block/Blocks.hpp"
+#include "game/world/block/CauldronBlock.hpp"
 #include "game/world/block/BlockPos.hpp"
 #include "game/world/block/BlockState.hpp"
 #include "game/world/block/LiquidBlock.hpp"
@@ -504,7 +505,7 @@ bool BucketItem::TestUse(Level* level, boost::shared_ptr<Player> player, Interac
                 delete hitResult;
                 return true;
             }
-            if (level->getBlock(pos) == Blocks::cauldron && mFillType != EMPTY && mFillType != WATER)
+            if (CauldronBlock::isCauldron(level->getBlock(pos)) && mFillType != EMPTY && mFillType != WATER)
             {
                 delete hitResult;
                 return false;
@@ -811,7 +812,7 @@ InteractionResultHolder BucketItem::use(Level* level, boost::shared_ptr<Player> 
         }
         else
         {
-            if (level->getBlock(pos) == Blocks::cauldron && mFillType != EMPTY && mFillType != WATER)
+            if (CauldronBlock::isCauldron(level->getBlock(pos)) && mFillType != EMPTY && mFillType != WATER)
             {
                 delete hitResult;
                 return InteractionResultHolder(InteractionResult::eInteractionResult_Fail, itemInstance);

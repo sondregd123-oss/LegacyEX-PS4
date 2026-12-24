@@ -149,7 +149,7 @@ void LeafBlock::tick(Level* level, const BlockPos& pos, const BlockState* state,
                     checkPos.z = pz + zo;
                     const BlockState* nearbyState = level->getBlockState(checkPos);
                     Block* nearbyBlock = nearbyState->getBlock();
-                    if (nearbyBlock == Blocks::log || nearbyBlock == Blocks::log2)
+                    if (nearbyBlock == Blocks::log || nearbyBlock == Blocks::log2 || nearbyBlock == Blocks::wood)
                         mLeafDistance[(xo + WO) * WW + (yo + WO) * W + zo + WO] = 0;
                     else if (nearbyState->getMaterial() == Material::LEAVES)
                         mLeafDistance[(xo + WO) * WW + (yo + WO) * W + zo + WO] = -2;

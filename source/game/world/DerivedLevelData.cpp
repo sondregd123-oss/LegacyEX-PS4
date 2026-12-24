@@ -196,3 +196,35 @@ bool DerivedLevelData::getModernEnd()
 {
     return mLevelData->getModernEnd();
 }
+
+#ifdef MINECRAFT_PC
+bool DerivedLevelData::getNativeStructures() const
+{
+    return mLevelData->getNativeStructures();
+}
+
+void DerivedLevelData::setNativeStructures(bool nativeStructures)
+{
+    mLevelData->setNativeStructures(nativeStructures);
+}
+
+int DerivedLevelData::getOldXZSize() const
+{
+    return mLevelData->getOldXZSize();
+}
+
+int DerivedLevelData::getOldNetherWidth() const
+{
+    return mLevelData->getOldNetherWidth();
+}
+
+bool DerivedLevelData::hasMoat(EWorldSize size) const
+{
+    return mLevelData->hasMoat(size);
+}
+
+bool DerivedLevelData::hadWorldSize(EWorldSize size) const
+{
+    return mLevelData->hadWorldSize(size);
+}
+#endif

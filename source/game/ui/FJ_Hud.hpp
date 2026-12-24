@@ -89,6 +89,9 @@ public:
     void SetBossBar(int index, float progress, const std::wstring& name);
     void ShowGameModePlayers(bool visible);
     void SetGameModeNumPlayers(int count, bool alignLeft);
+#ifdef MINECRAFT_PC
+    int PcGameModePlayerSlots() const { return m_maxGameModePlayers; }
+#endif
     void SetGameModePlayerState(int player, int state, bool alive);
     void SetPercentageMapTraversed(int player, float percentage);
     void AddCheckpointAtPercentage(float percentage);
@@ -210,9 +213,9 @@ private:
     int m_numBossBars;
     FJ_DragonHealth* m_bossBars[5];
     int m_numStatusEffects;
-    FJ_MobEffect_Tile* m_statusEffectTiles[27];
+    FJ_MobEffect_Tile* m_statusEffectTiles[29];
     int m_statusEffectsYOffset;
-    bool m_statusEffectAmbient[27];
+    bool m_statusEffectAmbient[29];
     int m_hudSize;
     int m_loadedHudSize;
     int m_hudY;

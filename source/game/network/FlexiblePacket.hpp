@@ -27,6 +27,9 @@ protected:
     std::vector<int> ints;
     std::vector<bool> bools;
     std::vector<float> floats;
+#ifdef MINECRAFT_PC
+    std::vector<long long> longs;
+#endif
 };
 
 #endif

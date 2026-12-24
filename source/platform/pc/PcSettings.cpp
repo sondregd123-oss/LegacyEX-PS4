@@ -16,6 +16,7 @@ const int DEFAULT_FOV = 70;
 const int FRAMERATE_LIMITS[kPcFramerateSteps] = {-1, 30, 60, 90, 120, 144, 165, 240, 300, 0};
 const unsigned long long NANOSECONDS_PER_SECOND = 1000000000ULL;
 const unsigned long long SPIN_NANOSECONDS = 2000000ULL;
+const int HOLD_FRAMERATE = 300;
 
 int s_fov = DEFAULT_FOV;
 int framerateStep = 0;
@@ -27,6 +28,8 @@ int s_goldenAge = 0;
 int titleLogo = 0;
 int tutorialVersion = kPcTutorialVersionDefault;
 int s_panorama = kPcPanoramaDefault;
+bool nativeChat = false;
+bool splitKeyboard = false;
 std::string voiceInput;
 int micVolume = 100;
 int voiceVolume = 100;
@@ -40,6 +43,7 @@ unsigned int textureOverridePack = 0;
 bool defaultMusic = false;
 bool miniGameMusicOverride = false;
 bool s_vsyncApplied = true;
+bool frameHold = false;
 unsigned long long nextFrame = 0;
 
 std::string SettingsPath()
@@ -112,6 +116,10 @@ void PcSettingsLoad()
             tutorialVersion = Clamp(v, 0, kPcTutorialVersionCount - 1);
         else if (sscanf(line, "menupanorama=%d", &v) == 1)
             s_panorama = Clamp(v, 0, kPcPanoramaCount - 1);
+        else if (sscanf(line, "nativechat=%d", &v) == 1)
+            nativeChat = v != 0;
+        else if (sscanf(line, "splitkeyboard=%d", &v) == 1)
+            splitKeyboard = v != 0;
         else if (sscanf(line, "simulation=%d", &v) == 1)
             simulationDistance = Clamp(v, kPcSimulationDistanceMinimum, kPcSimulationDistanceMaximum);
     }
@@ -138,6 +146,8 @@ void PcSettingsSave()
             hostProximityRange, voiceVolume);
     fprintf(fp, "textureoverride=%d\ntextureoverridepack=%u\ndefaultmusic=%d\nminigamemusicoverride=%d\n",
             textureOverride ? 1 : 0, textureOverridePack, defaultMusic ? 1 : 0, miniGameMusicOverride ? 1 : 0);
+    fprintf(fp, "nativechat=%d\n", nativeChat ? 1 : 0);
+    fprintf(fp, "splitkeyboard=%d\n", splitKeyboard ? 1 : 0);
     fclose(fp);
 }
 
@@ -151,6 +161,8 @@ void PcSettingsReset()
     titleLogo = 0;
     tutorialVersion = kPcTutorialVersionDefault;
     s_panorama = kPcPanoramaDefault;
+    nativeChat = false;
+    splitKeyboard = false;
     voiceInput.clear();
     micVolume = 100;
     voiceVolume = 100;
@@ -291,6 +303,26 @@ void PcSettingsSetGoldenAge(int groups)
     s_goldenAge = groups & kPcGoldenAgeAll;
 }
 
+bool PcSettingsNativeChat()
+{
+    return nativeChat;
+}
+
+void PcSettingsSetNativeChat(bool on)
+{
+    nativeChat = on;
+}
+
+bool PcSettingsSplitKeyboard()
+{
+    return splitKeyboard;
+}
+
+void PcSettingsSetSplitKeyboard(bool on)
+{
+    splitKeyboard = on;
+}
+
 int PcSettingsTitleLogo()
 {
     return titleLogo;
@@ -349,7 +381,15 @@ int PcSettingsFramerateLimit(int s)
 
 bool PcSettingsVsync()
 {
-    return PcSettingsFramerateLimit(framerateStep) < 0;
+    return frameHold || PcSettingsFramerateLimit(framerateStep) < 0;
+}
+
+void PcSettingsSetFrameHold(bool hold)
+{
+    if (hold == frameHold)
+        return;
+    frameHold = hold;
+    PcSettingsApplyDisplay();
 }
 
 int PcSettingsRenderDistance()
@@ -425,7 +465,9 @@ void PcSettingsApplyDisplay()
 
 void PcSettingsLimitFrame()
 {
-    const int limit = PcSettingsFramerateLimit(framerateStep);
+    int limit = PcSettingsFramerateLimit(framerateStep);
+    if (frameHold && limit == 0)
+        limit = HOLD_FRAMERATE;
     if (limit <= 0 || PcGetDisplayMode() != ePcDisplay_Window)
     {
         nextFrame = 0;

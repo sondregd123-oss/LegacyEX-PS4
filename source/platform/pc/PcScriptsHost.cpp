@@ -259,7 +259,21 @@ int PlayerTeleport(lua_State* L)
         lua_pushboolean(L, 0);
         return 1;
     }
-    p->teleportTo(x, y, z);
+    if (lua_gettop(L) >= 6)
+    {
+        const float yaw = (float)luaL_checknumber(L, 5);
+        const float pitch = (float)luaL_checknumber(L, 6);
+        if (yaw != yaw || pitch != pitch || pitch < -90.0f || pitch > 90.0f)
+        {
+            lua_pushboolean(L, 0);
+            return 1;
+        }
+        p->mConnection->teleport(x, y, z, yaw, pitch, true, true);
+    }
+    else
+    {
+        p->teleportTo(x, y, z);
+    }
     lua_pushboolean(L, 1);
     return 1;
 }
@@ -707,6 +721,13 @@ bool PcScriptsHostChat(ServerPlayer* p, std::wstring* msg)
     return !msg->empty();
 }
 
+void PcScriptsHostCommandList(std::map<std::string, std::string>* list)
+{
+    list->clear();
+    if (Active())
+        *list = Commands(eSide_Host);
+}
+
 bool PcScriptsHostCommand(ServerPlayer* player, const std::wstring& line)
 {
     std::wstring::size_type space = line.find(L' ');
@@ -720,24 +741,6 @@ bool PcScriptsHostCommand(ServerPlayer* player, const std::wstring& line)
     const std::wstring::size_type start = args.find_first_not_of(L' ');
     args = start == std::wstring::npos ? std::wstring() : args.substr(start);
 
-    if (name == L"help")
-    {
-        std::map<std::string, std::string> list;
-        if (Active())
-            list = Commands(eSide_Host);
-        if (list.empty())
-        {
-            SendText(player, L"There are no commands on this game.", false);
-            return true;
-        }
-        SendText(player, L"Commands:", false);
-        for (std::map<std::string, std::string>::const_iterator it = list.begin(); it != list.end(); ++it)
-        {
-            const std::string s = "/" + it->first + (it->second.empty() ? "" : " - " + it->second);
-            SendText(player, Clean(Wide(s.data(), s.size())), false);
-        }
-        return true;
-    }
     if (!Active())
         return false;
     CommandEvent ev(player, args);

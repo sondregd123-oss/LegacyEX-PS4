@@ -1,5 +1,9 @@
 #include "game/minigame/MiniGameDef.hpp"
 #include "game/core/StringIds.hpp"
+#ifdef MINECRAFT_PC
+#include "game/core/GameSessionData.hpp"
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/core/EntityType.hpp"
 
 #include <algorithm>
@@ -2068,6 +2072,14 @@ std::wstring MiniGameDef::GetValueText(eCustomGameModeHostOption option, int val
         case eCustomGameModeHostOption_SpectateMode:
             return L10N::GetString(sHostOptionCategoryStringIds[HostOption_Category(option, value)]);
 
+#ifdef MINECRAFT_PC
+        case eCustomGameModeHostOption_MaxPlayers:
+            if (value < 0 || value >= GetOptionsCount(option))
+                return L"";
+            return replaceAll(L10N::GetString(IDS_MG_OPTION_MAX_PLAYERS_LABEL), L"{*COUNT*}",
+                              _toString<int>(static_cast<int>(HostOption_Category(option, value))));
+#endif
+
         case eCustomGameModeHostOption_MapVariant:
             switch (value)
             {
@@ -2569,6 +2581,12 @@ void MiniGameDef::SetGameSettingsFromMatchmakingFilter(LaunchMoreOptionsMenuInit
         data->mPlayerSettings.mHostOptions.Set(eCustomGameModeHostOption_GameVariant, data->mMatchmakingFilters[1] - 1);
     }
 
+#ifdef MINECRAFT_PC
+    if (data->mPcGameSize >= 0 && PcHasGameSizeOption())
+        data->mPlayerSettings.mHostOptions.Set(eCustomGameModeHostOption_MaxPlayers,
+                                               static_cast<unsigned int>(data->mPcGameSize));
+#endif
+
     gApp.SetGameHostOption(eGameHostOption_PvP, 1);
     gApp.SetGameHostOption(eGameHostOption_TrustPlayers, 1);
     gApp.SetGameHostOption(eGameHostOption_FireSpreads, 0);
@@ -2757,8 +2775,48 @@ std::wstring MiniGameDef::GetMapSizeOverrideText(int value) const
         return L10N::GetString(IDS_MG01_MAP_SIZE_SMALL);
     if (value == 2)
         return L10N::GetString(IDS_MG01_MAP_SIZE_LARGE);
+#ifdef MINECRAFT_PC
+    if (value == 3)
+        return L10N::GetString(IDS_MG01_MAP_SIZE_HUGE);
+#endif
     return L"";
 }
+
+#ifdef MINECRAFT_PC
+unsigned int MiniGameDef::PcMaxPlayers(unsigned int hostOptions) const
+{
+    const unsigned int kPlayersWithoutOption = 8;
+    if (!PcUpdate114Enabled())
+        return kPlayersWithoutOption;
+    boost::unordered_map<int, std::vector<int> >::const_iterator values =
+        mOptionLists.find(eCustomGameModeHostOption_MaxPlayers);
+    if (values == mOptionLists.end() || values->second.empty())
+        return kPlayersWithoutOption;
+    unsigned int index = GameModeOptions(hostOptions).Get(eCustomGameModeHostOption_MaxPlayers);
+    if (index >= values->second.size())
+        index = static_cast<unsigned int>(values->second.size()) - 1;
+    int players = values->second[index];
+    if (players < 1)
+        players = 1;
+    if (players > GameSessionData::MAX_MINI_GAME_PLAYERS)
+        players = GameSessionData::MAX_MINI_GAME_PLAYERS;
+    return static_cast<unsigned int>(players);
+}
+
+bool MiniGameDef::PcHasGameSizeOption() const
+{
+    if (!PcUpdate114Enabled())
+        return false;
+    boost::unordered_map<int, std::vector<int> >::const_iterator values =
+        mOptionLists.find(eCustomGameModeHostOption_MaxPlayers);
+    return values != mOptionLists.end() && values->second.size() > 1;
+}
+
+int MiniGameDef::PcMapSizeCount()
+{
+    return PcUpdate114Enabled() ? 3 : 2;
+}
+#endif
 
 std::wstring MiniGameDef::getTextureName() const
 {

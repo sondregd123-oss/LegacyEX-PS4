@@ -1,3 +1,6 @@
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcWire.hpp"
+#endif
 #include "game/network/ClientboundBlockUpdatePacket.hpp"
 
 #include "game/core/DataInputStream.hpp"
@@ -37,35 +40,48 @@ ClientboundBlockUpdatePacket::ClientboundBlockUpdatePacket(Level* level, const B
 
 void ClientboundBlockUpdatePacket::read(DataInputStream* input)
 {
+    unsigned int packedPos = 0;
 #ifdef MINECRAFT_PC
-    levelIdx = input->readUnsignedByte() & 0xF;
-    pos = input->readBlockPos();
+    const bool packed = PcWireConsole();
 #else
-    unsigned int packedPos = input->readInt();
-    pos = BlockPos(static_cast<int>(packedPos) >> 22, (packedPos >> 14) & 0xFF,
-                   static_cast<int>(packedPos << 18) >> 22);
+    const bool packed = true;
 #endif
+    if (!packed)
+    {
+        levelIdx = input->readUnsignedByte() & 0xF;
+        pos = input->readBlockPos();
+    }
+    else
+    {
+        packedPos = input->readInt();
+        pos = BlockPos(static_cast<int>(packedPos) >> 22, (packedPos >> 14) & 0xFF,
+                       static_cast<int>(packedPos << 18) >> 22);
+    }
     short blockId = input->readShort();
     IdMapper<const BlockState*>* registry = Block::blockStateRegistry;
     block = registry->byId(blockId);
     extraBlock = registry->byId(input->readShort());
-#ifndef MINECRAFT_PC
-    levelIdx = packedPos & 0xF;
-#endif
+    if (packed)
+        levelIdx = packedPos & 0xF;
 }
 
 void ClientboundBlockUpdatePacket::write(DataOutputStream* output)
 {
 #ifdef MINECRAFT_PC
-    output->writeByte(static_cast<unsigned char>(levelIdx & 0xF));
-    output->writeBlockPos(pos);
-#else
+    if (!PcWireConsole())
+    {
+        output->writeByte(static_cast<unsigned char>(levelIdx & 0xF));
+        output->writeBlockPos(pos);
+        output->writeShort(static_cast<short>(Block::blockStateRegistry->getId(block)));
+        output->writeShort(static_cast<short>(Block::blockStateRegistry->getId(extraBlock)));
+        return;
+    }
+#endif
     unsigned int packedPos =
         (levelIdx & 0xF)
         | (((static_cast<unsigned int>(pos.z) & 0x3FF) << 4)
            | (((static_cast<unsigned int>(pos.y) & 0xFF) << 14) | (static_cast<unsigned int>(pos.x) << 22)));
     output->writeInt(packedPos);
-#endif
     IdMapper<const BlockState*>* registry = Block::blockStateRegistry;
     output->writeShort(static_cast<short>(registry->getId(block)));
     output->writeShort(static_cast<short>(registry->getId(extraBlock)));

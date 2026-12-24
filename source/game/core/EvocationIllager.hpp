@@ -10,8 +10,10 @@
 class CompoundTag;
 class DamageSource;
 class DataFixerUpper;
+class DwellerComponent;
 class Entity;
 class Level;
+class RaidConfiguration;
 class Sheep;
 class SoundEvent;
 
@@ -74,6 +76,13 @@ public:
     static void addDataWalkers(DataFixerUpper* fixer);
     virtual void readAdditionalSaveData(CompoundTag* tag);
     virtual void addAdditonalSaveData(CompoundTag* tag);
+#ifdef MINECRAFT_PC
+    virtual ~EvocationIllager();
+    virtual void onLoadedFromSave();
+    virtual bool shouldTick();
+    virtual void fireEvent(const std::wstring& event);
+    virtual DwellerComponent* getDweller();
+#endif
     virtual ResourceLocation* getDefaultLootTable();
     virtual void customServerAiStep();
     virtual void tick();
@@ -89,6 +98,9 @@ public:
 
 private:
     boost::weak_ptr<Sheep> mWololoTarget;
+#ifdef MINECRAFT_PC
+    RaidConfiguration* mRaidConfiguration;
+#endif
 };
 
 #endif

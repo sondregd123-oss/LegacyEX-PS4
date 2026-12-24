@@ -1413,7 +1413,7 @@ bool StrongholdPieces::StraightStairsDown::postProcess(Level* level, Random& ran
     generateBox(level, box, 0, 0, 0, 4, 10, 7, true, random, sStrongholdStoneSelector);
     generateSmallDoor(level, random, box, mEntryDoor, 1, 7, 0);
     generateSmallDoor(level, random, box, OPENING, 1, 1, 7);
-    const BlockState* stairs = Blocks::stone_stairs->defaultBlockState()->setValue(StairBlock::FACING,
+    const BlockState* stairs = Blocks::cobblestone_stairs->defaultBlockState()->setValue(StairBlock::FACING,
                                                                                    Direction::SOUTH);
     for (int i = 0; i < 6; ++i)
     {

@@ -73,6 +73,13 @@ public:
     static int getBurnDuration(not_null_ptr<ItemInstance> item);
     static bool isFuel(not_null_ptr<ItemInstance> item);
     bool wasCharcoalUsed();
+#ifdef MINECRAFT_PC
+    static const int DEFAULT_COOK_TIME = 200;
+    void setCooker(int cooker);
+    virtual int getCookTime();
+    static int getBurnDuration(not_null_ptr<ItemInstance> item, int cookTime);
+    virtual CompoundTag* getUpdateTagForPistonMovement();
+#endif
 
 private:
     static arrayWithLength<int> SLOTS_FOR_UP;
@@ -88,6 +95,9 @@ private:
     int mCookingProgress;
     int mCookingTotalTime;
     boost::shared_ptr<CensoredString> mName;
+#ifdef MINECRAFT_PC
+    int mCooker;
+#endif
 };
 
 #endif

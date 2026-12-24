@@ -94,6 +94,14 @@ bool BoundingBox::intersects(BoundingBox* box)
     return !(x1 < box->x0 || x0 > box->x1 || z1 < box->z0 || z0 > box->z1 || y1 < box->y0 || y0 > box->y1);
 }
 
+BoundingBox* BoundingBox::getIntersection(BoundingBox* box)
+{
+    if (!intersects(box))
+        return NULL;
+    return new BoundingBox(std::max(x0, box->x0), std::max(y0, box->y0), std::max(z0, box->z0),
+                           std::min(x1, box->x1), std::min(y1, box->y1), std::min(z1, box->z1));
+}
+
 bool BoundingBox::intersects(Vec3i min, Vec3i max)
 {
     return !(x1 < min.x || x0 > max.x || z1 < min.z || z0 > max.z || y1 < min.y || y0 > max.y);

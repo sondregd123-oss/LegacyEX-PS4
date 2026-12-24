@@ -21,6 +21,8 @@
 
 #include <orbis/libkernel.h>
 
+extern "C" int pthread_getname_np(pthread_t thread, char* name, size_t size);
+
 // On-screen notification (the PS4 has no console). Also copied to the log once it is open.
 // Seconds since the process started, for timing start-up in the log.
 extern "C" double PcPs4Seconds()
@@ -238,23 +240,97 @@ bool CanWriteIn(const std::string& folder, int* error)
     return true;
 }
 
-void CrashSignal(int signal, siginfo_t* info, void* context)
+// The kernel is FreeBSD, but OpenOrbis' signal.h carries Linux's numbers and flags. These are the
+// values and layouts the kernel really uses.
+const int kSigIll = 4, kSigAbort = 6, kSigFpe = 8, kSigBus = 10, kSigSegv = 11, kSigSys = 12, kSigPipe = 13;
+const int kSaOnStack = 0x1, kSaSigInfo = 0x40;
+
+struct KernelSigaction
 {
-    // FreeBSD x86-64 ucontext: mcontext starts at 16; rip at +160, rsp at +184. Addresses are
-    // also logged relative to main(), to look up with llvm-symbolizer (main's address + offset).
+    void* handler;
+    int flags;
+    unsigned int mask[4];
+};
+
+struct KernelStack
+{
+    void* base;
+    size_t size;
+    int flags;
+};
+
+int SetSignal(int signal, void* handler, int flags)
+{
+    KernelSigaction action;
+    memset(&action, 0, sizeof(action));
+    action.handler = handler;
+    action.flags = flags;
+    return sigaction(signal, reinterpret_cast<const struct sigaction*>(&action), 0);
+}
+
+bool NearMain(uintptr_t address)
+{
+    const uintptr_t mainAt = reinterpret_cast<uintptr_t>(&main);
+    return address > mainAt - 0x4000000 && address < mainAt + 0x4000000;
+}
+
+// Written straight to the log's descriptor: the crashed thread may hold stdio's locks.
+void CrashLine(const char* format, ...)
+{
+    char line[256];
+    va_list args;
+    va_start(args, format);
+    int length = vsnprintf(line, sizeof(line), format, args);
+    va_end(args);
+    if (length > static_cast<int>(sizeof(line)) - 1)
+        length = sizeof(line) - 1;
+    if (length > 0)
+        write(fileno(stdout), line, static_cast<size_t>(length));
+}
+
+volatile int s_crashing = 0;
+
+void CrashSignal(int signal, void*, void* context)
+{
+    if (__atomic_exchange_n(&s_crashing, 1, __ATOMIC_SEQ_CST) != 0)
+    {
+        // Another thread is already reporting, or the report itself crashed.
+        sceKernelUsleep(4000000);
+        _exit(128 + signal);
+    }
+    const uintptr_t mainAt = reinterpret_cast<uintptr_t>(&main);
+    CrashLine("\n[ps4] crash: signal %d, main at %p\n", signal, reinterpret_cast<void*>(mainAt));
     if (context != 0)
     {
-        const unsigned char* mc = static_cast<const unsigned char*>(context) + 16;
-        uintptr_t rip = *reinterpret_cast<const uintptr_t*>(mc + 160);
-        uintptr_t rsp = *reinterpret_cast<const uintptr_t*>(mc + 184);
-        uintptr_t ret = rsp != 0 ? *reinterpret_cast<const uintptr_t*>(rsp) : 0;
-        uintptr_t mainAt = reinterpret_cast<uintptr_t>(&main);
-        printf("[ps4] crash: signal %d rip %p (main%+lld) return %p (main%+lld)\n", signal,
-               reinterpret_cast<void*>(rip), static_cast<long long>(rip - mainAt), reinterpret_cast<void*>(ret),
-               static_cast<long long>(ret - mainAt));
-        fflush(stdout);
+        // The PS4 keeps 48 more bytes than FreeBSD between the signal mask and the registers.
+        const unsigned char* registers = static_cast<const unsigned char*>(context) + 64;
+        if (!NearMain(*reinterpret_cast<const uintptr_t*>(registers + 160))
+            && NearMain(*reinterpret_cast<const uintptr_t*>(registers - 48 + 160)))
+            registers -= 48;
+        const uintptr_t rip = *reinterpret_cast<const uintptr_t*>(registers + 160);
+        const uintptr_t rsp = *reinterpret_cast<const uintptr_t*>(registers + 184);
+        uintptr_t frame = *reinterpret_cast<const uintptr_t*>(registers + 72);
+        const uintptr_t address = *reinterpret_cast<const uintptr_t*>(registers + 128);
+        CrashLine("[ps4] crash: at %p (main%+lld), address %p, stack %p\n", reinterpret_cast<void*>(rip),
+                  static_cast<long long>(rip - mainAt), reinterpret_cast<void*>(address), reinterpret_cast<void*>(rsp));
+        // The game is built with frame pointers: follow them to the callers.
+        uintptr_t previous = rsp;
+        for (int depth = 0; depth < 24; ++depth)
+        {
+            if ((frame & 7) != 0 || frame < previous || frame - previous > 0x100000)
+                break;
+            const uintptr_t caller = reinterpret_cast<const uintptr_t*>(frame)[1];
+            CrashLine("[ps4] crash: called from %p (main%+lld)\n", reinterpret_cast<void*>(caller),
+                      static_cast<long long>(caller - mainAt));
+            previous = frame + 8;
+            frame = reinterpret_cast<const uintptr_t*>(frame)[0];
+        }
     }
-    PcPs4Notify("LegacyEX crashed: signal %d at %p", signal, info != 0 ? info->si_addr : 0);
+    char name[32] = "";
+    pthread_getname_np(pthread_self(), name, sizeof(name));
+    CrashLine("[ps4] crash: thread %s\n", name);
+    fsync(fileno(stdout));
+    PcPs4Notify("LegacyEX crashed: signal %d", signal);
     sceKernelUsleep(3000000); // let the notification show before the process dies
     _exit(128 + signal);
 }
@@ -266,14 +342,9 @@ struct EarlyStart
     EarlyStart()
     {
         PcPs4EnableLibcThreading();
-        struct sigaction action;
-        memset(&action, 0, sizeof(action));
-        // OpenOrbis signal.h defines sa_sigaction as __sa_handler.sa_sigaction, but the member is
-        // named __sa_sigaction, so set it directly.
-        action.__sa_handler.__sa_sigaction = CrashSignal;
-        action.sa_flags = SA_SIGINFO;
-        sigemptyset(&action.sa_mask);
-        const int signals[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT};
+        // Sending on a connection the other side has closed raises SIGPIPE, which ends the app.
+        PcPs4IgnoreClosedSockets();
+        const int signals[] = {kSigSegv, kSigBus, kSigIll, kSigFpe, kSigAbort, kSigSys};
         // LEGACYEX_NO_CRASH_HANDLER=1 leaves crashes to the host: an emulator such as shadPS4 then
         // reports the faulting address itself, and passes a siginfo this handler cannot read.
         // The file /app0/no-crash-handler does the same, for hosts that do not pass the environment.
@@ -284,11 +355,55 @@ struct EarlyStart
         if (!skip)
         {
             for (size_t i = 0; i < sizeof(signals) / sizeof(signals[0]); ++i)
-                sigaction(signals[i], &action, 0);
+                SetSignal(signals[i], reinterpret_cast<void*>(CrashSignal), kSaSigInfo | kSaOnStack);
+            static char s_mainCrashStack[32768];
+            PcPs4UseCrashStack(s_mainCrashStack, sizeof(s_mainCrashStack));
         }
         PcPs4Step("1/5: loading");
     }
 } s_earlyStart;
+}
+
+int PcPs4IgnoreClosedSockets()
+{
+    return SetSignal(kSigPipe, reinterpret_cast<void*>(1), 0);
+}
+
+void PcPs4UseCrashStack(void* base, size_t size)
+{
+    KernelStack stack;
+    memset(&stack, 0, sizeof(stack));
+    stack.base = base;
+    stack.size = size;
+    sigaltstack(reinterpret_cast<const stack_t*>(&stack), 0);
+}
+
+static int Overflow(volatile char* above, int depth)
+{
+    volatile char block[4096];
+    block[0] = above[0];
+    return Overflow(block, depth + 1) + block[depth & 4095];
+}
+
+static void* CrashOnThread(void* kind)
+{
+    char crashStack[32768];
+    PcPs4UseCrashStack(crashStack, sizeof(crashStack));
+    printf("[ps4] test: crashing on purpose (%s)\n", static_cast<const char*>(kind));
+    fflush(stdout);
+    if (strcmp(static_cast<const char*>(kind), "stack") == 0)
+    {
+        volatile char start = 1;
+        return reinterpret_cast<void*>(static_cast<intptr_t>(Overflow(&start, 0)));
+    }
+    *reinterpret_cast<volatile int*>(static_cast<uintptr_t>(0x18)) = 1;
+    return 0;
+}
+
+void PcPs4TestCrash(const char* kind)
+{
+    pthread_t thread;
+    pthread_create(&thread, 0, CrashOnThread, const_cast<char*>(kind));
 }
 
 // First folder the app can write in. A normal PS4 app is sandboxed and may not reach /data,

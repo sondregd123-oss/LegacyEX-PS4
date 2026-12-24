@@ -485,6 +485,93 @@ Stat* GenericStats::echolocation()
     return gStats->get_achievement(eAward_Echolocation);
 }
 
+#ifdef MINECRAFT_PC
+Stat* GenericStats::doABarrelRoll()
+{
+    return gStats->get_achievement(eAward_DoABarrelRoll);
+}
+
+Stat* GenericStats::marineBiologist()
+{
+    return gStats->get_achievement(eAward_MarineBiologist);
+}
+
+Stat* GenericStats::ahoy()
+{
+    return gStats->get_achievement(eAward_Ahoy);
+}
+
+Stat* GenericStats::topOfTheWorld()
+{
+    return gStats->get_achievement(eAward_TopOfTheWorld);
+}
+
+Stat* GenericStats::whereHaveYouBeen()
+{
+    return gStats->get_achievement(eAward_WhereHaveYouBeen);
+}
+
+Stat* GenericStats::zoologist()
+{
+    return gStats->get_achievement(eAward_Zoologist);
+}
+
+Stat* GenericStats::atlantis()
+{
+    return gStats->get_achievement(eAward_Atlantis);
+}
+
+Stat* GenericStats::organizationalWizard()
+{
+    return gStats->get_achievement(eAward_OrganizationalWizard);
+}
+
+Stat* GenericStats::fruitOnTheLoom()
+{
+    return gStats->get_achievement(eAward_FruitOnTheLoom);
+}
+
+Stat* GenericStats::plethoraOfCats()
+{
+    return gStats->get_achievement(eAward_PlethoraOfCats);
+}
+
+Stat* GenericStats::sailThe7Seas()
+{
+    return gStats->get_achievement(eAward_SailThe7Seas);
+}
+
+Stat* GenericStats::buyLowSellHigh()
+{
+    return gStats->get_achievement(eAward_BuyLowSellHigh);
+}
+
+Stat* GenericStats::disenchanted()
+{
+    return gStats->get_achievement(eAward_Disenchanted);
+}
+
+Stat* GenericStats::iveGotABadFeelingAboutThis()
+{
+    return gStats->get_achievement(eAward_IveGotABadFeelingAboutThis);
+}
+
+Stat* GenericStats::killTheBeast()
+{
+    return gStats->get_achievement(eAward_KillTheBeast);
+}
+
+Stat* GenericStats::soundTheAlarm()
+{
+    return gStats->get_achievement(eAward_SoundTheAlarm);
+}
+
+Stat* GenericStats::wereBeingAttacked()
+{
+    return gStats->get_achievement(eAward_WereBeingAttacked);
+}
+#endif
+
 arrayWithLength<unsigned char> GenericStats::param_MG03Score(int value)
 {
     return gStats->getParam_MG03Score(value);
@@ -1125,6 +1212,13 @@ arrayWithLength<unsigned char> GenericStats::param_echolocation()
 {
     return gStats->getParam_achievement(eAward_Echolocation);
 }
+
+#ifdef MINECRAFT_PC
+arrayWithLength<unsigned char> GenericStats::param_organizationalWizard()
+{
+    return gStats->getParam_achievement(eAward_OrganizationalWizard);
+}
+#endif
 
 Stat* GenericStats::get_achievement(eAward award)
 {

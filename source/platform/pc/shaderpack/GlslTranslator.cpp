@@ -674,13 +674,10 @@ bool GlslTranslator::Rewrite(std::vector<Token>& tokens, bool macroBody, std::st
                     location = mUserOutputs++;
                     token.text = "layout(location = " + std::to_string(location) + ") out";
                 }
-                size_t type = NextSignificant(tokens, index);
-                while (type != std::string::npos
-                       && (tokens[type].text == "highp" || tokens[type].text == "mediump" || tokens[type].text == "lowp"))
-                    type = NextSignificant(tokens, type);
-                size_t variable = type == std::string::npos ? type : NextSignificant(tokens, type);
-                if (location == 0 && variable != std::string::npos && tokens[variable].type == Token::Identifier)
-                    mUsage.output0 = tokens[variable].text;
+                // LegacyEX: an output the pack declares itself gets no alpha test of ours (output0 stays empty), as in
+                // Iris, which adds its test only to a shader writing gl_FragData[0] (CommonTransformer.java). Such a
+                // pack tests alphaTestRef itself and is free to keep data in that alpha: Ray's packed G-buffer has 0
+                // there for terrain, so the test LCEReborn applied here threw all of its terrain away.
                 if (location + 1 > mUsage.outputLocations)
                     mUsage.outputLocations = location + 1;
                 continue;

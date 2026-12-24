@@ -1,5 +1,7 @@
 #include "game/entity/mob/SynchedEntityData.hpp"
 #include "game/core/EntityType.hpp"
+#include "game/world/block/Predicate.hpp"
+#include "game/entity/mob/AgableMob.hpp"
 #include "game/core/VindicationIllager.hpp"
 #include "game/entity/ai/FloatGoal.hpp"
 #include "game/entity/ai/MeleeAttackGoal.hpp"
@@ -10,10 +12,18 @@
 #include "game/core/SnowMan.hpp"
 #include "game/world/generation/Villager.hpp"
 #include "game/world/generation/VillagerGolem.hpp"
+#include "game/core/WanderingTrader.hpp"
 #include "game/core/BuiltInLootTables.hpp"
 #include "game/client/audio/SoundEvents.hpp"
 #include "game/entity/mob/SharedMonsterAttributes.hpp"
 #include <boost/assert.hpp>
+#ifdef MINECRAFT_PC
+#include "game/core/EquipmentSlot.hpp"
+#include "game/entity/mob/MobEffectInstance.hpp"
+#include "game/entity/mob/MobEffects.hpp"
+#include "game/world/generation/RaidConfiguration.hpp"
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 static const std::wstring JOHNNY_KEY(L"Johnny");
 
@@ -22,6 +32,9 @@ VindicationIllager::VindicationIllager(Level* level) : AbstractIllager(level)
     fjDerivedCtorCalls();
     setSize(0.6f, 1.95f);
     mJohnny = false;
+#ifdef MINECRAFT_PC
+    mRaidConfiguration = PcUpdate114Enabled() ? new RaidConfiguration() : NULL;
+#endif
     mCategories |= EntityCategory::eEntityCategory_Humanoid | EntityCategory::eEntityCategory_Monster;
 }
 Entity* VindicationIllager::create(Level* level)
@@ -32,6 +45,19 @@ void VindicationIllager::addDataWalkers(DataFixerUpper* fixer)
 {
     Mob::addDataWalkers(fixer, EntityType::VINDICATION_ILLAGER);
 }
+class VindicatorNotBabySelector : public Predicate<boost::shared_ptr<Entity> >
+{
+public:
+    virtual bool apply(boost::shared_ptr<Entity> entity) const
+    {
+        if (!eTYPE_DERIVED_FROM(EntityType::AGABLE_MOB, entity->GetType()))
+            return true;
+        return !boost::static_pointer_cast<AgableMob>(entity)->isBaby();
+    }
+};
+
+static VindicatorNotBabySelector sNotBabySelector;
+
 void VindicationIllager::registerGoals()
 {
     Mob::registerGoals();
@@ -44,7 +70,20 @@ void VindicationIllager::registerGoals()
     alertTypes.data[0] = EntityType::VINDICATION_ILLAGER;
     mTargetSelector.addGoal(1, new HurtByTargetGoal(this, true, alertTypes), true);
     mTargetSelector.addGoal(2, new NearestAttackableTargetGoal(this, typeid(Player), true, false, false), true);
-    mTargetSelector.addGoal(3, new NearestAttackableTargetGoal(this, typeid(Villager), true, false, false), true);
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        mTargetSelector.addGoal(3,
+                                new NearestAttackableTargetGoal(this, typeid(Villager), 10, true, false,
+                                                                &sNotBabySelector, false, false),
+                                true);
+    else
+#endif
+        mTargetSelector.addGoal(3, new NearestAttackableTargetGoal(this, typeid(Villager), true, false, false), true);
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        mTargetSelector.addGoal(3, new NearestAttackableTargetGoal(this, typeid(WanderingTrader), true, false, true),
+                                true);
+#endif
     mTargetSelector.addGoal(3, new NearestAttackableTargetGoal(this, typeid(SnowMan), true, false, false), true);
     mTargetSelector.addGoal(3, new NearestAttackableTargetGoal(this, typeid(VillagerGolem), true, false, false), true);
     mTargetSelector.addGoal(4, new VindicatorJohnnyAttackGoal(this), true);
@@ -53,7 +92,7 @@ void VindicationIllager::registerAttributes()
 {
     Monster::registerAttributes();
     getAttribute(SharedMonsterAttributes::MOVEMENT_SPEED)->setBaseValue(0.35f);
-    getAttribute(SharedMonsterAttributes::FOLLOW_RANGE)->setBaseValue(12.0);
+    getAttribute(SharedMonsterAttributes::FOLLOW_RANGE)->setBaseValue(PcUpdate114Enabled() ? 64.0 : 12.0);
     getAttribute(SharedMonsterAttributes::MAX_HEALTH)->setBaseValue(24.0);
     getAttribute(SharedMonsterAttributes::ATTACK_DAMAGE)->setBaseValue(5.0);
 }
@@ -68,12 +107,28 @@ EMobType VindicationIllager::getMobType()
 }
 ResourceLocation* VindicationIllager::getDefaultLootTable()
 {
+#ifdef MINECRAFT_PC
+    if (mRaidConfiguration != NULL && mRaidConfiguration->isRaider())
+        return &BuiltInLootTables::VINDICATOR_RAID;
+#endif
     return &BuiltInLootTables::VINDICATION_ILLAGER;
 }
 ResourceLocation* VindicationIllager::getDefaultGearTable()
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled() && getSharedFlag(FLAG_CAPTAIN))
+        return &BuiltInLootTables::VINDICATOR_CAPTAIN_EQUIPMENT;
+#endif
     return &BuiltInLootTables::VINDICATOR_GEAR;
 }
+#ifdef MINECRAFT_PC
+void VindicationIllager::populateDefaultEquipmentSlots(const DifficultyInstance& difficulty)
+{
+    Mob::populateDefaultEquipmentSlots(difficulty);
+    if (PcUpdate114Enabled())
+        setDropChance(EquipmentSlot::HEAD, 1.0f);
+}
+#endif
 bool VindicationIllager::isAgressive()
 {
     return getIllagerFlag(1);
@@ -85,6 +140,10 @@ void VindicationIllager::setAggressive(bool value)
 void VindicationIllager::addAdditonalSaveData(CompoundTag* tag)
 {
     Mob::addAdditonalSaveData(tag);
+#ifdef MINECRAFT_PC
+    if (mRaidConfiguration != NULL)
+        mRaidConfiguration->save(tag);
+#endif
     if (mJohnny)
         tag->putBoolean(JOHNNY_KEY, true);
 }
@@ -95,6 +154,10 @@ int VindicationIllager::getArmPose()
 void VindicationIllager::readAdditionalSaveData(CompoundTag* tag)
 {
     Mob::readAdditionalSaveData(tag);
+#ifdef MINECRAFT_PC
+    if (mRaidConfiguration != NULL)
+        mRaidConfiguration->load(tag);
+#endif
     if (tag->contains(JOHNNY_KEY, Tag::TAG_ANY_NUMERIC))
         mJohnny = tag->getBoolean(JOHNNY_KEY);
 }
@@ -141,6 +204,42 @@ uint64_t VindicationIllager::GetType()
 {
     return EntityType::VINDICATION_ILLAGER;
 }
+
+#ifdef MINECRAFT_PC
+VindicationIllager::~VindicationIllager()
+{
+    delete mRaidConfiguration;
+}
+
+void VindicationIllager::onLoadedFromSave()
+{
+    if (mRaidConfiguration != NULL)
+        mRaidConfiguration->onLoaded(this);
+}
+
+bool VindicationIllager::shouldTick()
+{
+    return (mRaidConfiguration != NULL && mRaidConfiguration->wasLoadedAsRaider()) || AbstractIllager::shouldTick();
+}
+
+void VindicationIllager::fireEvent(const std::wstring& event)
+{
+    if (mRaidConfiguration != NULL && event == L"minecraft:spawn_for_raid")
+        mRaidConfiguration->apply(this, &mGoalSelector, 4, 1.0f);
+}
+
+DwellerComponent* VindicationIllager::getDweller()
+{
+    return mRaidConfiguration != NULL ? mRaidConfiguration->getDweller() : NULL;
+}
+
+void VindicationIllager::die(const DamageSource* source)
+{
+    if (getSharedFlag(FLAG_CAPTAIN) && mLastHurtByPlayer != NULL && MobEffects::BAD_OMEN != NULL)
+        mLastHurtByPlayer->addEffect(new MobEffectInstance(MobEffects::BAD_OMEN, 120000), boost::shared_ptr<Entity>());
+    AbstractIllager::die(source);
+}
+#endif
 
 bool VindicationIllager::LIVING_ENTITY_SELECTOR::apply(boost::shared_ptr<Entity> entity) const
 {

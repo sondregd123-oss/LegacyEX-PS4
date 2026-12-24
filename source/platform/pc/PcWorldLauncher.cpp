@@ -1,7 +1,10 @@
 #include "platform/pc/PcWorldLauncher.hpp"
 
+#include "game/world/WorldSize.hpp"
+#include "game/world/LevelType.hpp"
 #include "platform/pc/PcNetworkSession.hpp"
 #include "platform/pc/PcOs.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 
 #include "game/client/render/TexturePackRepository.hpp"
 #include "game/core/CConsoleMinecraftApp.hpp"
@@ -45,8 +48,6 @@ extern CConsoleMinecraftApp gApp;
 
 namespace
 {
-const int kWorldWidths[] = {54, 64, 192, 320, 640};
-const int kHellScales[] = {3, 3, 6, 8, 8};
 const int PROGRESS_CLOSE_MODE = 3;
 const int CONFIRM_CONTROL_ID = 0;
 const int GAME_PAD_CONTROLLER_ID = 4;
@@ -84,8 +85,9 @@ enum CallbackResult
 struct WorldRequest
 {
     WorldRequest()
-        : hasSeed(false), seed(0), worldSize(1), roamStep(0), host(false), join(false), joinSessionId(0), joinAddress(0), joinPort(0),
-          quitOnDisconnect(false), interactive(false), resetNether(false), resetEnd(false)
+        : hasSeed(false), seed(0), worldSize(1), increasedWorldSize(eWorldSize_Unknown), overwriteWorldEdges(false), roamStep(0), host(false), join(false), joinSessionId(0), joinAddress(0), joinPort(0),
+          quitOnDisconnect(false), interactive(false), resetNether(false), resetEnd(false), immediateRespawn(false), nativeStructures(false),
+          hasSwordBlocking(false), swordBlocking(false)
     {
     }
     std::wstring name;
@@ -94,6 +96,8 @@ struct WorldRequest
     int visibility;
     long long seed;
     int worldSize;
+    int increasedWorldSize;
+    bool overwriteWorldEdges;
     int roamStep;
     bool host;
     bool join;
@@ -105,11 +109,17 @@ struct WorldRequest
     bool interactive;
     bool resetNether;
     bool resetEnd;
+    std::wstring levelType;
+    bool immediateRespawn;
+    bool nativeStructures;
+    bool hasSwordBlocking;
+    bool swordBlocking;
 };
 
 WorldRequest g_request;
 LaunchState g_state = eLaunch_Idle;
 bool g_acceptEula = false;
+bool g_worldReport = true;
 bool g_eulaReported = false;
 bool g_quitRequested = false;
 bool g_wasPlaying = false;
@@ -212,6 +222,7 @@ void SetDefaultHostOptions(int pad, int gameType)
     gApp.SetGameHostOption(eGameHostOption_GameType, gameType);
     gApp.SetGameHostOption(eGameHostOption_LevelType, 0);
     gApp.SetGameHostOption(eGameHostOption_WorldSize, g_request.worldSize);
+    gApp.SetGameHostOption(eGameHostOption_ImmediateRespawn, g_request.immediateRespawn && PcUpdate114Enabled());
     gApp.SetGameHostOption(eGameHostOption_Structures, 1);
     gApp.SetGameHostOption(eGameHostOption_BonusChest, 0);
     gApp.SetGameHostOption(eGameHostOption_PvP, 1);
@@ -247,13 +258,22 @@ void HostNewWorld(Minecraft* mc)
     initData->m_texturePackId = 0;
     initData->m_saveData = 0;
     initData->m_gameType = gameType;
-    initData->m_xzSize = kWorldWidths[g_request.worldSize - 1];
-    initData->m_hellScale = kHellScales[g_request.worldSize - 1];
+    initData->m_xzSize = WorldSize::getWidth(WorldSize::fromOption(g_request.worldSize));
+    initData->m_hellScale = WorldSize::getHellScale(WorldSize::fromOption(g_request.worldSize));
+    initData->m_nativeStructures = g_request.nativeStructures;
+    if (!g_request.levelType.empty())
+    {
+        initData->m_levelType = LevelType::getLevelType(g_request.levelType);
+        if (initData->m_levelType == NULL)
+            fprintf(stderr, "[pc] --level-type: no level type called %ls, using the default\n", g_request.levelType.c_str());
+    }
     mc->mTexturePackRepository->selectTexturePackById(0, false);
 
     SetDefaultHostOptions(pad, gameType);
+    gApp.SetSwordBlocking(g_request.swordBlocking && PcUpdate114Enabled());
     gApp.SetResetNether(false);
     gApp.SetResetEnd(false);
+    gApp.SetNewWorldSize(0, 0, true);
 
     if (g_request.visibility != 0)
         gApp.SetGameHostOption(eGameHostOption_FriendsOfFriends, g_request.visibility == 2 ? 1 : 0);
@@ -281,11 +301,23 @@ void HostSavedWorld(Minecraft* mc)
     mc->mTexturePackRepository->selectTexturePackById(initData->m_texturePackId, false);
     gApp.SetResetNether(g_request.resetNether);
     gApp.SetResetEnd(g_request.resetEnd);
+    if (g_request.increasedWorldSize != eWorldSize_Unknown)
+    {
+        const EWorldSize newSize = WorldSize::fromOption(g_request.increasedWorldSize);
+        gApp.SetNewWorldSize(WorldSize::getWidth(newSize), WorldSize::getHellScale(newSize),
+                             !g_request.overwriteWorldEdges);
+    }
+    else
+    {
+        gApp.SetNewWorldSize(0, 0, true);
+    }
     if (g_request.resetNether)
         printf("[pc] world: resetting the Nether\n");
     if (g_request.resetEnd)
         printf("[pc] world: resetting the End\n");
     fflush(stdout);
+    if (g_request.hasSwordBlocking)
+        gApp.SetSwordBlocking(g_request.swordBlocking && PcUpdate114Enabled());
 
     if (g_request.visibility != 0)
         gApp.SetGameHostOption(eGameHostOption_FriendsOfFriends, g_request.visibility == 2 ? 1 : 0);
@@ -297,6 +329,20 @@ void HostSavedWorld(Minecraft* mc)
     initData->m_miniGameHostOptions =
         MiniGameDef::GetCustomGameModeById(eMiniGameId_Any, true)->GetHostOption(eCustomGameModeHostOption_All);
     ShowLoadingScene(initData);
+}
+
+bool ParseWorldSize(const std::string& name, int* worldSize)
+{
+    static const char* const kNames[] = {"classic", "small", "medium", "large", "massive"};
+    for (int i = 0; i < 5; ++i)
+    {
+        if (name == kNames[i])
+        {
+            *worldSize = i + 1;
+            return true;
+        }
+    }
+    return false;
 }
 
 int SavesListed(void*, SAVE_DETAILS* info, bool)
@@ -579,16 +625,41 @@ void PcRequestWorldRoam(int n)
 
 bool PcRequestWorldSize(const std::string& size)
 {
-    static const char* const kNames[] = {"classic", "small", "medium", "large", "massive"};
-    for (int i = 0; i < 5; ++i)
-    {
-        if (size == kNames[i])
-        {
-            g_request.worldSize = i + 1;
-            return true;
-        }
-    }
-    return false;
+    return ParseWorldSize(size, &g_request.worldSize);
+}
+
+bool PcRequestIncreaseWorldSize(const std::string& size)
+{
+    return ParseWorldSize(size, &g_request.increasedWorldSize);
+}
+
+void PcRequestOverwriteWorldEdges()
+{
+    g_request.overwriteWorldEdges = true;
+}
+
+void PcRequestImmediateRespawn()
+{
+    g_request.immediateRespawn = true;
+}
+
+void PcRequestNativeStructures()
+{
+    g_request.nativeStructures = true;
+}
+
+void PcRequestSwordBlocking(bool enabled)
+{
+    g_request.hasSwordBlocking = true;
+    g_request.swordBlocking = enabled;
+}
+
+bool PcRequestLevelType(const std::string& name)
+{
+    if (name.empty())
+        return false;
+    g_request.levelType = std::wstring(name.begin(), name.end());
+    return true;
 }
 
 void PcRequestHost()
@@ -636,6 +707,11 @@ void PcRequestInteractiveJoin(const std::string& address)
 void PcAcceptEula()
 {
     g_acceptEula = true;
+}
+
+void PcRequestNoWorldReport()
+{
+    g_worldReport = false;
 }
 
 bool PcWorldRequested()
@@ -724,6 +800,12 @@ void PcWorldLauncherTick(Minecraft* mc)
     case eLaunch_LoadThumbnail:
         if (!TakeCallbackResult(&res))
             return;
+        if (!g_thumbnail.empty() && PcUpdate114RefusesSave(&g_thumbnail[0], (unsigned int)g_thumbnail.size()))
+        {
+            printf("[pc] world: the save was made with the 1.14 content, which is not installed\n");
+            Fail("loading the save");
+            return;
+        }
         RestoreHostOptionsFromThumbnail();
         if (gStorage->LoadSaveData(&gStorage->ReturnSavesInfo()->saves[g_saveIndex], SaveLoaded, 0)
             == C4JStorage::ESaveGame_LoadFailed)
@@ -766,7 +848,8 @@ void PcWorldLauncherTick(Minecraft* mc)
         if (PcOsMonotonicNanoseconds() - g_lastReport < REPORT_INTERVAL_NANOSECONDS)
             return;
         g_lastReport = PcOsMonotonicNanoseconds();
-        ReportWorld(mc);
+        if (g_worldReport)
+            ReportWorld(mc);
         if (g_state == eLaunch_InGame)
             Roam();
         fflush(stdout);

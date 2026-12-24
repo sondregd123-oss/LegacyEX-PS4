@@ -1,3 +1,6 @@
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcWire.hpp"
+#endif
 #include "game/network/ClientboundAddEntityPacket.hpp"
 
 #include <algorithm>
@@ -80,14 +83,19 @@ void ClientboundAddEntityPacket::read(DataInputStream* input)
     mUUID = input->readUTF();
     mType = input->readByte();
 #ifdef MINECRAFT_PC
-    mX = input->readInt();
-    mY = input->readInt();
-    mZ = input->readInt();
-#else
-    mX = input->readShort();
-    mY = input->readShort();
-    mZ = input->readShort();
+    if (!PcWireConsole())
+    {
+        mX = input->readInt();
+        mY = input->readInt();
+        mZ = input->readInt();
+    }
+    else
 #endif
+    {
+        mX = input->readShort();
+        mY = input->readShort();
+        mZ = input->readShort();
+    }
     mYRot = input->readByte();
     mXRot = input->readByte();
     mData = input->readInt();
@@ -109,14 +117,19 @@ void ClientboundAddEntityPacket::write(DataOutputStream* output)
     output->writeUTF(mUUID);
     output->writeByte((unsigned char)mType);
 #ifdef MINECRAFT_PC
-    output->writeInt(mX);
-    output->writeInt(mY);
-    output->writeInt(mZ);
-#else
-    output->writeShort((short)mX);
-    output->writeShort((short)mY);
-    output->writeShort((short)mZ);
+    if (!PcWireConsole())
+    {
+        output->writeInt(mX);
+        output->writeInt(mY);
+        output->writeInt(mZ);
+    }
+    else
 #endif
+    {
+        output->writeShort((short)mX);
+        output->writeShort((short)mY);
+        output->writeShort((short)mZ);
+    }
     output->writeByte(mYRot);
     output->writeByte(mXRot);
     output->writeInt(mData);

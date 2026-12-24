@@ -14,6 +14,7 @@
 #ifdef MINECRAFT_PC
 #include "game/core/Minecraft.hpp"
 #include "game/world/DimensionType.hpp"
+#include "game/world/block/Blocks.hpp"
 #include "game/world/chunk/ClientChunkCache.hpp"
 #include "game/world/generation/MultiPlayerLevel.hpp"
 #endif
@@ -517,6 +518,55 @@ void ServerChunkCache::save(LevelChunk* chunk)
     }
 }
 
+#ifdef MINECRAFT_PC
+void ServerChunkCache::overwriteChunk(int x, int z)
+{
+    LevelChunk* chunk = m_source->createChunk(x, z);
+    if (chunk == NULL)
+        return;
+    save(chunk);
+    m_storage->WaitIfTooManyQueuedChunks();
+    delete chunk;
+}
+
+void ServerChunkCache::removeOldNetherWall(int x, int z, int first, int last)
+{
+    static const int WALL_THICKNESS = 4;
+    static const int CHUNK_WIDTH = 16;
+    static const int CHUNK_HEIGHT = 256;
+
+    const bool createOnRequest = m_createOnRequest;
+    m_createOnRequest = true;
+    LevelChunk* chunk = getChunkLoadedOrUnloaded(x, z);
+    m_createOnRequest = createOnRequest;
+    if (chunk == m_emptyChunk)
+        return;
+
+    LevelChunk* generated = m_source->createChunk(x, z);
+    for (int blockX = 0; blockX < CHUNK_WIDTH; ++blockX)
+    {
+        for (int blockZ = 0; blockZ < CHUNK_WIDTH; ++blockZ)
+        {
+            const bool inWall = (x == first && blockX < WALL_THICKNESS)
+                                || (x == last && blockX >= CHUNK_WIDTH - WALL_THICKNESS)
+                                || (z == first && blockZ < WALL_THICKNESS)
+                                || (z == last && blockZ >= CHUNK_WIDTH - WALL_THICKNESS);
+            if (!inWall)
+                continue;
+            for (int blockY = 0; blockY < CHUNK_HEIGHT; ++blockY)
+            {
+                const BlockPos pos(blockX, blockY, blockZ);
+                if (chunk->getBlock(pos) == Blocks::bedrock)
+                    chunk->setBlock(pos, generated->getBlockState(pos));
+            }
+        }
+    }
+    delete generated;
+    save(chunk);
+    m_storage->WaitIfTooManyQueuedChunks();
+}
+#endif
+
 void ServerChunkCache::flagPostProcessComplete(short flag, int x, int z)
 {
     if (hasChunk(x, z))
@@ -776,6 +826,13 @@ BlockPos* ServerChunkCache::findNearestMapFeature(Level* level, const std::wstri
 {
     return m_source->findNearestMapFeature(level, feature, pos, takeBlock);
 }
+
+#ifdef MINECRAFT_PC
+bool ServerChunkCache::isPosInFeature(Level* level, const std::wstring& feature, const BlockPos& pos)
+{
+    return m_source->isPosInFeature(level, feature, pos);
+}
+#endif
 
 void ServerChunkCache::recreateLogicStructuresForChunk(LevelChunk*, int, int)
 {

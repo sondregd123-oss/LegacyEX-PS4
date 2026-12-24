@@ -7,6 +7,9 @@
 #include "platform/wiiu/NQRNetworkManager_Lan_WiiU.hpp"
 #include "platform/wiiu/TLSStorageCafe.hpp"
 #include "game/core/CriticalSection.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcRand.hpp"
+#endif
 
 #include <cstdlib>
 
@@ -69,7 +72,11 @@ ElementStorage::~ElementStorage()
 
 int ElementStorage::getCriticalSectionIndex(bool mainThread)
 {
+#ifdef MINECRAFT_PC
+    int value = PcSharedRand() % 64;
+#else
     int value = std::rand() % 64;
+#endif
     return mainThread ? value + 64 : value;
 }
 

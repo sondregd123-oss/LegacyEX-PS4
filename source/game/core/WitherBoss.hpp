@@ -66,7 +66,11 @@ public:
     virtual bool canRide(boost::shared_ptr<Entity> entity);
     virtual void handleEntityEvent(unsigned char event, int data);
     virtual bool canFly();
+#ifdef MINECRAFT_PC
+    virtual void makeStuckInWeb(float multiplier);
+#else
     virtual void makeStuckInWeb();
+#endif
     virtual bool canChangeDimensions();
     virtual std::wstring getDisplayName();
     virtual void setCustomName(const std::wstring& name, const std::wstring& displayName, bool visible);

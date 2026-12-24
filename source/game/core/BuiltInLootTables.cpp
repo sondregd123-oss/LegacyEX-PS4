@@ -17,6 +17,7 @@
 #include "game/data/CompoundTag.hpp"
 #include "game/item/EmptyLootItem.hpp"
 #include "game/item/EnchantRandomEquipmentFunction.hpp"
+#include "game/item/SetBannerDetailsFunction.hpp"
 #include "game/item/EnchantRandomlyFunction.hpp"
 #include "game/item/EnchantWithLevelsFunction.hpp"
 #include "game/item/Enchantment.hpp"
@@ -40,7 +41,6 @@
 #include "game/world/block/LootItemEntityPropertyCondition.hpp"
 #include "game/world/generation/LootItemKilledByPlayerCondition.hpp"
 #include "game/core/LootItemCondition.hpp"
-
 
 ResourceLocation* BuiltInLootTables::EMPTY = NULL;
 
@@ -67,6 +67,22 @@ ResourceLocation BuiltInLootTables::UNDERWATER_RUIN_SMALL(L"minecraft", L"chests
 ResourceLocation BuiltInLootTables::VILLAGE_BLACKSMITH(L"minecraft", L"chests/village_blacksmith");
 ResourceLocation BuiltInLootTables::VILLAGE_TWO_ROOM_HOUSE(L"minecraft", L"chests/village_two_room_house");
 ResourceLocation BuiltInLootTables::WOODLAND_MANSION(L"minecraft", L"chests/woodland_mansion");
+ResourceLocation BuiltInLootTables::PILLAGER_OUTPOST(L"minecraft", L"chests/pillager_outpost");
+ResourceLocation BuiltInLootTables::VILLAGE_ARMORER(L"minecraft", L"chests/village/village_armorer");
+ResourceLocation BuiltInLootTables::VILLAGE_BUTCHER(L"minecraft", L"chests/village/village_butcher");
+ResourceLocation BuiltInLootTables::VILLAGE_CARTOGRAPHER(L"minecraft", L"chests/village/village_cartographer");
+ResourceLocation BuiltInLootTables::VILLAGE_DESERT_HOUSE(L"minecraft", L"chests/village/village_desert_house");
+ResourceLocation BuiltInLootTables::VILLAGE_FLETCHER(L"minecraft", L"chests/village/village_fletcher");
+ResourceLocation BuiltInLootTables::VILLAGE_MASON(L"minecraft", L"chests/village/village_mason");
+ResourceLocation BuiltInLootTables::VILLAGE_PLAINS_HOUSE(L"minecraft", L"chests/village/village_plains_house");
+ResourceLocation BuiltInLootTables::VILLAGE_SAVANNA_HOUSE(L"minecraft", L"chests/village/village_savanna_house");
+ResourceLocation BuiltInLootTables::VILLAGE_SHEPHERD(L"minecraft", L"chests/village/village_shepherd");
+ResourceLocation BuiltInLootTables::VILLAGE_SNOWY_HOUSE(L"minecraft", L"chests/village/village_snowy_house");
+ResourceLocation BuiltInLootTables::VILLAGE_TAIGA_HOUSE(L"minecraft", L"chests/village/village_taiga_house");
+ResourceLocation BuiltInLootTables::VILLAGE_TANNERY(L"minecraft", L"chests/village/village_tannery");
+ResourceLocation BuiltInLootTables::VILLAGE_TEMPLE(L"minecraft", L"chests/village/village_temple");
+ResourceLocation BuiltInLootTables::VILLAGE_TOOLSMITH(L"minecraft", L"chests/village/village_toolsmith");
+ResourceLocation BuiltInLootTables::VILLAGE_WEAPONSMITH(L"minecraft", L"chests/village/village_weaponsmith");
 ResourceLocation BuiltInLootTables::ARMOR_SET_CHAIN(L"minecraft", L"entities/armor_set_chain");
 ResourceLocation BuiltInLootTables::ARMOR_SET_DIAMOND(L"minecraft", L"entities/armor_set_diamond");
 ResourceLocation BuiltInLootTables::ARMOR_SET_GOLD(L"minecraft", L"entities/armor_set_gold");
@@ -105,6 +121,16 @@ ResourceLocation BuiltInLootTables::MOOSHROOM_SHEAR(L"minecraft", L"entities/moo
 ResourceLocation BuiltInLootTables::MULE(L"minecraft", L"entities/mule");
 ResourceLocation BuiltInLootTables::MUSHROOM_COW(L"minecraft", L"entities/mushroom_cow");
 ResourceLocation BuiltInLootTables::OCELOT(L"minecraft", L"entities/ocelot");
+ResourceLocation BuiltInLootTables::CAT(L"minecraft", L"entities/cat");
+ResourceLocation BuiltInLootTables::CAT_GIFT(L"minecraft", L"entities/cat_gift");
+ResourceLocation BuiltInLootTables::PANDA(L"minecraft", L"entities/panda");
+ResourceLocation BuiltInLootTables::PANDA_SNEEZE(L"minecraft", L"entities/panda_sneeze");
+ResourceLocation BuiltInLootTables::PILLAGER(L"minecraft", L"entities/pillager");
+ResourceLocation BuiltInLootTables::PILLAGER_GEAR(L"minecraft", L"entities/pillager_gear");
+ResourceLocation BuiltInLootTables::PILLAGER_CAPTAIN_EQUIPMENT(L"minecraft", L"entities/pillager_captain_equipment");
+ResourceLocation BuiltInLootTables::PILLAGER_RAID(L"minecraft", L"entities/pillager_raid");
+ResourceLocation BuiltInLootTables::RAIDER_DROPS(L"minecraft", L"entities/raider_drops");
+ResourceLocation BuiltInLootTables::RAVAGER(L"minecraft", L"entities/ravager");
 ResourceLocation BuiltInLootTables::PARROT(L"minecraft", L"entities/parrot");
 ResourceLocation BuiltInLootTables::PHANTOM(L"minecraft", L"entities/phantom");
 ResourceLocation BuiltInLootTables::PIG(L"minecraft", L"entities/pig");
@@ -134,6 +160,8 @@ ResourceLocation BuiltInLootTables::VEX_GEAR(L"minecraft", L"entities/vex_gear")
 ResourceLocation BuiltInLootTables::VILLAGER(L"minecraft", L"entities/villager");
 ResourceLocation BuiltInLootTables::VINDICATION_ILLAGER(L"minecraft", L"entities/vindication_illager");
 ResourceLocation BuiltInLootTables::VINDICATOR_GEAR(L"minecraft", L"entities/vindicator_gear");
+ResourceLocation BuiltInLootTables::VINDICATOR_CAPTAIN_EQUIPMENT(L"minecraft", L"entities/vindicator_captain_equipment");
+ResourceLocation BuiltInLootTables::VINDICATOR_RAID(L"minecraft", L"entities/vindicator_raid");
 ResourceLocation BuiltInLootTables::WITCH(L"minecraft", L"entities/witch");
 ResourceLocation BuiltInLootTables::WITHER_BOSS(L"minecraft", L"entities/wither_boss");
 ResourceLocation BuiltInLootTables::WITHER_SKELETON(L"minecraft", L"entities/wither_skeleton");
@@ -994,6 +1022,481 @@ void BuiltInLootTables::staticLootTable_VILLAGE_TWO_ROOM_HOUSE()
     lootTables.insert(std::make_pair(&VILLAGE_TWO_ROOM_HOUSE, new LootTable(pools)));
 }
 
+void BuiltInLootTables::staticLootTable_PILLAGER_OUTPOST()
+{
+    if (Items::crossbow == NULL)
+        return;
+    std::vector<LootPool*>* pools = new std::vector<LootPool*>;
+    std::vector<LootPoolEntry*>* entries = new std::vector<LootPoolEntry*>;
+    entries->push_back(new LootItem(Items::crossbow, 1, 0, NULL, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(0, 1), RandomValueBounds(0), NULL));
+    entries = new std::vector<LootPoolEntry*>;
+    std::vector<LootItemFunction*>* functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(3, 5)));
+    entries->push_back(new LootItem(Items::wheat, 7, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(2, 5)));
+    entries->push_back(new LootItem(Items::potato, 5, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(3, 5)));
+    entries->push_back(new LootItem(Items::carrot, 5, 0, functions, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(2, 3), RandomValueBounds(0), NULL));
+    entries = new std::vector<LootPoolEntry*>;
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemDataFunction(NULL, RandomValueBounds(1)));
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(2, 3)));
+    entries->push_back(new LootItem(Item::byBlock(Blocks::log2), 1, 0, functions, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(1, 3), RandomValueBounds(0), NULL));
+    entries = new std::vector<LootPoolEntry*>;
+    entries->push_back(new LootItem(Items::experienceBottle, 7, 0, NULL, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 6)));
+    entries->push_back(new LootItem(Items::string, 4, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(2, 7)));
+    entries->push_back(new LootItem(Items::arrow, 4, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    entries->push_back(new LootItem(Item::byBlock(Blocks::tripwire_hook), 3, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    entries->push_back(new LootItem(Items::ironIngot, 3, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new EnchantRandomlyFunction(NULL, std::vector<Enchantment*>()));
+    entries->push_back(new LootItem(Items::book, 1, 0, functions, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(2, 3), RandomValueBounds(0), NULL));
+    lootTables.insert(std::make_pair(&PILLAGER_OUTPOST, new LootTable(pools)));
+}
+
+void BuiltInLootTables::staticLootTable_VILLAGE_ARMORER()
+{
+    std::vector<LootPool*>* pools = new std::vector<LootPool*>;
+    std::vector<LootPoolEntry*>* entries = new std::vector<LootPoolEntry*>;
+    std::vector<LootItemFunction*>* functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    entries->push_back(new LootItem(Items::ironIngot, 2, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 4)));
+    entries->push_back(new LootItem(Items::bread, 4, 0, functions, NULL, NULL));
+    entries->push_back(new LootItem(Items::ironHelmet, 1, 0, NULL, NULL, NULL));
+    entries->push_back(new LootItem(Items::emerald, 1, 0, NULL, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(1, 5), RandomValueBounds(0), NULL));
+    lootTables.insert(std::make_pair(&VILLAGE_ARMORER, new LootTable(pools)));
+}
+
+void BuiltInLootTables::staticLootTable_VILLAGE_BUTCHER()
+{
+    std::vector<LootPool*>* pools = new std::vector<LootPool*>;
+    std::vector<LootPoolEntry*>* entries = new std::vector<LootPoolEntry*>;
+    entries->push_back(new LootItem(Items::emerald, 1, 0, NULL, NULL, NULL));
+    std::vector<LootItemFunction*>* functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    entries->push_back(new LootItem(Items::porkchop, 6, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    entries->push_back(new LootItem(Items::wheat, 6, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    entries->push_back(new LootItem(Items::beef, 6, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    entries->push_back(new LootItem(Items::mutton, 6, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    entries->push_back(new LootItem(Items::coal, 3, 0, functions, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(1, 5), RandomValueBounds(0), NULL));
+    lootTables.insert(std::make_pair(&VILLAGE_BUTCHER, new LootTable(pools)));
+}
+
+void BuiltInLootTables::staticLootTable_VILLAGE_CARTOGRAPHER()
+{
+    std::vector<LootPool*>* pools = new std::vector<LootPool*>;
+    std::vector<LootPoolEntry*>* entries = new std::vector<LootPoolEntry*>;
+    std::vector<LootItemFunction*>* functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    entries->push_back(new LootItem(Items::map, 10, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 5)));
+    entries->push_back(new LootItem(Items::paper, 15, 0, functions, NULL, NULL));
+    entries->push_back(new LootItem(Items::compass, 5, 0, NULL, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 4)));
+    entries->push_back(new LootItem(Items::bread, 15, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 2)));
+    functions->push_back(new SetItemDataFunction(NULL, RandomValueBounds(0)));
+    entries->push_back(new LootItem(Item::byBlock(Blocks::sapling), 5, 0, functions, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(1, 5), RandomValueBounds(0), NULL));
+    lootTables.insert(std::make_pair(&VILLAGE_CARTOGRAPHER, new LootTable(pools)));
+}
+
+void BuiltInLootTables::staticLootTable_VILLAGE_DESERT_HOUSE()
+{
+    std::vector<LootPool*>* pools = new std::vector<LootPool*>;
+    std::vector<LootPoolEntry*>* entries = new std::vector<LootPoolEntry*>;
+    entries->push_back(new LootItem(Items::clayBall, 1, 0, NULL, NULL, NULL));
+    std::vector<LootItemFunction*>* functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemDataFunction(NULL, RandomValueBounds(2)));
+    entries->push_back(new LootItem(Items::dye, 1, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 4)));
+    entries->push_back(new LootItem(Item::byBlock(Blocks::cactus), 10, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 7)));
+    entries->push_back(new LootItem(Items::wheat, 10, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 4)));
+    entries->push_back(new LootItem(Items::bread, 10, 0, functions, NULL, NULL));
+    entries->push_back(new LootItem(Items::book, 1, 0, NULL, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    entries->push_back(new LootItem(Item::byBlock(Blocks::deadbush), 2, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    entries->push_back(new LootItem(Items::emerald, 1, 0, functions, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(3, 8), RandomValueBounds(0), NULL));
+    lootTables.insert(std::make_pair(&VILLAGE_DESERT_HOUSE, new LootTable(pools)));
+}
+
+void BuiltInLootTables::staticLootTable_VILLAGE_FLETCHER()
+{
+    std::vector<LootPool*>* pools = new std::vector<LootPool*>;
+    std::vector<LootPoolEntry*>* entries = new std::vector<LootPoolEntry*>;
+    entries->push_back(new LootItem(Items::emerald, 1, 0, NULL, NULL, NULL));
+    std::vector<LootItemFunction*>* functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    entries->push_back(new LootItem(Items::arrow, 2, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    entries->push_back(new LootItem(Items::feather, 6, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    entries->push_back(new LootItem(Items::egg, 2, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    entries->push_back(new LootItem(Items::flint, 6, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    entries->push_back(new LootItem(Items::stick, 6, 0, functions, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(1, 5), RandomValueBounds(0), NULL));
+    lootTables.insert(std::make_pair(&VILLAGE_FLETCHER, new LootTable(pools)));
+}
+
+void BuiltInLootTables::staticLootTable_VILLAGE_MASON()
+{
+    if (Blocks::smooth_stone == NULL)
+        return;
+    std::vector<LootPool*>* pools = new std::vector<LootPool*>;
+    std::vector<LootPoolEntry*>* entries = new std::vector<LootPoolEntry*>;
+    std::vector<LootItemFunction*>* functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    entries->push_back(new LootItem(Items::clayBall, 1, 0, functions, NULL, NULL));
+    entries->push_back(new LootItem(Items::flowerPot, 1, 0, NULL, NULL, NULL));
+    entries->push_back(new LootItem(Item::byBlock(Blocks::stone), 2, 0, NULL, NULL, NULL));
+    entries->push_back(new LootItem(Item::byBlock(Blocks::stonebrick), 2, 0, NULL, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 4)));
+    entries->push_back(new LootItem(Items::bread, 4, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemDataFunction(NULL, RandomValueBounds(11)));
+    entries->push_back(new LootItem(Items::dye, 1, 0, functions, NULL, NULL));
+    entries->push_back(new LootItem(Item::byBlock(Blocks::smooth_stone), 1, 0, NULL, NULL, NULL));
+    entries->push_back(new LootItem(Items::emerald, 1, 0, NULL, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(1, 5), RandomValueBounds(0), NULL));
+    lootTables.insert(std::make_pair(&VILLAGE_MASON, new LootTable(pools)));
+}
+
+void BuiltInLootTables::staticLootTable_VILLAGE_PLAINS_HOUSE()
+{
+    std::vector<LootPool*>* pools = new std::vector<LootPool*>;
+    std::vector<LootPoolEntry*>* entries = new std::vector<LootPoolEntry*>;
+    std::vector<LootItemFunction*>* functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    entries->push_back(new LootItem(Items::goldNugget, 1, 0, functions, NULL, NULL));
+    entries->push_back(new LootItem(Item::byBlock(Blocks::yellow_flower), 2, 0, NULL, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemDataFunction(NULL, RandomValueBounds(0)));
+    entries->push_back(new LootItem(Item::byBlock(Blocks::red_flower), 1, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 7)));
+    entries->push_back(new LootItem(Items::potato, 10, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 4)));
+    entries->push_back(new LootItem(Items::bread, 10, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 5)));
+    entries->push_back(new LootItem(Items::apple, 10, 0, functions, NULL, NULL));
+    entries->push_back(new LootItem(Items::book, 1, 0, NULL, NULL, NULL));
+    entries->push_back(new LootItem(Items::feather, 1, 0, NULL, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 4)));
+    entries->push_back(new LootItem(Items::emerald, 2, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 2)));
+    functions->push_back(new SetItemDataFunction(NULL, RandomValueBounds(0)));
+    entries->push_back(new LootItem(Item::byBlock(Blocks::sapling), 5, 0, functions, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(3, 8), RandomValueBounds(0), NULL));
+    lootTables.insert(std::make_pair(&VILLAGE_PLAINS_HOUSE, new LootTable(pools)));
+}
+
+void BuiltInLootTables::staticLootTable_VILLAGE_SAVANNA_HOUSE()
+{
+    std::vector<LootPool*>* pools = new std::vector<LootPool*>;
+    std::vector<LootPoolEntry*>* entries = new std::vector<LootPoolEntry*>;
+    std::vector<LootItemFunction*>* functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    entries->push_back(new LootItem(Items::goldNugget, 1, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemDataFunction(NULL, RandomValueBounds(1)));
+    entries->push_back(new LootItem(Item::byBlock(Blocks::tallgrass), 5, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemDataFunction(NULL, RandomValueBounds(2)));
+    entries->push_back(new LootItem(Item::byBlock(Blocks::double_plant), 5, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 4)));
+    entries->push_back(new LootItem(Items::bread, 10, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 5)));
+    entries->push_back(new LootItem(Items::wheatSeeds, 10, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 4)));
+    entries->push_back(new LootItem(Items::emerald, 2, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 2)));
+    functions->push_back(new SetItemDataFunction(NULL, RandomValueBounds(4)));
+    entries->push_back(new LootItem(Item::byBlock(Blocks::sapling), 10, 0, functions, NULL, NULL));
+    entries->push_back(new LootItem(Items::saddle, 1, 0, NULL, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 2)));
+    entries->push_back(new LootItem(Item::byBlock(Blocks::torch), 1, 0, functions, NULL, NULL));
+    entries->push_back(new LootItem(Items::bucket, 1, 0, NULL, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(3, 8), RandomValueBounds(0), NULL));
+    lootTables.insert(std::make_pair(&VILLAGE_SAVANNA_HOUSE, new LootTable(pools)));
+}
+
+void BuiltInLootTables::staticLootTable_VILLAGE_SHEPHERD()
+{
+    std::vector<LootPool*>* pools = new std::vector<LootPool*>;
+    std::vector<LootPoolEntry*>* entries = new std::vector<LootPoolEntry*>;
+    std::vector<LootItemFunction*>* functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 8)));
+    functions->push_back(new SetItemDataFunction(NULL, RandomValueBounds(0)));
+    entries->push_back(new LootItem(Item::byBlock(Blocks::wool), 6, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    functions->push_back(new SetItemDataFunction(NULL, RandomValueBounds(15)));
+    entries->push_back(new LootItem(Item::byBlock(Blocks::wool), 3, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    functions->push_back(new SetItemDataFunction(NULL, RandomValueBounds(7)));
+    entries->push_back(new LootItem(Item::byBlock(Blocks::wool), 2, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    functions->push_back(new SetItemDataFunction(NULL, RandomValueBounds(12)));
+    entries->push_back(new LootItem(Item::byBlock(Blocks::wool), 2, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    functions->push_back(new SetItemDataFunction(NULL, RandomValueBounds(8)));
+    entries->push_back(new LootItem(Item::byBlock(Blocks::wool), 2, 0, functions, NULL, NULL));
+    entries->push_back(new LootItem(Items::emerald, 1, 0, NULL, NULL, NULL));
+    entries->push_back(new LootItem(Items::shears, 1, 0, NULL, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 6)));
+    entries->push_back(new LootItem(Items::wheat, 6, 0, functions, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(1, 5), RandomValueBounds(0), NULL));
+    lootTables.insert(std::make_pair(&VILLAGE_SHEPHERD, new LootTable(pools)));
+}
+
+void BuiltInLootTables::staticLootTable_VILLAGE_SNOWY_HOUSE()
+{
+    std::vector<LootPool*>* pools = new std::vector<LootPool*>;
+    std::vector<LootPoolEntry*>* entries = new std::vector<LootPoolEntry*>;
+    entries->push_back(new LootItem(Item::byBlock(Blocks::blue_ice), 1, 0, NULL, NULL, NULL));
+    entries->push_back(new LootItem(Item::byBlock(Blocks::snow), 4, 0, NULL, NULL, NULL));
+    std::vector<LootItemFunction*>* functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 7)));
+    entries->push_back(new LootItem(Items::potato, 10, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 4)));
+    entries->push_back(new LootItem(Items::bread, 10, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 5)));
+    entries->push_back(new LootItem(Items::beetrootSeeds, 10, 0, functions, NULL, NULL));
+    entries->push_back(new LootItem(Items::beetrootSoup, 1, 0, NULL, NULL, NULL));
+    entries->push_back(new LootItem(Item::byBlock(Blocks::furnace), 1, 0, NULL, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 4)));
+    entries->push_back(new LootItem(Items::emerald, 1, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 7)));
+    entries->push_back(new LootItem(Items::snowball, 10, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 4)));
+    entries->push_back(new LootItem(Items::coal, 5, 0, functions, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(3, 8), RandomValueBounds(0), NULL));
+    lootTables.insert(std::make_pair(&VILLAGE_SNOWY_HOUSE, new LootTable(pools)));
+}
+
+void BuiltInLootTables::staticLootTable_VILLAGE_TAIGA_HOUSE()
+{
+    if (Items::darkOakSign == NULL)
+        return;
+    std::vector<LootPool*>* pools = new std::vector<LootPool*>;
+    std::vector<LootPoolEntry*>* entries = new std::vector<LootPoolEntry*>;
+    std::vector<LootItemFunction*>* functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 5)));
+    entries->push_back(new LootItem(Items::ironNugget, 1, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemDataFunction(NULL, RandomValueBounds(2)));
+    entries->push_back(new LootItem(Item::byBlock(Blocks::tallgrass), 2, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemDataFunction(NULL, RandomValueBounds(3)));
+    entries->push_back(new LootItem(Item::byBlock(Blocks::double_plant), 2, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 7)));
+    entries->push_back(new LootItem(Items::potato, 10, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 4)));
+    entries->push_back(new LootItem(Items::bread, 10, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 5)));
+    entries->push_back(new LootItem(Items::pumpkinSeeds, 5, 0, functions, NULL, NULL));
+    entries->push_back(new LootItem(Items::pumpkinPie, 1, 0, NULL, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 4)));
+    entries->push_back(new LootItem(Items::emerald, 2, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 5)));
+    functions->push_back(new SetItemDataFunction(NULL, RandomValueBounds(1)));
+    entries->push_back(new LootItem(Item::byBlock(Blocks::sapling), 5, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemDataFunction(NULL, RandomValueBounds(1)));
+    entries->push_back(new LootItem(Items::darkOakSign, 1, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 5)));
+    functions->push_back(new SetItemDataFunction(NULL, RandomValueBounds(1)));
+    entries->push_back(new LootItem(Item::byBlock(Blocks::log), 10, 0, functions, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(3, 8), RandomValueBounds(0), NULL));
+    lootTables.insert(std::make_pair(&VILLAGE_TAIGA_HOUSE, new LootTable(pools)));
+}
+
+void BuiltInLootTables::staticLootTable_VILLAGE_TANNERY()
+{
+    std::vector<LootPool*>* pools = new std::vector<LootPool*>;
+    std::vector<LootPoolEntry*>* entries = new std::vector<LootPoolEntry*>;
+    std::vector<LootItemFunction*>* functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    entries->push_back(new LootItem(Items::leather, 1, 0, functions, NULL, NULL));
+    entries->push_back(new LootItem(Items::leatherChestplate, 2, 0, NULL, NULL, NULL));
+    entries->push_back(new LootItem(Items::leatherBoots, 2, 0, NULL, NULL, NULL));
+    entries->push_back(new LootItem(Items::leatherHelmet, 2, 0, NULL, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 4)));
+    entries->push_back(new LootItem(Items::bread, 5, 0, functions, NULL, NULL));
+    entries->push_back(new LootItem(Items::leatherLeggings, 2, 0, NULL, NULL, NULL));
+    entries->push_back(new LootItem(Items::saddle, 1, 0, NULL, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 4)));
+    entries->push_back(new LootItem(Items::emerald, 1, 0, functions, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(1, 5), RandomValueBounds(0), NULL));
+    lootTables.insert(std::make_pair(&VILLAGE_TANNERY, new LootTable(pools)));
+}
+
+void BuiltInLootTables::staticLootTable_VILLAGE_TEMPLE()
+{
+    std::vector<LootPool*>* pools = new std::vector<LootPool*>;
+    std::vector<LootPoolEntry*>* entries = new std::vector<LootPoolEntry*>;
+    std::vector<LootItemFunction*>* functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 4)));
+    entries->push_back(new LootItem(Items::redstone, 2, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 4)));
+    entries->push_back(new LootItem(Items::bread, 7, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 4)));
+    entries->push_back(new LootItem(Items::rottenFlesh, 7, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 4)));
+    functions->push_back(new SetItemDataFunction(NULL, RandomValueBounds(4)));
+    entries->push_back(new LootItem(Items::dye, 1, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 4)));
+    entries->push_back(new LootItem(Items::goldIngot, 1, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 4)));
+    entries->push_back(new LootItem(Items::emerald, 1, 0, functions, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(3, 8), RandomValueBounds(0), NULL));
+    lootTables.insert(std::make_pair(&VILLAGE_TEMPLE, new LootTable(pools)));
+}
+
+void BuiltInLootTables::staticLootTable_VILLAGE_TOOLSMITH()
+{
+    std::vector<LootPool*>* pools = new std::vector<LootPool*>;
+    std::vector<LootPoolEntry*>* entries = new std::vector<LootPoolEntry*>;
+    std::vector<LootItemFunction*>* functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    entries->push_back(new LootItem(Items::diamond, 1, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 5)));
+    entries->push_back(new LootItem(Items::ironIngot, 5, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    entries->push_back(new LootItem(Items::goldIngot, 1, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    entries->push_back(new LootItem(Items::bread, 15, 0, functions, NULL, NULL));
+    entries->push_back(new LootItem(Items::ironPickaxe, 5, 0, NULL, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    entries->push_back(new LootItem(Items::coal, 1, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    entries->push_back(new LootItem(Items::stick, 20, 0, functions, NULL, NULL));
+    entries->push_back(new LootItem(Items::ironShovel, 5, 0, NULL, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(3, 8), RandomValueBounds(0), NULL));
+    lootTables.insert(std::make_pair(&VILLAGE_TOOLSMITH, new LootTable(pools)));
+}
+
+void BuiltInLootTables::staticLootTable_VILLAGE_WEAPONSMITH()
+{
+    std::vector<LootPool*>* pools = new std::vector<LootPool*>;
+    std::vector<LootPoolEntry*>* entries = new std::vector<LootPoolEntry*>;
+    std::vector<LootItemFunction*>* functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    entries->push_back(new LootItem(Items::diamond, 3, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 5)));
+    entries->push_back(new LootItem(Items::ironIngot, 10, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    entries->push_back(new LootItem(Items::goldIngot, 5, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    entries->push_back(new LootItem(Items::bread, 15, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(1, 3)));
+    entries->push_back(new LootItem(Items::apple, 15, 0, functions, NULL, NULL));
+    entries->push_back(new LootItem(Items::ironPickaxe, 5, 0, NULL, NULL, NULL));
+    entries->push_back(new LootItem(Items::ironSword, 5, 0, NULL, NULL, NULL));
+    entries->push_back(new LootItem(Items::ironChestplate, 5, 0, NULL, NULL, NULL));
+    entries->push_back(new LootItem(Items::ironHelmet, 5, 0, NULL, NULL, NULL));
+    entries->push_back(new LootItem(Items::ironLeggings, 5, 0, NULL, NULL, NULL));
+    entries->push_back(new LootItem(Items::ironBoots, 5, 0, NULL, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(3, 7)));
+    entries->push_back(new LootItem(Item::byBlock(Blocks::obsidian), 5, 0, functions, NULL, NULL));
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(3, 7)));
+    functions->push_back(new SetItemDataFunction(NULL, RandomValueBounds(0)));
+    entries->push_back(new LootItem(Item::byBlock(Blocks::sapling), 5, 0, functions, NULL, NULL));
+    entries->push_back(new LootItem(Items::saddle, 3, 0, NULL, NULL, NULL));
+    entries->push_back(new LootItem(Items::ironHorseArmor, 1, 0, NULL, NULL, NULL));
+    entries->push_back(new LootItem(Items::goldenHorseArmor, 1, 0, NULL, NULL, NULL));
+    entries->push_back(new LootItem(Items::diamondHorseArmor, 1, 0, NULL, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(3, 8), RandomValueBounds(0), NULL));
+    lootTables.insert(std::make_pair(&VILLAGE_WEAPONSMITH, new LootTable(pools)));
+}
+
 void BuiltInLootTables::staticLootTable_WOODLAND_MANSION()
 {
     std::vector<LootPool*>* pools = new std::vector<LootPool*>;
@@ -1727,6 +2230,167 @@ void BuiltInLootTables::staticLootTable_OCELOT()
     lootTables.insert(std::make_pair(&OCELOT, LootTable::EMPTY_LOOT_TABLE));
 }
 
+void BuiltInLootTables::staticLootTable_CAT()
+{
+    std::vector<LootPool*>* pools = new std::vector<LootPool*>;
+    std::vector<LootPoolEntry*>* entries = new std::vector<LootPoolEntry*>;
+    std::vector<LootItemFunction*>* functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(0, 2)));
+    entries->push_back(new LootItem(Items::string, 1, 0, functions, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(1), RandomValueBounds(0), NULL));
+    lootTables.insert(std::make_pair(&CAT, new LootTable(pools)));
+}
+
+void BuiltInLootTables::staticLootTable_PANDA()
+{
+    if (Items::bamboo == NULL)
+        return;
+    std::vector<LootPool*>* pools = new std::vector<LootPool*>;
+    std::vector<LootPoolEntry*>* entries = new std::vector<LootPoolEntry*>;
+    std::vector<LootItemFunction*>* functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(0, 2)));
+    functions->push_back(new LootingEnchantFunction(NULL, RandomValueBounds(0, 1), 0));
+    entries->push_back(new LootItem(Items::bamboo, 1, 0, functions, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(1), RandomValueBounds(0), NULL));
+    lootTables.insert(std::make_pair(&PANDA, new LootTable(pools)));
+}
+
+void BuiltInLootTables::staticLootTable_PANDA_SNEEZE()
+{
+    std::vector<LootPool*>* pools = new std::vector<LootPool*>;
+    std::vector<LootPoolEntry*>* entries = new std::vector<LootPoolEntry*>;
+    entries->push_back(new LootItem(Items::slimeBall, 1, 0, NULL, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(1), RandomValueBounds(0), NULL));
+    lootTables.insert(std::make_pair(&PANDA_SNEEZE, new LootTable(pools)));
+}
+
+void BuiltInLootTables::staticLootTable_PILLAGER()
+{
+    std::vector<LootPool*>* pools = new std::vector<LootPool*>;
+    std::vector<LootPoolEntry*>* entries = new std::vector<LootPoolEntry*>;
+    std::vector<LootItemFunction*>* functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(0, 2)));
+    functions->push_back(new LootingEnchantFunction(NULL, RandomValueBounds(0, 1), 0));
+    entries->push_back(new LootItem(Items::arrow, 1, 0, functions, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(1), RandomValueBounds(0), NULL));
+    lootTables.insert(std::make_pair(&PILLAGER, new LootTable(pools)));
+}
+
+static LootPool* pillagerCrossbowPool()
+{
+    std::vector<LootPoolEntry*>* entries = new std::vector<LootPoolEntry*>;
+    std::vector<LootItemFunction*>* functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new LootingEnchantFunction(NULL, RandomValueBounds(0, 1), 0));
+    functions->push_back(new EnchantRandomEquipmentFunction(NULL, 0.1f));
+    entries->push_back(new LootItem(Items::crossbow, 1, 0, functions, NULL, NULL));
+    return new LootPool(entries, NULL, RandomValueBounds(1), RandomValueBounds(0), NULL);
+}
+
+void BuiltInLootTables::staticLootTable_PILLAGER_GEAR()
+{
+    if (Items::crossbow == NULL)
+        return;
+    std::vector<LootPool*>* pools = new std::vector<LootPool*>;
+    pools->push_back(pillagerCrossbowPool());
+    lootTables.insert(std::make_pair(&PILLAGER_GEAR, new LootTable(pools)));
+}
+
+void BuiltInLootTables::staticLootTable_PILLAGER_CAPTAIN_EQUIPMENT()
+{
+    if (Items::crossbow == NULL)
+        return;
+    std::vector<LootPool*>* pools = new std::vector<LootPool*>;
+    std::vector<LootPoolEntry*>* entries = new std::vector<LootPoolEntry*>;
+    std::vector<LootItemFunction*>* functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetBannerDetailsFunction(NULL, 1));
+    entries->push_back(new LootItem(Items::banner, 1, 0, functions, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(1), RandomValueBounds(0), NULL));
+    pools->push_back(pillagerCrossbowPool());
+    lootTables.insert(std::make_pair(&PILLAGER_CAPTAIN_EQUIPMENT, new LootTable(pools)));
+}
+
+void BuiltInLootTables::staticLootTable_CAT_GIFT()
+{
+    std::vector<LootPool*>* pools = new std::vector<LootPool*>;
+    std::vector<LootPoolEntry*>* entries = new std::vector<LootPoolEntry*>;
+    entries->push_back(new LootItem(Items::rabbitHide, 10, 0, NULL, NULL, NULL));
+    entries->push_back(new LootItem(Items::rabbitFoot, 10, 0, NULL, NULL, NULL));
+    entries->push_back(new LootItem(Items::chicken, 10, 0, NULL, NULL, NULL));
+    entries->push_back(new LootItem(Items::feather, 10, 0, NULL, NULL, NULL));
+    entries->push_back(new LootItem(Items::rottenFlesh, 10, 0, NULL, NULL, NULL));
+    entries->push_back(new LootItem(Items::string, 10, 0, NULL, NULL, NULL));
+    entries->push_back(new LootItem(Items::phantomMembrane, 2, 0, NULL, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(1), RandomValueBounds(0), NULL));
+    lootTables.insert(std::make_pair(&CAT_GIFT, new LootTable(pools)));
+}
+
+void BuiltInLootTables::staticLootTable_PILLAGER_RAID()
+{
+    std::vector<LootPool*>* pools = new std::vector<LootPool*>;
+    std::vector<LootPoolEntry*>* entries = new std::vector<LootPoolEntry*>;
+    entries->push_back(new LootTableReference(PILLAGER, 1, 0, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(1), RandomValueBounds(0), NULL));
+    entries = new std::vector<LootPoolEntry*>;
+    entries->push_back(new LootTableReference(RAIDER_DROPS, 1, 0, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(1), RandomValueBounds(0), NULL));
+    lootTables.insert(std::make_pair(&PILLAGER_RAID, new LootTable(pools)));
+}
+
+static LootItem* raiderDropsGear(Item* item)
+{
+    std::vector<LootItemFunction*>* functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new EnchantRandomEquipmentFunction(NULL, 0.5f));
+    functions->push_back(new SetItemDamageFunction(NULL, RandomValueBounds(0.3f, 0.9f)));
+    return new LootItem(item, 10, 0, functions, NULL, NULL);
+}
+
+static LootItem* raiderDropsEmeralds(int weight, int min, int max)
+{
+    std::vector<LootItemFunction*>* functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetItemCountFunction(NULL, RandomValueBounds(min, max)));
+    functions->push_back(new LootingEnchantFunction(NULL, RandomValueBounds(0, 1), 0));
+    return new LootItem(Items::emerald, weight, 0, functions, NULL, NULL);
+}
+
+void BuiltInLootTables::staticLootTable_RAIDER_DROPS()
+{
+    std::vector<LootPool*>* pools = new std::vector<LootPool*>;
+    std::vector<LootPoolEntry*>* entries = new std::vector<LootPoolEntry*>;
+    entries->push_back(raiderDropsEmeralds(1, 0, 1));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(1), RandomValueBounds(0), NULL));
+
+    entries = new std::vector<LootPoolEntry*>;
+    entries->push_back(raiderDropsEmeralds(40, 0, 1));
+    entries->push_back(raiderDropsEmeralds(20, 2, 3));
+    entries->push_back(raiderDropsEmeralds(8, 4, 5));
+    std::vector<LootItemFunction*>* functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new EnchantWithLevelsFunction(NULL, RandomValueBounds(30), true));
+    entries->push_back(new LootItem(Items::book, 8, 0, functions, NULL, NULL));
+    entries->push_back(raiderDropsGear(Items::ironPickaxe));
+    entries->push_back(raiderDropsGear(Items::ironAxe));
+    entries->push_back(raiderDropsGear(Items::ironShovel));
+    entries->push_back(raiderDropsGear(Items::ironSword));
+    entries->push_back(raiderDropsGear(Items::ironHelmet));
+    entries->push_back(raiderDropsGear(Items::ironChestplate));
+    entries->push_back(raiderDropsGear(Items::ironLeggings));
+    entries->push_back(raiderDropsGear(Items::ironBoots));
+    std::vector<LootItemCondition*>* conditions = new std::vector<LootItemCondition*>;
+    conditions->push_back(new LootItemRandomDifficultyChanceCondition(0.0f, 0.65f, 0.65f, 0.8f));
+    pools->push_back(new LootPool(entries, conditions, RandomValueBounds(1), RandomValueBounds(0), NULL));
+    lootTables.insert(std::make_pair(&RAIDER_DROPS, new LootTable(pools)));
+}
+
+void BuiltInLootTables::staticLootTable_RAVAGER()
+{
+    std::vector<LootPool*>* pools = new std::vector<LootPool*>;
+    std::vector<LootPoolEntry*>* entries = new std::vector<LootPoolEntry*>;
+    entries->push_back(new LootItem(Items::saddle, 1, 0, NULL, NULL, NULL));
+    std::vector<LootItemCondition*>* conditions = new std::vector<LootItemCondition*>;
+    conditions->push_back(new LootItemKilledByPlayerCondition(false));
+    pools->push_back(new LootPool(entries, conditions, RandomValueBounds(1), RandomValueBounds(0), NULL));
+    lootTables.insert(std::make_pair(&RAVAGER, new LootTable(pools)));
+}
+
 void BuiltInLootTables::staticLootTable_PARROT()
 {
     std::vector<LootPool*>* pools = new std::vector<LootPool*>;
@@ -2153,6 +2817,37 @@ void BuiltInLootTables::staticLootTable_VINDICATOR_GEAR()
     lootTables.insert(std::make_pair(&VINDICATOR_GEAR, new LootTable(pools)));
 }
 
+void BuiltInLootTables::staticLootTable_VINDICATOR_CAPTAIN_EQUIPMENT()
+{
+    if (Items::crossbow == NULL)
+        return;
+    std::vector<LootPool*>* pools = new std::vector<LootPool*>;
+    std::vector<LootPoolEntry*>* entries = new std::vector<LootPoolEntry*>;
+    std::vector<LootItemFunction*>* functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new SetBannerDetailsFunction(NULL, 1));
+    entries->push_back(new LootItem(Items::banner, 1, 0, functions, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(1), RandomValueBounds(0), NULL));
+    entries = new std::vector<LootPoolEntry*>;
+    functions = new std::vector<LootItemFunction*>;
+    functions->push_back(new LootingEnchantFunction(NULL, RandomValueBounds(0, 1), 0));
+    functions->push_back(new EnchantRandomEquipmentFunction(NULL, 0.25f));
+    entries->push_back(new LootItem(Items::ironAxe, 1, 0, functions, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(1), RandomValueBounds(0), NULL));
+    lootTables.insert(std::make_pair(&VINDICATOR_CAPTAIN_EQUIPMENT, new LootTable(pools)));
+}
+
+void BuiltInLootTables::staticLootTable_VINDICATOR_RAID()
+{
+    std::vector<LootPool*>* pools = new std::vector<LootPool*>;
+    std::vector<LootPoolEntry*>* entries = new std::vector<LootPoolEntry*>;
+    entries->push_back(new LootTableReference(VINDICATION_ILLAGER, 1, 0, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(1), RandomValueBounds(0), NULL));
+    entries = new std::vector<LootPoolEntry*>;
+    entries->push_back(new LootTableReference(RAIDER_DROPS, 1, 0, NULL, NULL));
+    pools->push_back(new LootPool(entries, NULL, RandomValueBounds(1), RandomValueBounds(0), NULL));
+    lootTables.insert(std::make_pair(&VINDICATOR_RAID, new LootTable(pools)));
+}
+
 void BuiltInLootTables::staticLootTable_WITCH()
 {
     std::vector<LootPool*>* pools = new std::vector<LootPool*>;
@@ -2477,6 +3172,22 @@ void BuiltInLootTables::staticCtor()
     staticLootTable_UNDERWATER_RUIN_SMALL();
     staticLootTable_VILLAGE_BLACKSMITH();
     staticLootTable_VILLAGE_TWO_ROOM_HOUSE();
+    staticLootTable_PILLAGER_OUTPOST();
+    staticLootTable_VILLAGE_ARMORER();
+    staticLootTable_VILLAGE_BUTCHER();
+    staticLootTable_VILLAGE_CARTOGRAPHER();
+    staticLootTable_VILLAGE_DESERT_HOUSE();
+    staticLootTable_VILLAGE_FLETCHER();
+    staticLootTable_VILLAGE_MASON();
+    staticLootTable_VILLAGE_PLAINS_HOUSE();
+    staticLootTable_VILLAGE_SAVANNA_HOUSE();
+    staticLootTable_VILLAGE_SHEPHERD();
+    staticLootTable_VILLAGE_SNOWY_HOUSE();
+    staticLootTable_VILLAGE_TAIGA_HOUSE();
+    staticLootTable_VILLAGE_TANNERY();
+    staticLootTable_VILLAGE_TEMPLE();
+    staticLootTable_VILLAGE_TOOLSMITH();
+    staticLootTable_VILLAGE_WEAPONSMITH();
     staticLootTable_WOODLAND_MANSION();
     staticLootTable_ARMOR_SET_CHAIN();
     staticLootTable_ARMOR_SET_DIAMOND();
@@ -2516,6 +3227,16 @@ void BuiltInLootTables::staticCtor()
     staticLootTable_MULE();
     staticLootTable_MUSHROOM_COW();
     staticLootTable_OCELOT();
+    staticLootTable_CAT();
+    staticLootTable_CAT_GIFT();
+    staticLootTable_PANDA();
+    staticLootTable_PANDA_SNEEZE();
+    staticLootTable_PILLAGER();
+    staticLootTable_PILLAGER_GEAR();
+    staticLootTable_PILLAGER_CAPTAIN_EQUIPMENT();
+    staticLootTable_PILLAGER_RAID();
+    staticLootTable_RAIDER_DROPS();
+    staticLootTable_RAVAGER();
     staticLootTable_PARROT();
     staticLootTable_PHANTOM();
     staticLootTable_PIG();
@@ -2545,6 +3266,8 @@ void BuiltInLootTables::staticCtor()
     staticLootTable_VILLAGER();
     staticLootTable_VINDICATION_ILLAGER();
     staticLootTable_VINDICATOR_GEAR();
+    staticLootTable_VINDICATOR_CAPTAIN_EQUIPMENT();
+    staticLootTable_VINDICATOR_RAID();
     staticLootTable_WITCH();
     staticLootTable_WITHER_BOSS();
     staticLootTable_WITHER_SKELETON();

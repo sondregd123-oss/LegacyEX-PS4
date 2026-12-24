@@ -42,6 +42,9 @@ void CustomizableSourceSettings::Builder::setDefaults()
     lavaLakeChance = 80;
     useLavaOceans = false;
     useBuriedTreasure = true;
+#ifdef MINECRAFT_PC
+    usePillagerOutposts = true;
+#endif
     fixedBiome = -1;
     biomeSize = 4;
     riverSize = 4;
@@ -137,6 +140,9 @@ CustomizableSourceSettings::CustomizableSourceSettings(Builder* builder)
       lavaLakeChance(builder->lavaLakeChance),
       useLavaOceans(builder->useLavaOceans),
       useBuriedTreasure(builder->useBuriedTreasure),
+#ifdef MINECRAFT_PC
+      usePillagerOutposts(builder->usePillagerOutposts),
+#endif
       fixedBiome(builder->fixedBiome),
       biomeSize(builder->biomeSize),
       riverSize(builder->riverSize),

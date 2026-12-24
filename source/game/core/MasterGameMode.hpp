@@ -52,7 +52,12 @@ class Vec3;
 class MasterGameMode : public CommonMasterGameMode
 {
 public:
+#ifdef MINECRAFT_PC
+    static const int MAX_PLAYERS = 16;
+#else
     static const int MAX_PLAYERS = 8;
+#endif
+    static const int LARGE_MAP_MAX_PLAYERS = 8;
 
     enum ETimerID
     {
@@ -232,6 +237,11 @@ public:
     void StopAchievementExploit(const std::wstring& playerName);
     void OnKickReqested(int playerIndex, int reason);
     void OnStartSpectating(boost::shared_ptr<ServerPlayer> player);
+#ifdef MINECRAFT_PC
+    void PcPlayerLacksMap(boost::shared_ptr<ServerPlayer> player);
+    bool PcIsSittingOut(boost::shared_ptr<ServerPlayer> player);
+    void PcMakeSpectator(boost::shared_ptr<ServerPlayer> player);
+#endif
     void OnServerResume(long long suspendedTime);
     void PlayerFinishedLoadingLocally();
     static void ResetLobbyTimerAfterSuspend();
@@ -306,6 +316,9 @@ private:
     unsigned long long mPostRoundStartTime;
     boost::unordered_map<ETimerID, _TimerInfo> mTimers;
     unsigned int mTexturePackId;
+#ifdef MINECRAFT_PC
+    std::vector<std::wstring> mPcSittingOut;
+#endif
     EInternalGameModeState mState;
     bool mLobbyChestsPopulated;
     bool mPlayersInvulnerable;

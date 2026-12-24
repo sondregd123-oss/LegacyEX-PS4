@@ -131,6 +131,10 @@ public:
     unsigned int getControlChildFocus();
     void customDrawSlotControlFui(fuiRect* rect, int slot, not_null_ptr<ItemInstance> item, float partialTick,
                                   bool flat, bool drawDecorations, bool drawOverlay);
+#ifdef MINECRAFT_PC
+    void customDrawSlotControlFui(fuiRect* rect, int slot, not_null_ptr<ItemInstance> item, float partialTick,
+                                  bool flat, bool drawDecorations, bool drawOverlay, int struckCount);
+#endif
     void destroyMovie();
     void UpdateSceneControls();
     void removeControl(UIControl_Base* control, bool destroy);

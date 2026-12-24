@@ -3,14 +3,12 @@
 
 #include "game/client/render/Model.hpp"
 
-class ModelDefinition;
 class ModelPart;
 
 class ShieldModel : public Model
 {
 public:
-    ShieldModel(const ModelDefinition& modelDefinition);
-
+    ShieldModel();
 
     void render(bool useDisplayList);
 

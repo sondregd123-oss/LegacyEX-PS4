@@ -90,6 +90,9 @@ public:
     virtual void setData(int id, int value);
     virtual bool stillValid(boost::shared_ptr<Player> player) = 0;
     int backup(boost::shared_ptr<Inventory> inventory);
+#ifdef MINECRAFT_PC
+    short PcLastTransaction() { return m_transactionId; }
+#endif
     bool isSynched(boost::shared_ptr<Player> player);
     void setSynched(boost::shared_ptr<Player> player, bool value);
     static bool stackAsdAsd(not_null_ptr<ItemInstance> first, not_null_ptr<ItemInstance> second);
@@ -118,6 +121,9 @@ protected:
     bool m_uiQuickCraftActive;
     int m_uiQuickCraftRemaining;
     SlotSet m_uiQuickCraftSlots;
+#ifdef MINECRAFT_PC
+    int m_pcQuickCraftType;
+#endif
     PlayerSet m_synched;
 };
 

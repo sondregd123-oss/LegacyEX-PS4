@@ -10,6 +10,10 @@
 #include "game/item/Inventory.hpp"
 #include "game/item/Item.hpp"
 #include "game/item/ItemInstance.hpp"
+#include "game/core/BannerPattern.hpp"
+#include "game/data/CompoundTag.hpp"
+#include "game/data/ListTag.hpp"
+#include "game/item/ItemId.hpp"
 #include "game/item/Items.hpp"
 #include "game/item/Recipes.hpp"
 #include "game/item/SwordItem.hpp"
@@ -25,6 +29,9 @@
 #include "game/world/block/Blocks.hpp"
 #include "game/world/block/Material.hpp"
 #include "game/world/generation/Player.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 GameMode::GameMode() : mGameType(NULL)
 {
@@ -302,6 +309,10 @@ void GameMode::RemoveRecipeItemsFromInventory(Recipe::INGREDIENTS_REQUIRED& ingr
             int auxValue = ingredients.auxValues[ingredient];
             if (auxValue == 0 && item->getMaxDamage() > 0)
                 auxValue = -1;
+#ifdef MINECRAFT_PC
+            if (item->isBannerPatternItem())
+                continue;
+#endif
 
             CompoundTag* tag = ingredients.itemTags[ingredient];
             Item* consumedItem = NULL;
@@ -357,6 +368,23 @@ void GameMode::RemoveRecipeItemsFromInventory(Recipe::INGREDIENTS_REQUIRED& ingr
     RemoveRecipeItemsFromInventory(ingredients, inventory.get(), result, removeResult);
 }
 
+#ifdef MINECRAFT_PC
+static bool bannerHasPattern(not_null_ptr<ItemInstance> item, const BannerPattern* pattern)
+{
+    CompoundTag* tag = static_cast<CompoundTag*>(item->getTagElement(BlockItem::BLOCK_ENTITY_TAG));
+    if (tag == NULL || !tag->contains(BannerBlockEntity::TAG_PATTERNS))
+        return false;
+    ListTag* patterns = tag->getList(BannerBlockEntity::TAG_PATTERNS, Tag::TAG_COMPOUND);
+    for (int i = 0; i < patterns->size(); ++i)
+    {
+        CompoundTag* layer = patterns->getCompound(i);
+        if (BannerPattern::byHash(layer->getString(BannerBlockEntity::TAG_PATTERN)) == pattern)
+            return true;
+    }
+    return false;
+}
+#endif
+
 void GameMode::UpdateCraftAchievements(boost::shared_ptr<Player> player, not_null_ptr<ItemInstance> item, eAward award)
 {
     switch (Item::VALIDgetId(item->getItem()))
@@ -398,6 +426,12 @@ void GameMode::UpdateCraftAchievements(boost::shared_ptr<Player> player, not_nul
     case 0x2f:
         player->awardStat(GenericStats::bookcase(), GenericStats::param_bookcase());
         break;
+#ifdef MINECRAFT_PC
+    case ItemId::BANNER:
+        if (PcUpdate114Enabled() && bannerHasPattern(item, BannerPattern::MOJANG))
+            player->awardStat(GenericStats::fruitOnTheLoom(), GenericStats::param_noArgs());
+        break;
+#endif
     }
 
     if (award != eAward_ChangeOfSheets)
@@ -467,7 +501,14 @@ boost::shared_ptr<ItemInstance> GameMode::handleStackedCraftItem(std::vector<std
             result = required.recipe->assemble(crafting);
             if (result->getItem() == Items::banner)
             {
+#ifdef MINECRAFT_PC
+                if (category == Recipes::eRecipeCategory_Loom)
+                    result = BannerRecipes::mAddPatternRecipe->assembleLoom(crafting, required.recipe->mBaseItemType);
+                else
+                    result = BannerRecipes::mAddPatternRecipe->assemble(crafting);
+#else
                 result = BannerRecipes::mAddPatternRecipe->assemble(crafting);
+#endif
                 if (result->isEmpty())
                 {
                     result = BannerRecipes::mDuplicateRecipe->assemble(crafting);

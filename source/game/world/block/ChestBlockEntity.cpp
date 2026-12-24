@@ -1,4 +1,7 @@
 #include "game/world/block/ChestBlockEntity.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/network/ClientboundContainerOpenPacket.hpp"
 #include "game/core/EntityType.hpp"
 
@@ -134,7 +137,12 @@ void ChestBlockEntity::startOpen(boost::shared_ptr<Player> player)
 
 void ChestBlockEntity::stopOpen(boost::shared_ptr<Player> player)
 {
+#ifdef MINECRAFT_PC
+    bool isChest = PcUpdate114Enabled() || dynamic_cast<ChestBlock*>(getBlock()) != NULL;
+    if (!player->isSpectator() && isChest)
+#else
     if (!player->isSpectator() && dynamic_cast<ChestBlock*>(getBlock()) != NULL)
+#endif
     {
         --mOpenCount;
         mLevel->blockEvent(mPos, getBlock(), 1, mOpenCount);
@@ -378,6 +386,9 @@ void ChestBlockEntity::tick()
     float speed = 0.1f;
     if (mOpenCount > 0 && mOpen == 0.0f)
     {
+#ifdef MINECRAFT_PC
+        playOpenSound(mLevel);
+#else
         if (!mNorthNeighbour.lock() && !mWestNeighbour.lock())
         {
             double soundX = (double)x + 0.5;
@@ -394,6 +405,7 @@ void ChestBlockEntity::tick()
                               SoundSource::eSoundSource_Blocks, 0.2f, mLevel->mRandom->nextFloat() * 0.1f + 0.9f,
                               16.0f);
         }
+#endif
     }
 
     if ((mOpenCount == 0 && mOpen > 0.0f) || (mOpenCount > 0 && mOpen < 1.0f))
@@ -413,6 +425,9 @@ void ChestBlockEntity::tick()
         }
         if (mOpen < 0.5f && previous >= 0.5f)
         {
+#ifdef MINECRAFT_PC
+            playCloseSound(mLevel);
+#else
             if (!mNorthNeighbour.lock() && !mWestNeighbour.lock())
             {
                 double soundX = (double)x + 0.5;
@@ -429,6 +444,7 @@ void ChestBlockEntity::tick()
                                   SoundEvents::CHEST_CLOSE, SoundSource::eSoundSource_Blocks, 0.2f,
                                   mLevel->mRandom->nextFloat() * 0.1f + 0.9f, 16.0f);
             }
+#endif
         }
         if (mOpen < 0.0f)
         {
@@ -436,6 +452,36 @@ void ChestBlockEntity::tick()
         }
     }
 }
+
+#ifdef MINECRAFT_PC
+void ChestBlockEntity::playOpenSound(Level* level)
+{
+    if (mNorthNeighbour.lock() || mWestNeighbour.lock())
+        return;
+    double soundX = (double)mPos.x + 0.5;
+    double soundZ = (double)mPos.z + 0.5;
+    if (mSouthNeighbour.lock())
+        soundZ += 0.5;
+    if (mEastNeighbour.lock())
+        soundX += 0.5;
+    level->playSound(boost::shared_ptr<Player>(), soundX, (double)mPos.y + 0.5, soundZ, SoundEvents::CHEST_OPEN,
+                     SoundSource::eSoundSource_Blocks, 0.2f, level->mRandom->nextFloat() * 0.1f + 0.9f, 16.0f);
+}
+
+void ChestBlockEntity::playCloseSound(Level* level)
+{
+    if (mNorthNeighbour.lock() || mWestNeighbour.lock())
+        return;
+    double soundX = (double)mPos.x + 0.5;
+    double soundZ = (double)mPos.z + 0.5;
+    if (mSouthNeighbour.lock())
+        soundZ += 0.5;
+    if (mEastNeighbour.lock())
+        soundX += 0.5;
+    level->playSound(boost::shared_ptr<Player>(), soundX, (double)mPos.y + 0.5, soundZ, SoundEvents::CHEST_CLOSE,
+                     SoundSource::eSoundSource_Blocks, 0.2f, level->mRandom->nextFloat() * 0.1f + 0.9f, 16.0f);
+}
+#endif
 
 bool ChestBlockEntity::triggerEvent(int id, int param)
 {

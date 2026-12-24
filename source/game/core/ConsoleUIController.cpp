@@ -652,6 +652,16 @@ void ConsoleUIController::setupRenderPosition(C4JRender::eViewportType viewport)
     m_viewportPositionDirty = false;
     int x = 0;
     int y = 0;
+    getRenderPosition(viewport, x, y);
+    m_renderOffsetX = x;
+    m_renderOffsetY = y;
+    gFui->setOrigin((float)x, (float)y);
+}
+
+void ConsoleUIController::getRenderPosition(C4JRender::eViewportType viewport, int& x, int& y)
+{
+    x = 0;
+    y = 0;
     switch ((int)viewport)
     {
     case 1:
@@ -679,9 +689,6 @@ void ConsoleUIController::setupRenderPosition(C4JRender::eViewportType viewport)
         y = (int)(m_screenHeight * 0.5f);
         break;
     }
-    m_renderOffsetX = x;
-    m_renderOffsetY = y;
-    gFui->setOrigin((float)x, (float)y);
 }
 
 void ConsoleUIController::setupCustomDrawGameState()
@@ -2074,6 +2081,8 @@ void ConsoleUIController::PcHoverPointer(unsigned int playerId, int x, int y)
     case UIControl::eUIControlType_MultiList:
     {
         UIControl* panel = control->m_scene->GetMainPanel();
+        control->m_scene->updateViewportTouchOffset();
+        y -= m_touchOffsetY;
         int listY = panel == 0 ? y : y - (int)panel->getYPos();
         static_cast<UIControl_List*>(control)->PcHoverItem(listY);
         break;
@@ -2082,6 +2091,71 @@ void ConsoleUIController::PcHoverPointer(unsigned int playerId, int x, int y)
         break;
     }
     s_hovered = control;
+}
+
+bool ConsoleUIController::PcFocusedPoint(unsigned int playerId, int* x, int* y)
+{
+    if (m_touchHeld || m_rebuildingTouchBoxes || IsReloadingSkin() || !GetDRCEnabled())
+        return false;
+    UIScene* scene = m_groups[EUIGroup_Fullscreen]->getCurrentScene((int)playerId);
+    if (scene == 0)
+        scene = m_groups[(EUIGroup)(playerId < 4 ? playerId + EUIGroup_Player1 : EUIGroup_Player1)]
+                    ->getCurrentScene((int)playerId);
+    if (scene == 0)
+        return false;
+    EUIGroup group = scene->m_layer->m_group->m_group;
+    int layer = scene->m_layer->m_layerId;
+    int focus = scene->getControlFocus();
+    bool found = false;
+    EnterCriticalSection(&m_touchMutex);
+    std::vector<UIELEMENT*>& boxes = m_touchBoxes[group][layer][scene->getSceneType()];
+    for (size_t i = 0; i < boxes.size() && !found; i++)
+    {
+        UIELEMENT* box = boxes[i];
+        if (box == 0 || box->control == 0 || box->control->m_removed || !box->control->getVisible())
+            continue;
+        UIControl* control = box->control;
+        int type = control->m_controlType;
+        bool isList = type == UIControl::eUIControlType_ButtonList || type == UIControl::eUIControlType_CheckboxButtonList
+                      || type == UIControl::eUIControlType_LayerIconButtonList
+                      || type == UIControl::eUIControlType_LeftIconButtonList || type == UIControl::eUIControlType_MultiList;
+        if (control->m_controlId != focus && !(focus < 0 && isList))
+            continue;
+        *x = (box->left + box->right) / 2;
+        *y = (box->top + box->bottom) / 2;
+        found = true;
+        switch (control->m_controlType)
+        {
+        case UIControl::eUIControlType_ButtonList:
+        case UIControl::eUIControlType_CheckboxButtonList:
+        case UIControl::eUIControlType_LayerIconButtonList:
+        case UIControl::eUIControlType_LeftIconButtonList:
+        case UIControl::eUIControlType_MultiList:
+        {
+            float itemY = 0;
+            if (!((UIControl_List*)control)->PcActiveItemY(&itemY))
+            {
+                found = false;
+                break;
+            }
+            UIControl* panel = control->m_scene->GetMainPanel();
+            control->m_scene->updateViewportTouchOffset();
+            *y = (int)itemY + (panel == 0 ? 0 : (int)panel->getYPos()) + m_touchOffsetY;
+            break;
+        }
+        case UIControl::eUIControlType_Button:
+        case UIControl::eUIControlType_CheckBox:
+        case UIControl::eUIControlType_Slider:
+        case UIControl::eUIControlType_TextInput:
+        case UIControl::eUIControlType_TexturePackList:
+            break;
+        default:
+            found = false;
+            break;
+        }
+    }
+    LeaveCriticalSection(&m_touchMutex);
+    return found;
 }
 #endif
 
@@ -2120,6 +2194,20 @@ void ConsoleUIController::HandleTouchInput(unsigned int playerId, unsigned int a
         m_touchX = x;
         m_touchY = y;
     }
+
+#ifdef MINECRAFT_PC
+    if (m_touchPressElement != 0)
+    {
+        UIControl* pressedControl = m_touchPressElement->control;
+        if (pressedControl->m_controlType != UIControl::eUIControlType_Slider
+            && pressedControl->m_controlType != UIControl::eUIControlType_TexturePackList)
+        {
+            pressedControl->m_scene->updateViewportTouchOffset();
+            x -= m_touchOffsetX;
+            y -= m_touchOffsetY;
+        }
+    }
+#endif
 
     if (!repeat)
     {
@@ -2431,11 +2519,28 @@ void ConsoleUIController::TouchBoxAdd(UIControl* control, EUIGroup groupId, EUIL
     }
 }
 
+#ifdef MINECRAFT_PC
+const int UI_FOCUS_SOUNDS = 8;
+const unsigned long long UI_FOCUS_SOUND_MS = 450;
+#endif
+
 void ConsoleUIController::PlayUISFX(const SoundEvent* soundEvent)
 {
     unsigned long long now = System::processTimeInMilliSecs();
     if (!(now - m_lastUISFXTime < 10))
     {
+#ifdef MINECRAFT_PC
+        if (soundEvent == SoundEvents::UI_FOCUS)
+        {
+            static unsigned long long focusTimes[UI_FOCUS_SOUNDS];
+            static int focusNext = 0;
+            unsigned long long oldest = focusTimes[focusNext];
+            if (oldest != 0 && now - oldest < UI_FOCUS_SOUND_MS)
+                return;
+            focusTimes[focusNext] = now;
+            focusNext = (focusNext + 1) % UI_FOCUS_SOUNDS;
+        }
+#endif
         m_lastUISFXTime = now;
         if (soundEvent == SoundEvents::UI_PRESS)
             Minecraft::GetInstance()->mSoundEngine->playUI(soundEvent, 0.5f, 1.0f);

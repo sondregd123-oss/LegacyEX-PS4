@@ -12,6 +12,7 @@
 #include "game/core/HtmlString.hpp"
 #include "game/core/L10N.hpp"
 #include "game/core/Minecraft.hpp"
+#include "platform/wiiu/CProfile.hpp"
 #include "game/item/Inventory.hpp"
 #include "game/item/Item.hpp"
 #include "game/item/ItemInstance.hpp"
@@ -237,6 +238,7 @@ void UIScene_AbstractContainerMenu::handleDestroy()
 
 #ifdef MINECRAFT_PC
 bool PcInputMenuPointer(float* x, float* y);
+void PcInputPlaceMenuPointer(float x, float y);
 #endif
 
 void UIScene_AbstractContainerMenu::tick()
@@ -245,17 +247,32 @@ void UIScene_AbstractContainerMenu::tick()
 #ifdef MINECRAFT_PC
     float mouseX;
     float mouseY;
-    if (PcInputMenuPointer(&mouseX, &mouseY))
+    if (m_playerId == gProfile->GetPrimaryPad())
     {
         int renderWidth;
         int renderHeight;
         m_layer->getRenderDimensions(renderWidth, renderHeight);
         if (renderWidth == 1280 && renderHeight == 480)
             renderWidth = 640;
-        m_pointerPos.x = mouseX * static_cast<float>(m_stageWidth) / static_cast<float>(renderWidth)
-                         - m_mainPanel.getXPos() - m_pointerImageOffset.x;
-        m_pointerPos.y = mouseY * static_cast<float>(m_stageHeight) / static_cast<float>(renderHeight)
-                         - m_mainPanel.getYPos() - m_pointerImageOffset.y;
+        int viewX;
+        int viewY;
+        gConsoleUIController.getRenderPosition(m_layer->getViewport(), viewX, viewY);
+        FJ_FuiNode* document = m_movie->getRootNode()->getFuiNode();
+        const float offsetX = document->getX() + m_mainPanel.getXPos() + m_pointerImageOffset.x;
+        const float offsetY = document->getY() + m_mainPanel.getYPos() + m_pointerImageOffset.y;
+        const float scaleX = static_cast<float>(m_stageWidth) / static_cast<float>(renderWidth);
+        const float scaleY = static_cast<float>(m_stageHeight) / static_cast<float>(renderHeight);
+
+        PcInputPlaceMenuPointer((m_pointerPos.x + offsetX) / scaleX + static_cast<float>(viewX),
+                                (m_pointerPos.y + offsetY) / scaleY + static_cast<float>(viewY));
+
+        if (PcInputMenuPointer(&mouseX, &mouseY))
+        {
+            mouseX -= static_cast<float>(viewX);
+            mouseY -= static_cast<float>(viewY);
+            m_pointerPos.x = mouseX * scaleX - offsetX;
+            m_pointerPos.y = mouseY * scaleY - offsetY;
+        }
     }
 #endif
     onMouseTick();

@@ -4,7 +4,7 @@ DebugReadListener::~DebugReadListener()
 {
 }
 
-bool DebugReadListener::OnStatsReadComplete(LeaderboardManager::eStatsReturn eResult, int iUserIndex,
+bool DebugReadListener::OnStatsReadComplete(LeaderboardManager::eStatsReturn eResult, int iNumResults,
                                             LeaderboardManager::ReadView readView)
 {
     LeaderboardManager::printStats(readView);

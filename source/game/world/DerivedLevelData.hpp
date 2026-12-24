@@ -64,6 +64,14 @@ public:
     virtual int getHellScale();
     virtual void setModernEnd();
     virtual bool getModernEnd();
+#ifdef MINECRAFT_PC
+    virtual bool getNativeStructures() const;
+    virtual void setNativeStructures(bool nativeStructures);
+    virtual int getOldXZSize() const;
+    virtual int getOldNetherWidth() const;
+    virtual bool hasMoat(EWorldSize size) const;
+    virtual bool hadWorldSize(EWorldSize size) const;
+#endif
 
 private:
     LevelData* mLevelData;

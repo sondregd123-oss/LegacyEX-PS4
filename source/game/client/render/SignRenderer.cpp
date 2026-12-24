@@ -1,10 +1,12 @@
 #include "game/client/render/SignRenderer.hpp"
 
+#include "game/client/render/BlockEntityRenderDispatcher.hpp"
 #include "game/client/render/Font.hpp"
 #include "game/client/render/ModelDefinition.hpp"
 #include "game/client/render/ModelPartSkin.hpp"
 #include "game/client/render/Renderer.hpp"
 #include "game/client/render/Tesselator.hpp"
+#include "game/client/render/Textures.hpp"
 #include "game/core/BufferBuilder.hpp"
 #include "game/core/CMinecraftApp.hpp"
 #include "game/core/CConsoleMinecraftApp.hpp"
@@ -16,12 +18,37 @@
 #include "game/network/CGameNetworkManager.hpp"
 #include "game/util/ResourceLocation.hpp"
 #include "game/world/block/Blocks.hpp"
+#include "game/world/block/SignBlock.hpp"
 #include "game/world/block/SignBlockEntity.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/core/StringIds.hpp"
 #include "game/core/XLanguage.hpp"
 
-
 static ResourceLocation SIGN_LOCATION(TN_ITEM_SIGN);
+#ifdef MINECRAFT_PC
+static ResourceLocation SIGN_SPRUCE_LOCATION(std::wstring(L"item/sign_spruce"));
+static ResourceLocation SIGN_BIRCH_LOCATION(std::wstring(L"item/sign_birch"));
+static ResourceLocation SIGN_ACACIA_LOCATION(std::wstring(L"item/sign_acacia"));
+static ResourceLocation SIGN_JUNGLE_LOCATION(std::wstring(L"item/sign_jungle"));
+static ResourceLocation SIGN_DARK_OAK_LOCATION(std::wstring(L"item/sign_darkoak"));
+
+static ResourceLocation* getSignTexture(Block* block)
+{
+    if (block == Blocks::standing_sign_spruce || block == Blocks::wall_sign_spruce)
+        return &SIGN_SPRUCE_LOCATION;
+    if (block == Blocks::standing_sign_birch || block == Blocks::wall_sign_birch)
+        return &SIGN_BIRCH_LOCATION;
+    if (block == Blocks::standing_sign_acacia || block == Blocks::wall_sign_acacia)
+        return &SIGN_ACACIA_LOCATION;
+    if (block == Blocks::standing_sign_jungle || block == Blocks::wall_sign_jungle)
+        return &SIGN_JUNGLE_LOCATION;
+    if (block == Blocks::standing_sign_dark_oak || block == Blocks::wall_sign_dark_oak)
+        return &SIGN_DARK_OAK_LOCATION;
+    return &SIGN_LOCATION;
+}
+#endif
 
 SignRenderer::SignRenderer()
 {
@@ -58,7 +85,12 @@ void SignRenderer::render(boost::shared_ptr<BlockEntity> blockEntity, double x, 
     Block* block = sign->getBlock();
 
     GlStateManager::pushMatrix();
-    if (block == Blocks::standing_sign)
+#ifdef MINECRAFT_PC
+    bool standing = PcUpdate114Enabled() ? SignBlock::isStandingSign(block) : block == Blocks::standing_sign;
+#else
+    bool standing = block == Blocks::standing_sign;
+#endif
+    if (standing)
     {
         GlStateManager::translatef((float)x + 0.5f, (float)y + 0.5f, (float)z + 0.5f);
         GlStateManager::rotatef(-((float)(sign->getData() * 360) * 0.0625f), 0.0f, 1.0f, 0.0f);
@@ -91,7 +123,15 @@ void SignRenderer::render(boost::shared_ptr<BlockEntity> blockEntity, double x, 
     }
     else
     {
+#ifdef MINECRAFT_PC
+        ResourceLocation* texture = PcUpdate114Enabled() ? getSignTexture(block) : &SIGN_LOCATION;
+        if (texture == &SIGN_LOCATION)
+            bindTexture(&SIGN_LOCATION);
+        else if (mDispatcher->mTextures != NULL)
+            mDispatcher->mTextures->bindTexture(texture);
+#else
         bindTexture(&SIGN_LOCATION);
+#endif
     }
 
     GlStateManager::pushMatrix();

@@ -35,6 +35,11 @@ private:
     UIControl_Button m_confirmButton;
     UIControl_Label m_messageLabel;
     UIControl_TextInput m_lineInputs[4];
+#ifdef MINECRAFT_PC
+    UIControl m_signPictures[6];
+    int m_shownWoodType;
+    void updateSignPicture();
+#endif
 };
 
 #endif

@@ -9,9 +9,9 @@ public:
     enum
     {
 #ifdef MINECRAFT_PC
-        MAX_SESSION_PLAYERS = 25,
-        MAX_HUMAN_PLAYERS = 24,
-        MAX_MINI_GAME_PLAYERS = 8,
+        MAX_SESSION_PLAYERS = 65,
+        MAX_HUMAN_PLAYERS = 64,
+        MAX_MINI_GAME_PLAYERS = 16,
 #else
         MAX_SESSION_PLAYERS = 8,
 #endif
@@ -46,6 +46,7 @@ public:
     unsigned int m_customGameModeHostOptions;
 #ifdef MINECRAFT_PC
     unsigned char m_pcDedicated;
+    unsigned char m_pcMaxPlayers;
 #endif
 };
 

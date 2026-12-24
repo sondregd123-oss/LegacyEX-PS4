@@ -8,6 +8,7 @@
 
 #ifdef MINECRAFT_PC
 void PcMessageBoxConfirmTwice();
+void PcMessageBoxClose(int titleId);
 #endif
 
 class UIScene_MessageBox : public UIScene
@@ -27,6 +28,10 @@ public:
     virtual unsigned int getSubSceneType() const;
     virtual bool hidesLowerScenes();
     virtual bool blocksInput();
+#ifdef MINECRAFT_PC
+    int PcTitle() { return m_titleId; }
+    int PcPlayer() { return m_playerId; }
+#endif
 
 private:
     int (*m_callback)(void*, int, C4JStorage::EMessageResult);

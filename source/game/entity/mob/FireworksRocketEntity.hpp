@@ -21,6 +21,8 @@ public:
     FireworksRocketEntity(Level* level, const boost::shared_ptr<Player>& player,
                           const not_null_ptr<ItemInstance>& item);
     FireworksRocketEntity(Level* level, double x, double y, double z, not_null_ptr<ItemInstance> item);
+    FireworksRocketEntity(Level* level, double x, double y, double z, not_null_ptr<ItemInstance> item,
+                          bool shotAtAngle);
     FireworksRocketEntity(Level* level, const not_null_ptr<ItemInstance>& item,
                           const boost::shared_ptr<LivingEntity>& entity);
     explicit FireworksRocketEntity(Level* level);
@@ -53,6 +55,10 @@ public:
 
     static const EntityDataAccessor<not_null_ptr<ItemInstance> >* DATA_ITEM;
     static const EntityDataAccessor<int>* DATA_ATTACHED_TO_ENTITY;
+    static const EntityDataAccessor<bool>* DATA_SHOT_AT_ANGLE;
+
+    bool isShotAtAngle();
+    void shootFromCrossbow(boost::shared_ptr<Entity> shooter, float yRot, float inaccuracy);
 
 private:
     int mLife;

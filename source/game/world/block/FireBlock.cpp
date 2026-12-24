@@ -23,6 +23,9 @@
 #include "game/world/block/BooleanProperty.hpp"
 #include "game/world/block/IntegerProperty.hpp"
 #include "game/world/block/Blocks.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/world/block/MaterialColor.hpp"
 #include "game/world/block/PortalBlock.hpp"
 #include "game/world/block/TntBlock.hpp"
@@ -132,6 +135,19 @@ void FireBlock::staticCtor()
     static_cast<FireBlock*>(Blocks::fire)->setFlammable(Blocks::stripped_log_jungle, 5, 5);
     static_cast<FireBlock*>(Blocks::fire)->setFlammable(Blocks::stripped_log_acacia, 5, 5);
     static_cast<FireBlock*>(Blocks::fire)->setFlammable(Blocks::stripped_log_dark_oak, 5, 5);
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        static_cast<FireBlock*>(Blocks::fire)->setFlammable(Blocks::wood, 5, 5);
+        static_cast<FireBlock*>(Blocks::fire)->setFlammable(Blocks::scaffolding, 60, 20);
+        static_cast<FireBlock*>(Blocks::fire)->setFlammable(Blocks::bamboo, 5, 20);
+        static_cast<FireBlock*>(Blocks::fire)->setFlammable(Blocks::bamboo_sapling, 5, 20);
+        static_cast<FireBlock*>(Blocks::fire)->setFlammable(Blocks::composter, 5, 20);
+        static_cast<FireBlock*>(Blocks::fire)->setFlammable(Blocks::bell, 5, 20);
+        static_cast<FireBlock*>(Blocks::fire)->setFlammable(Blocks::sweet_berry_bush, 60, 100);
+        static_cast<FireBlock*>(Blocks::fire)->setFlammable(Blocks::campfire, 5, 20);
+    }
+#endif
 }
 
 const AABB* FireBlock::getClipAABB(const BlockState*, LevelSource*, const BlockPos&)

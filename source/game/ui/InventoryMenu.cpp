@@ -13,6 +13,7 @@
 #include "game/item/Inventory.hpp"
 #include "game/item/ItemInstance.hpp"
 #include "game/item/Items.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 #include "game/item/Recipes.hpp"
 #include "game/item/ResultContainer.hpp"
 #include "game/minigame/MiniGameDef.hpp"
@@ -104,7 +105,11 @@ void InventoryMenu::slotsChanged()
             {
                 Block* block = Block::byItem(ingredient->getItem());
                 const int blockId = Block::getId(block);
+#ifdef MINECRAFT_PC
+                if (ShulkerBoxBlock::isColoredShulkerBoxId(blockId))
+#else
                 if (blockId >= BlockId::WHITE_SHULKER_BOX && blockId <= BlockId::BLACK_SHULKER_BOX)
+#endif
                 {
                     craftColor = static_cast<ShulkerBoxBlock*>(block)->getDyeColor()->getBlockData();
                 }
@@ -348,6 +353,8 @@ bool InventoryMenu::OffhandSlot::mayPlace(not_null_ptr<ItemInstance> item)
         {
             return true;
         }
+        if (PcUpdate114Enabled() && (itemType == Items::fireworks || itemType == Items::shield))
+            return true;
     }
     return false;
 }

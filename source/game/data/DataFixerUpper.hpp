@@ -19,6 +19,7 @@ public:
     ~DataFixerUpper();
 
     CompoundTag* updateData(DataFixTypes::EDataFixTypes type, CompoundTag* tag);
+    CompoundTag* updateData(DataFixTypes::EDataFixTypes type, CompoundTag* tag, int defaultVersion);
     virtual CompoundTag* update(DataFixTypes::EDataFixTypes type, CompoundTag* tag, int version);
 
     void addWalker(DataFixTypes::EDataFixTypes type, DataWalker* walker);

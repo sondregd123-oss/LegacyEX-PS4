@@ -37,6 +37,9 @@ public:
     virtual ConsoleSaveFile* getSaveFile();
     virtual void flushSaveFile(bool bForce);
     virtual int getAuxValueForMap(PlayerUID uid, int dimension, int x, int z, int scale);
+#ifdef MINECRAFT_PC
+    virtual int getAuxValueForLockedMap(PlayerUID uid, int mapId, int* lockIndex);
+#endif
 };
 
 #endif

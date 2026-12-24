@@ -19,6 +19,7 @@ bool padKeyboard = false;
 std::vector<std::u16string> HISTORY;
 size_t HISTORY_INDEX = 0;
 std::u16string DRAFT;
+int SCROLL = 0;
 
 void Close()
 {
@@ -26,6 +27,7 @@ void Close()
         PcTextEntryEnd();
     CHAT_OPEN = false;
     padKeyboard = false;
+    SCROLL = 0;
     PcInputSetChatOpen(false);
 }
 
@@ -91,6 +93,7 @@ void PcChatTick(Minecraft* mc, int pad, bool gameActive)
                 PcTextKeyboardBegin();
             HISTORY_INDEX = HISTORY.size();
             DRAFT.clear();
+            SCROLL = 0;
             CHAT_OPEN = true;
             PcInputSetChatOpen(true);
         }
@@ -102,6 +105,9 @@ void PcChatTick(Minecraft* mc, int pad, bool gameActive)
         return;
     }
     BrowseHistory(PcTextEntryConsumeHistoryKey());
+    SCROLL += PcInputConsumeChatWheel();
+    if (SCROLL < 0)
+        SCROLL = 0;
     switch (PcTextEntryCurrentResult())
     {
     case ePcTextEntry_Accepted:
@@ -119,6 +125,15 @@ void PcChatTick(Minecraft* mc, int pad, bool gameActive)
 bool PcChatActive()
 {
     return CHAT_OPEN;
+}
+
+int PcChatScroll(int most)
+{
+    if (!CHAT_OPEN)
+        return 0;
+    if (SCROLL > most)
+        SCROLL = most;
+    return SCROLL;
 }
 
 bool PcChatOnScreenKeyboard()

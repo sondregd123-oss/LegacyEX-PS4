@@ -23,6 +23,10 @@
 #include "game/world/block/ChestBlock.hpp"
 #include "game/world/block/ChestBlockEntity.hpp"
 #include "game/world/block/HopperBlock.hpp"
+#ifdef MINECRAFT_PC
+#include "game/world/block/ComposterBlock.hpp"
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 HopperBlockEntity::HopperBlockEntity()
     : RandomizableLockableContainerBlockEntity(),
@@ -396,6 +400,25 @@ bool HopperBlockEntity::suckInItems(Hopper* hopper)
 {
     boost::shared_ptr<Container> source = getSourceContainer(hopper);
     const Direction* direction = Direction::DOWN;
+#ifdef MINECRAFT_PC
+    if (!source && PcUpdate114Enabled())
+    {
+        Level* level = hopper->getLevel();
+        BlockPos above = BlockPos(Mth::floor(hopper->getLevelX()), Mth::floor(hopper->getLevelY()),
+                                  Mth::floor(hopper->getLevelZ()))
+                             .above();
+        if (ComposterBlock::getComposter(level, above) != NULL)
+        {
+            not_null_ptr<ItemInstance> boneMeal = ComposterBlock::extractItem(
+                level, level->getBlockState(above)->getBlock(), above, level->getBlockState(above));
+            boost::shared_ptr<ItemEntity> entity(
+                new ItemEntity(level, hopper->getLevelX(), hopper->getLevelY(), hopper->getLevelZ(), boneMeal));
+            if (boneMeal->isEmpty())
+                return false;
+            return addItem(NULL, hopper, entity);
+        }
+    }
+#endif
     if (!source)
     {
         std::vector<boost::shared_ptr<Entity> >* entities = getItemsAtAndAbove(
@@ -483,7 +506,28 @@ bool HopperBlockEntity::ejectItems()
 {
     boost::shared_ptr<Container> destination = getAttachedContainer();
     if (!destination)
+    {
+#ifdef MINECRAFT_PC
+        if (PcUpdate114Enabled())
+        {
+            BlockPos target = getBlockPos().relative(HopperBlock::getAttachedFace(getData()));
+            if (ComposterBlock::getComposter(getLevel(), target) != NULL)
+            {
+                for (unsigned int i = 0; i < getContainerSize(); ++i)
+                {
+                    not_null_ptr<ItemInstance> item = getItem(i);
+                    if (item->isEmpty())
+                        continue;
+                    if (ComposterBlock::insertFromContainer(this, i, item, getLevel(),
+                                                            getLevel()->getBlockState(target)->getBlock(), target,
+                                                            getLevel()->getBlockState(target)))
+                        return true;
+                }
+            }
+        }
+#endif
         return false;
+    }
     const Direction* face = HopperBlock::getAttachedFace(getData())->getOpposite();
     if (isFullContainer(destination, face))
         return false;

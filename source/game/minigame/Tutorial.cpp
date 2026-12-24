@@ -1,5 +1,10 @@
 #include "game/minigame/Tutorial.hpp"
 #ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#include "game/world/block/SweetBerryBushBlock.hpp"
+#include "game/world/block/CauldronBlock.hpp"
+#endif
+#ifdef MINECRAFT_PC
 #include "platform/pc/PcInput.hpp"
 #endif
 
@@ -385,6 +390,45 @@ void Tutorial::AddHints()
                                              Blocks::prismarine_stairs->defaultBlockState(),
                                              Blocks::prismarine_bricks_stairs->defaultBlockState(),
                                              Blocks::dark_prismarine_stairs->defaultBlockState()};
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        const BlockState* stoneStairsStates114[] = {Blocks::stone_stairs->defaultBlockState(),
+                                                    Blocks::brick_stairs->defaultBlockState(),
+                                                    Blocks::stone_brick_stairs->defaultBlockState(),
+                                                    Blocks::nether_brick_stairs->defaultBlockState(),
+                                                    Blocks::red_sandstone_stairs->defaultBlockState(),
+                                                    Blocks::quartz_stairs->defaultBlockState(),
+                                                    Blocks::purpur_stairs->defaultBlockState(),
+                                                    Blocks::oak_stairs->defaultBlockState(),
+                                                    Blocks::spruce_stairs->defaultBlockState(),
+                                                    Blocks::birch_stairs->defaultBlockState(),
+                                                    Blocks::jungle_stairs->defaultBlockState(),
+                                                    Blocks::acacia_stairs->defaultBlockState(),
+                                                    Blocks::dark_oak_stairs->defaultBlockState(),
+                                                    Blocks::prismarine_stairs->defaultBlockState(),
+                                                    Blocks::prismarine_bricks_stairs->defaultBlockState(),
+                                                    Blocks::dark_prismarine_stairs->defaultBlockState(),
+                                                    Blocks::cobblestone_stairs->defaultBlockState(),
+                                                    Blocks::mossy_cobblestone_stairs->defaultBlockState(),
+                                                    Blocks::andesite_stairs->defaultBlockState(),
+                                                    Blocks::diorite_stairs->defaultBlockState(),
+                                                    Blocks::granite_stairs->defaultBlockState(),
+                                                    Blocks::smooth_andesite_stairs->defaultBlockState(),
+                                                    Blocks::smooth_diorite_stairs->defaultBlockState(),
+                                                    Blocks::smooth_granite_stairs->defaultBlockState(),
+                                                    Blocks::smooth_quartz_stairs->defaultBlockState(),
+                                                    Blocks::mossy_stone_brick_stairs->defaultBlockState(),
+                                                    Blocks::smooth_sandstone_stairs->defaultBlockState(),
+                                                    Blocks::smooth_red_sandstone_stairs->defaultBlockState(),
+                                                    Blocks::red_nether_brick_stairs->defaultBlockState(),
+                                                    Blocks::end_brick_stairs->defaultBlockState()};
+        addHintIfIncomplete(eTutorial_State_Gameplay,
+                            new LookAtBlockHint(eTutorial_Hint_StoneStairs, this, stoneStairsStates114, 30, NULL, 0, -1,
+                                                -1, false));
+    }
+    else
+#endif
     addHintIfIncomplete(eTutorial_State_Gameplay, new LookAtBlockHint(eTutorial_Hint_StoneStairs, this,
                                                                       stoneStairsStates, 16, NULL, 0, -1, -1, false));
     const BlockState* railStates[] = {Blocks::rail->defaultBlockState()};
@@ -535,10 +579,18 @@ void Tutorial::AddHints()
     addHintIfIncomplete(eTutorial_State_Gameplay,
                         new LookAtBlockHint(eTutorial_Hint_BrewingStand, this, brewingStandStates, 1, NULL, 0,
                                             Item::getId(Items::brewingStand), -1, false));
+#ifdef MINECRAFT_PC
+    const BlockState* cauldronStates[] = {Blocks::cauldron->defaultBlockState(),
+                                          PcUpdate114Enabled() ? Blocks::lava_cauldron->defaultBlockState() : NULL};
+    addHintIfIncomplete(eTutorial_State_Gameplay,
+                        new LookAtBlockHint(eTutorial_Hint_Cauldron, this, cauldronStates, PcUpdate114Enabled() ? 2 : 1,
+                                            NULL, 0, Item::getId(Items::cauldron), -1, false));
+#else
     const BlockState* cauldronStates[] = {Blocks::cauldron->defaultBlockState()};
     addHintIfIncomplete(eTutorial_State_Gameplay,
                         new LookAtBlockHint(eTutorial_Hint_Cauldron, this, cauldronStates, 1, NULL, 0,
                                             Item::getId(Items::cauldron), -1, false));
+#endif
     const BlockState* endPortalStates[] = {Blocks::end_portal->defaultBlockState()};
     addHintIfIncomplete(eTutorial_State_Gameplay, new LookAtBlockHint(eTutorial_Hint_EndPortal, this, endPortalStates,
                                                                       1, NULL, 0, -2, -1, false));
@@ -841,6 +893,69 @@ void Tutorial::AddHints()
     const BlockState* carvedPumpkinStates[] = {Blocks::carved_pumpkin->defaultBlockState()};
     addHintIfIncomplete(eTutorial_State_Gameplay, new LookAtBlockHint(eTutorial_Hint_CarvedPumpkin, this,
                                                                       carvedPumpkinStates, 1, NULL, 0, -1, -1, false));
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        const BlockState* bambooSaplingStates[] = {Blocks::bamboo_sapling->defaultBlockState()};
+        addHintIfIncomplete(eTutorial_State_Gameplay, new LookAtBlockHint(eTutorial_Hint_BambooSapling, this, bambooSaplingStates, 1,
+                                                                          NULL, 0, -1, -1, false));
+        const BlockState* bambooStates[] = {Blocks::bamboo->defaultBlockState()};
+        addHintIfIncomplete(eTutorial_State_Gameplay, new LookAtBlockHint(eTutorial_Hint_Bamboo, this, bambooStates, 1,
+                                                                          NULL, 0, -1, -1, false));
+        const BlockState* scaffoldingStates[] = {Blocks::scaffolding->defaultBlockState()};
+        addHintIfIncomplete(eTutorial_State_Gameplay, new LookAtBlockHint(eTutorial_Hint_Scaffolding, this, scaffoldingStates, 1,
+                                                                          NULL, 0, -1, -1, false));
+        const BlockState* lanternStates[] = {Blocks::lantern->defaultBlockState()};
+        addHintIfIncomplete(eTutorial_State_Gameplay, new LookAtBlockHint(eTutorial_Hint_Lantern, this, lanternStates, 1,
+                                                                          NULL, 0, -1, -1, false));
+        const BlockState* lecternStates[] = {Blocks::lectern->defaultBlockState()};
+        addHintIfIncomplete(eTutorial_State_Gameplay, new LookAtBlockHint(eTutorial_Hint_Lectern, this, lecternStates, 1,
+                                                                          NULL, 0, -1, 2, false));
+        const BlockState* loomStates[] = {Blocks::loom->defaultBlockState()};
+        addHintIfIncomplete(eTutorial_State_Gameplay, new LookAtBlockHint(eTutorial_Hint_Loom, this, loomStates, 1,
+                                                                          NULL, 0, -1, -1, false));
+        const BlockState* composterStates[] = {Blocks::composter->defaultBlockState()};
+        addHintIfIncomplete(eTutorial_State_Gameplay, new LookAtBlockHint(eTutorial_Hint_Composter, this, composterStates, 1,
+                                                                          NULL, 0, -1, -1, false));
+        const BlockState* fletchingTableStates[] = {Blocks::fletching_table->defaultBlockState()};
+        addHintIfIncomplete(eTutorial_State_Gameplay, new LookAtBlockHint(eTutorial_Hint_FletchingTable, this, fletchingTableStates, 1,
+                                                                          NULL, 0, -1, -1, false));
+        const BlockState* smithingTableStates[] = {Blocks::smithing_table->defaultBlockState()};
+        addHintIfIncomplete(eTutorial_State_Gameplay, new LookAtBlockHint(eTutorial_Hint_SmithingTable, this, smithingTableStates, 1,
+                                                                          NULL, 0, -1, -1, false));
+        const BlockState* bellStates[] = {Blocks::bell->defaultBlockState()};
+        addHintIfIncomplete(eTutorial_State_Gameplay, new LookAtBlockHint(eTutorial_Hint_Bell, this, bellStates, 1,
+                                                                          NULL, 0, -1, -1, false));
+        const BlockState* stonecutterStates[] = {Blocks::stonecutter->defaultBlockState()};
+        addHintIfIncomplete(eTutorial_State_Gameplay, new LookAtBlockHint(eTutorial_Hint_Stonecutter, this, stonecutterStates, 1,
+                                                                          NULL, 0, -1, -1, false));
+        const BlockState* barrelStates[] = {Blocks::barrel->defaultBlockState()};
+        addHintIfIncomplete(eTutorial_State_Gameplay, new LookAtBlockHint(eTutorial_Hint_Barrel, this, barrelStates, 1,
+                                                                          NULL, 0, -1, -1, false));
+        const BlockState* blastFurnaceStates[] = {Blocks::blast_furnace->defaultBlockState(), Blocks::lit_blast_furnace->defaultBlockState()};
+        addHintIfIncomplete(eTutorial_State_Gameplay, new LookAtBlockHint(eTutorial_Hint_BlastFurnace, this, blastFurnaceStates, 2,
+                                                                          NULL, 0, -1, -1, false));
+        const BlockState* campfireStates[] = {Blocks::campfire->defaultBlockState()};
+        addHintIfIncomplete(eTutorial_State_Gameplay, new LookAtBlockHint(eTutorial_Hint_Campfire, this, campfireStates, 1,
+                                                                          NULL, 0, -1, -1, false));
+        const BlockState* cartographyTableStates[] = {Blocks::cartography_table->defaultBlockState()};
+        addHintIfIncomplete(eTutorial_State_Gameplay, new LookAtBlockHint(eTutorial_Hint_CartographyTable, this, cartographyTableStates, 1,
+                                                                          NULL, 0, -1, -1, false));
+        const BlockState* grindstoneStates[] = {Blocks::grindstone->defaultBlockState()};
+        addHintIfIncomplete(eTutorial_State_Gameplay, new LookAtBlockHint(eTutorial_Hint_Grindstone, this, grindstoneStates, 1,
+                                                                          NULL, 0, -1, -1, false));
+        const BlockState* smokerStates[] = {Blocks::smoker->defaultBlockState(), Blocks::lit_smoker->defaultBlockState()};
+        addHintIfIncomplete(eTutorial_State_Gameplay, new LookAtBlockHint(eTutorial_Hint_Smoker, this, smokerStates, 2,
+                                                                          NULL, 0, -1, -1, false));
+        const BlockState* berryBush = Blocks::sweet_berry_bush->defaultBlockState();
+        const BlockState* sweetBerryBushStates[] = {
+            berryBush->setValue(SweetBerryBushBlock::AGE, 0), berryBush->setValue(SweetBerryBushBlock::AGE, 1),
+            berryBush->setValue(SweetBerryBushBlock::AGE, 2), berryBush->setValue(SweetBerryBushBlock::AGE, 3)};
+        addHintIfIncomplete(eTutorial_State_Gameplay,
+                            new LookAtBlockHint(eTutorial_Hint_SweetBerryBush, this, sweetBerryBushStates, 4, NULL, 0, -1,
+                                                -1, false));
+    }
+#endif
     addHintIfIncomplete(eTutorial_State_Gameplay,
                         new LookAtEntityHint(eTutorial_Hint_Squid, this, IDS_DESC_SQUID, IDS_SQUID, EntityType::SQUID));
     addHintIfIncomplete(eTutorial_State_Gameplay,
@@ -998,6 +1113,21 @@ void Tutorial::AddHints()
                                                                        IDS_DROWNED, EntityType::DROWNED));
     addHintIfIncomplete(eTutorial_State_Gameplay, new LookAtEntityHint(eTutorial_Hint_Phantom, this, 0x1D435D3,
                                                                        IDS_PHANTOM, EntityType::PHANTOM));
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        addHintIfIncomplete(eTutorial_State_Gameplay,
+                            new LookAtEntityHint(eTutorial_Hint_Cat, this, IDS_DESC_CAT, IDS_CAT, EntityType::CAT));
+        addHintIfIncomplete(eTutorial_State_Gameplay, new LookAtEntityHint(eTutorial_Hint_Panda, this, IDS_DESC_PANDA,
+                                                                           IDS_PANDA, EntityType::PANDA));
+        addHintIfIncomplete(eTutorial_State_Gameplay,
+                            new LookAtEntityHint(eTutorial_Hint_Pillager, this, IDS_DESC_PILLAGER, IDS_PILLAGER,
+                                                 EntityType::PILLAGER));
+        addHintIfIncomplete(eTutorial_State_Gameplay,
+                            new LookAtEntityHint(eTutorial_Hint_Ravager, this, IDS_DESC_RAVAGER, IDS_RAVAGER,
+                                                 EntityType::RAVAGER));
+    }
+#endif
     Item* shovelItems[] = {Items::woodenShovel, Items::stoneShovel, Items::ironShovel, Items::goldenShovel,
                            Items::diamondShovel};
     addHintIfIncomplete(
@@ -1320,7 +1450,6 @@ add_state_f:
     }
     return 0;
 }
-
 
 unsigned int Tutorial::setMessage(PopupMessageDetails* details)
 {
@@ -2593,4 +2722,12 @@ void Tutorial::staticCtor()
     gTutorialCompletionIds.push_back(381);
     gTutorialCompletionIds.push_back(383);
     gTutorialCompletionIds.push_back(384);
+#ifdef MINECRAFT_PC
+    static const int ids114[] = {385, 386, 387, 388, 389, 390, 391, 392, 394, 397, 399, 395,
+                                 396, 393, 398, 400, 401, 402, 403, 404, 405, 406, 407};
+    for (unsigned int i = 0; i < sizeof(ids114) / sizeof(ids114[0]); ++i)
+    {
+        gTutorialCompletionIds.push_back(ids114[i]);
+    }
+#endif
 }

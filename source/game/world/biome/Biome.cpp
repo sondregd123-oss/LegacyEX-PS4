@@ -1,4 +1,7 @@
 #include "game/world/biome/Biome.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/core/StringIds.hpp"
 #include "game/world/block/BlockId.hpp"
 #include "game/core/EntityType.hpp"
@@ -14,6 +17,7 @@
 #include "game/core/Minecraft.hpp"
 #include "game/util/Random.hpp"
 #include "game/world/LevelGenerationOptions.hpp"
+#include "game/world/biome/BambooJungleBiome.hpp"
 #include "game/world/biome/BeachBiome.hpp"
 #include "game/world/biome/BiomeDecorator.hpp"
 #include "game/world/biome/DesertBiome.hpp"
@@ -109,6 +113,8 @@ Biome* Biome::EXTREME_HILLS_EDGE;
 Biome* Biome::JUNGLE;
 Biome* Biome::JUNGLE_HILLS;
 Biome* Biome::JUNGLE_EDGE;
+Biome* Biome::BAMBOO_JUNGLE = NULL;
+Biome* Biome::BAMBOO_JUNGLE_HILLS = NULL;
 Biome* Biome::STONE_BEACH;
 Biome* Biome::COLD_BEACH;
 Biome* Biome::BIRCH_FOREST;
@@ -550,6 +556,28 @@ void Biome::staticCtor()
     JUNGLE_EDGE->setPreviewColor(eMinecraftColour_Preview_JungleEdge)
         ->setNameAndDescription(IDS_BIOME_JUNGLE, IDS_BIOME_DESC_JUNGLE)
         ->setWaterSkyColor(eMinecraftColour_Water_JungleEdge, eMinecraftColour_Sky_JungleEdge);
+
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        BAMBOO_JUNGLE = new BambooJungleBiome(eBiomeIDs_BambooJungle, (new BiomeProperties(L"jungle_bamboo"))
+                                                                          ->depth(0.1F)
+                                                                          ->scale(0.2F)
+                                                                          ->setTemperatureAndDownfall(0.95F, 0.8F));
+        BAMBOO_JUNGLE->setPreviewColor(eMinecraftColour_Preview_Jungle)
+            ->setNameAndDescription(IDS_BIOME_JUNGLE, IDS_BIOME_DESC_JUNGLE)
+            ->setWaterSkyColor(eMinecraftColour_Water_Jungle, eMinecraftColour_Sky_Jungle);
+
+        BAMBOO_JUNGLE_HILLS = new BambooJungleBiome(eBiomeIDs_BambooJungleHills,
+                                                    (new BiomeProperties(L"jungle_bamboo_hills"))
+                                                        ->depth(0.1F)
+                                                        ->scale(0.2F)
+                                                        ->setTemperatureAndDownfall(0.95F, 0.8F));
+        BAMBOO_JUNGLE_HILLS->setPreviewColor(eMinecraftColour_Preview_JungleHills)
+            ->setNameAndDescription(IDS_BIOME_JUNGLE, IDS_BIOME_DESC_JUNGLE)
+            ->setWaterSkyColor(eMinecraftColour_Water_JungleHills, eMinecraftColour_Sky_JungleHills);
+    }
+#endif
 
     STONE_BEACH = new StoneBeachBiome(
         eBiomeIDs_StoneBeach,

@@ -7,6 +7,8 @@
 
 #include "game/ui/FJ_AchievementsMenu.hpp"
 #include "game/ui/FJ_AnvilMenu.hpp"
+#include "game/ui/FJ_CartographyMenu.hpp"
+#include "game/ui/FJ_GrindstoneMenu.hpp"
 #include "game/ui/FJ_AttackIndicatorCrosshair.hpp"
 #include "game/ui/FJ_AttackIndicatorHotbar.hpp"
 #include "game/ui/FJ_AvatarSelectMenu.hpp"
@@ -388,6 +390,8 @@ static const std::string g_PauseMenu_name("PauseMenu");
 static const std::string g_HelpAndOptionsMenu_name("HelpAndOptionsMenu");
 static const std::string g_SettingsMenu_name("SettingsMenu");
 static const std::string g_AnvilMenu_name("AnvilMenu");
+static const std::string g_GrindstoneMenu_name("GrindstoneMenu");
+static const std::string g_CartographyMenu_name("CartographyMenu");
 static const std::string g_BeaconMenu_name("BeaconMenu");
 static const std::string g_BrewingStandMenu_name("BrewingStandMenu");
 static const std::string g_ClassicCraftingMenu_name("ClassicCraftingMenu");
@@ -786,6 +790,10 @@ void FJ_Factory::initialise()
         std::make_pair(g_SettingsMenu_name, reinterpret_cast<FJ_FactoryFunction>(&FJ_SettingsMenu::Create)));
     g_fuiNodeFactories.insert(
         std::make_pair(g_AnvilMenu_name, reinterpret_cast<FJ_FactoryFunction>(&FJ_AnvilMenu::Create)));
+    g_fuiNodeFactories.insert(
+        std::make_pair(g_GrindstoneMenu_name, reinterpret_cast<FJ_FactoryFunction>(&FJ_GrindstoneMenu::Create)));
+    g_fuiNodeFactories.insert(
+        std::make_pair(g_CartographyMenu_name, reinterpret_cast<FJ_FactoryFunction>(&FJ_CartographyMenu::Create)));
     g_fuiNodeFactories.insert(
         std::make_pair(g_BeaconMenu_name, reinterpret_cast<FJ_FactoryFunction>(&FJ_BeaconMenu::Create)));
     g_fuiNodeFactories.insert(

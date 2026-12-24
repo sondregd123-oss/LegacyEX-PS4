@@ -24,8 +24,12 @@
 #include "platform/wiiu/CProfile.hpp"
 #include "game/core/XLanguage.hpp"
 
-
-static std::vector<UIScene_LeaderboardsMenu::LeaderboardDescriptor> gLeaderboardDescriptors[4];
+#ifdef MINECRAFT_PC
+static const int STATS_TYPE_COUNT = 6;
+#else
+static const int STATS_TYPE_COUNT = 4;
+#endif
+static std::vector<UIScene_LeaderboardsMenu::LeaderboardDescriptor> gLeaderboardDescriptors[STATS_TYPE_COUNT];
 static int gLeaderboardIconIds[UIScene_LeaderboardsMenu::LEADERBOARD_ICON_COUNT];
 
 UIScene_LeaderboardsMenu::UIScene_LeaderboardsMenu(int type, void* data, UILayer* layer)
@@ -62,10 +66,10 @@ UIScene_LeaderboardsMenu::~UIScene_LeaderboardsMenu()
     gApp.SetLiveLinkRequired(false);
 }
 
-bool UIScene_LeaderboardsMenu::OnStatsReadComplete(LeaderboardManager::eStatsReturn result, int userIndex,
+bool UIScene_LeaderboardsMenu::OnStatsReadComplete(LeaderboardManager::eStatsReturn result, int numResults,
                                                    LeaderboardManager::ReadView readView)
 {
-    m_totalRows = userIndex;
+    m_totalRows = numResults;
     m_readView = readView;
     m_result = result;
     RetrieveStats();
@@ -115,8 +119,8 @@ void UIScene_LeaderboardsMenu::CopyLeaderboardEntry(LeaderboardManager::ReadScor
     {
         entry.stats[i] = score->m_auiStats[i];
         memset(entry.statText[i], 0, sizeof(entry.statText[i]));
-        if ((i == 0 && statsType == LeaderboardManager::eStatsType_TimePlayed)
-            || (i == 2 && statsType == LeaderboardManager::eStatsType_DistanceTravelled))
+        if ((i == 0 && statsType == LeaderboardManager::eStatsType_GlideTimeAttack)
+            || (i == 2 && statsType == LeaderboardManager::eStatsType_GlideScoreAttack))
         {
             unsigned int value = entry.stats[i];
             unsigned int millis = value % 1000;
@@ -126,7 +130,7 @@ void UIScene_LeaderboardsMenu::CopyLeaderboardEntry(LeaderboardManager::ReadScor
             swprintf(entry.statText[i], STAT_TEXT_LENGTH, L"%i:%i%i.%i%i%i", minutes % 60, (seconds / 10) % 10,
                      seconds % 10, (millis / 100) % 10, (millis / 10) % 10, millis % 10);
         }
-        else if (statsType == LeaderboardManager::eStatsType_Score)
+        else if (statsType == LeaderboardManager::eStatsType_Travelling)
         {
             int digits = 0;
             for (unsigned int remaining = entry.stats[i]; remaining != 0; remaining /= 10)
@@ -188,7 +192,7 @@ bool UIScene_LeaderboardsMenu::RetrieveStats()
             swprintf(m_entries[rank].gamertag, GAMERTAG_DISPLAY_LENGTH, L"WWWWWWWWWWWWWWWW");
             for (unsigned int column = 0; column < m_numStats; ++column)
             {
-                if (m_statsType != LeaderboardManager::eStatsType_Score)
+                if (m_statsType != LeaderboardManager::eStatsType_Travelling)
                 {
                     m_entries[rank].stats[column] = 0xffff;
                     swprintf(m_entries[rank].statText[column], STAT_TEXT_LENGTH, L"%u", m_entries[rank].stats[column]);
@@ -335,8 +339,8 @@ void UIScene_LeaderboardsMenu::SetLeaderboardHeader()
 {
     const LeaderboardDescriptor& descriptor = gLeaderboardDescriptors[m_statsType][m_leaderboardIndex];
     std::wstring label = L10N::GetString(descriptor.id);
-    if (m_statsType == LeaderboardManager::eStatsType_TimePlayed
-        || m_statsType == LeaderboardManager::eStatsType_DistanceTravelled)
+    if (m_statsType == LeaderboardManager::eStatsType_GlideTimeAttack
+        || m_statsType == LeaderboardManager::eStatsType_GlideScoreAttack)
     {
         unsigned int uniqueId = LevelGenerationOptions::CreateUniqueId(static_cast<int>(descriptor.themeId), 0);
         if (m_levelRuleGroups.size() == 0)
@@ -453,6 +457,12 @@ void UIScene_LeaderboardsMenu::staticCtor()
     iconIds[17] = Item::getId(Items::reeds);
     iconIds[18] = Item::getId(Items::milkBucket);
     iconIds[19] = Block::getId(Blocks::pumpkin);
+#ifdef MINECRAFT_PC
+    iconIds[28] = 32014;
+    iconIds[29] = 32016;
+    iconIds[30] = 32015;
+    iconIds[35] = 32015;
+#endif
     memcpy(gLeaderboardIconIds, iconIds, sizeof(iconIds));
 
     LeaderboardDescriptor descriptor = {4, IDS_LEADERBOARD_TRAVELLING_PEACEFUL, 0};
@@ -520,6 +530,23 @@ void UIScene_LeaderboardsMenu::staticCtor()
     descriptor.id = IDS_LEADERBOARD_KILLS_HARD;
     descriptor.themeId = 0;
     gLeaderboardDescriptors[3].push_back(descriptor);
+#ifdef MINECRAFT_PC
+    static const unsigned int GLIDE_THEMES[12] = {2, 4, 6, 7, 3, 9, 10, 11, 12, 13, 14, 15};
+    for (int i = 0; i < 12; i++)
+    {
+        descriptor.numStats = 1;
+        descriptor.id = IDS_MG03_LEADERBOARD_SCORE_CHALLENGE;
+        descriptor.themeId = GLIDE_THEMES[i];
+        gLeaderboardDescriptors[4].push_back(descriptor);
+    }
+    for (int i = 0; i < 12; i++)
+    {
+        descriptor.numStats = 1;
+        descriptor.id = IDS_MG03_LEADERBOARD_TIME_TRIAL;
+        descriptor.themeId = GLIDE_THEMES[i];
+        gLeaderboardDescriptors[5].push_back(descriptor);
+    }
+#endif
 }
 
 unsigned int UIScene_LeaderboardsMenu::mapElementsAndNames()
@@ -662,7 +689,7 @@ void UIScene_LeaderboardsMenu::PopulateLeaderboard(LeaderboardManager::eStatsRet
     wchar_t buf[40];
     swprintf(buf, 40, L"%ls0", L10N::GetString(IDS_LEADERBOARD_ENTRIES));
     m_entriesLabel.setLabel(UIString(buf), false, false);
-    if (result == LeaderboardManager::eStatsReturn_NoScores)
+    if (result == LeaderboardManager::eStatsReturn_NetworkError)
     {
         m_infoLabel.setLabel(UIString(L10N::GetString(IDS_ERROR_NETWORK)), false, false);
         m_infoLabel.setVisible(true);
@@ -780,13 +807,13 @@ void UIScene_LeaderboardsMenu::handleInput(int playerId, int action, bool repeat
             if (action == EControllerActions_MenuRight)
             {
                 ++newStatsType;
-                if (newStatsType == 4)
+                if (newStatsType == STATS_TYPE_COUNT)
                     newStatsType = 0;
             }
             else
             {
                 if (newStatsType == 0)
-                    newStatsType = 4;
+                    newStatsType = STATS_TYPE_COUNT;
                 --newStatsType;
             }
             m_statsType = newStatsType;

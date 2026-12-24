@@ -119,6 +119,7 @@ public:
     void HandleTouchInput(unsigned int playerId, unsigned int action, bool pressed, bool repeat, bool released);
 #ifdef MINECRAFT_PC
     void PcHoverPointer(unsigned int playerId, int x, int y);
+    bool PcFocusedPoint(unsigned int playerId, int* x, int* y);
 #endif
     void updateViewportTouchOffset(C4JRender::eViewportType viewport);
     void updateViewportTouchOffset(int x, int y);
@@ -134,6 +135,7 @@ public:
     float getScreenWidth() const { return m_screenWidth; }
     float getScreenHeight() const { return m_screenHeight; }
     void setupRenderPosition(C4JRender::eViewportType viewport);
+    void getRenderPosition(C4JRender::eViewportType viewport, int& x, int& y);
     void setupRenderPosition(int x, int y);
     void setupCustomDrawGameState();
     void endCustomDrawGameState();

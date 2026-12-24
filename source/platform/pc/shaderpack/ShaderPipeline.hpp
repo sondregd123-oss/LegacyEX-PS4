@@ -150,8 +150,17 @@ public:
     // use the one the game binds itself)
     void SetLightmapTexture(GLuint texture) { mLightmapTexture = texture; }
 
-    bool BeginWorld(const ShaderWorldState& state, int screenWidth, int screenHeight);
-    void EndWorld(GLuint mainFramebuffer, int screenWidth, int screenHeight);
+    // LegacyEX: the "screen" of a world pass is one player's view: the whole window, or that player's half or
+    // quarter of it in split screen. The pack's buffers have the view's size, and EndWorld puts the finished
+    // image at (outputX, outputY) of the main framebuffer, the view's lower left corner there.
+    // view is the local player whose camera this is (0 to kMaxViews - 1). Each one has its own buffers and its
+    // own values kept from the frame before (ViewState), so a pack's reprojection, smoothing and voxel data
+    // never mix two cameras.
+    // The pack is loaded for one dimension at a time (its world-1, world0, world1 programs). leadsDimension says
+    // this view's dimension is the one to load; a view in another dimension is not drawn by the pack (false),
+    // or two players in two dimensions would reload it on every frame.
+    bool BeginWorld(const ShaderWorldState& state, int view, bool leadsDimension, int screenWidth, int screenHeight);
+    void EndWorld(GLuint mainFramebuffer, int outputX, int outputY, int screenWidth, int screenHeight);
     void AbortWorld();
     bool InWorld() const { return mInWorld; }
     bool InShadow() const { return mInShadow; }
@@ -264,7 +273,55 @@ private:
     };
 
 
+    // LegacyEX: split screen. What belongs to one camera: the buffers the pack draws into, and everything it
+    // carries from one frame to the next. The pipeline's own members are the view being drawn; the other
+    // players' are parked here, and SelectView swaps them in and out.
+    static const int kMaxViews = 4;
+    // a view not drawn for this many world passes (its player left) gives its buffers back
+    static const unsigned long long kViewIdlePasses = 600;
+
+    struct ViewState
+    {
+        // holds a parked view (the view being drawn is in the pipeline's members, not here)
+        bool parked = false;
+        unsigned long long lastPass = 0;
+
+        ColorTarget color[16];
+        GLuint depthTextures[3] = {};
+        GLuint gbufferFramebuffer = 0;
+        GLuint compositeFramebuffer = 0;
+        GLuint copyFramebuffer = 0;
+        GLuint attached[8] = {};
+        int width = 0;
+        int height = 0;
+        std::vector<CustomImage> images;
+        BufferObject bufferObjects[9];
+        bool setupPending = false;
+        // the pack's own uniforms: smooth() keeps its running value in the expression
+        std::vector<CustomUniform> customUniforms;
+
+        unsigned long long viewFrame = 0;
+        double frameTimeCounter = 0.0;
+        double lastFrameSeconds = -1.0;
+        float wetness = 0.0f;
+        float eyeBrightnessSmooth[2] = {};
+        float centerDepthSmooth = 1.0f;
+        float centerDepth = 1.0f;
+        GLuint depthReadBuffer = 0;
+        bool depthReadPending = false;
+        float previousView[16] = {};
+        float previousProjection[16] = {};
+        double previousCamera[3] = {};
+        bool hasPrevious = false;
+    };
+
     ShaderPipeline();
+
+    void SelectView(int view);
+    void ExchangeView(ViewState& state);
+    void PrepareNewView(ViewState& state);
+    static void DestroyView(ViewState& state);
+    static GLuint CreateDepthReadBuffer();
 
     bool Reload(int dimension);
     void Unload();
@@ -290,7 +347,8 @@ private:
     void UpdateFrameUniforms(const ShaderWorldState& state, int screenWidth, int screenHeight);
     void EvaluateCustomUniforms();
     void RunPasses(int family);
-    void RunPass(ShaderProgramSource& pass, bool final, GLuint mainFramebuffer, int screenWidth, int screenHeight);
+    void RunPass(ShaderProgramSource& pass, bool final, GLuint mainFramebuffer, int outputX, int outputY,
+                 int screenWidth, int screenHeight);
     void CopyDepth(GLuint destination);
     void BindSamplers(const ShaderLinkedProgram& program, bool composite);
     GLuint SourceTexture(int source, int custom, bool composite, GLenum& target);
@@ -398,8 +456,14 @@ private:
     std::vector<std::pair<int, int>> mMatrixSlots;
     ResourceTextureResolver mResourceResolver = nullptr;
 
+    ViewState mViews[kMaxViews];
+    int mActiveView = 0;
+
     float mFrameValues[ShaderUniform_Count][16] = {};
+    // every world pass of every view (a program's uniforms are uploaded once per pass); the frameCounter
+    // uniform counts one view's frames (mViewFrame)
     unsigned long long mFrame = 0;
+    unsigned long long mViewFrame = 0;
     double mFrameTimeCounter = 0.0;
     double mLastFrameSeconds = -1.0;
     float mWetness = 0.0f;

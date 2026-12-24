@@ -37,6 +37,7 @@ public:
     virtual EBlockFaceShape getBlockFaceShape(LevelSource* levelSource, const BlockState* state, const BlockPos& pos,
                                               const Direction* direction);
     virtual bool isSolidRender(const BlockState* state) const;
+    virtual bool canHoldHangingBlock(const BlockState* state);
     virtual int getResourceCount(Random* random);
     virtual const BlockState* getStateForPlacement(Level* level, const BlockPos& pos, const Direction* direction,
                                                    float hitX, float hitY, float hitZ, int auxValue,

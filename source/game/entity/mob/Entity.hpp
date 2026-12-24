@@ -66,9 +66,7 @@ class Vec2;
 template <class T> class EntityDataAccessor;
 template <class T> class not_null_ptr;
 
-
 class Entity;
-
 
 int indexOf(const std::vector<boost::weak_ptr<Entity> >& entities, const boost::shared_ptr<Entity>& entity);
 
@@ -88,7 +86,26 @@ public:
         FLAG_FALL_FLYING = 9,
         FLAG_SWIMMER = 10,
         FLAG_SWIMMING = 11,
-        FLAG_DAMAGE_NEARBY_MOBS = 12
+        FLAG_DAMAGE_NEARBY_MOBS = 12,
+#ifdef MINECRAFT_PC
+        FLAG_SITTING = 13,
+        FLAG_TRANSITION_SITTING = 14,
+        FLAG_EATING = 15,
+        FLAG_LAYING_DOWN = 16,
+        FLAG_SNEEZING = 17,
+        FLAG_ROLLING = 19,
+        FLAG_SCARED = 20,
+        FLAG_IN_SCAFFOLDING = 21,
+        FLAG_ABOVE_SCAFFOLDING = 22,
+        FLAG_DESCENDING_SCAFFOLDING = 23,
+        FLAG_LYING = 24,
+        FLAG_DELAYED_ATTACKING = 27,
+        FLAG_STUNNED = 28,
+        FLAG_ROARING = 29,
+        FLAG_CAPTAIN = 30,
+        FLAG_WOKEN = 31,
+        FLAG_LOVE_PARTNER = 4
+#endif
     };
 
     enum EEntityLocation
@@ -164,6 +181,7 @@ public:
     virtual void playerTouch(boost::shared_ptr<Player> player);
     virtual void push(boost::shared_ptr<Entity> entity);
     virtual void push(double x, double y, double z);
+    virtual void blockedByShield(boost::shared_ptr<LivingEntity> blocker);
     virtual void markHurt();
     virtual bool hurt(const DamageSource* source, float damage);
     virtual Vec3* getViewVector(float partialTicks);
@@ -254,7 +272,16 @@ public:
     virtual void killed(boost::shared_ptr<LivingEntity> killed);
     virtual bool checkInBlock(double x, double y, double z);
     virtual void spawnEatParticles(const ItemInstance& itemInstance, int count);
+#ifdef MINECRAFT_PC
+    virtual const SoundEvent* getEatingSound();
+    virtual int getChargeAmount();
+    virtual void setChargeAmount(int chargeAmount);
+#endif
+#ifdef MINECRAFT_PC
+    virtual void makeStuckInWeb(float multiplier);
+#else
     virtual void makeStuckInWeb();
+#endif
     virtual std::wstring getName();
     virtual bool isInvulnerableTo(const DamageSource* source);
     virtual bool isInvulnerable();
@@ -424,6 +451,16 @@ public:
     int getAirSupply();
     bool getSharedFlag(int flag);
     void setSharedFlag(int flag, bool value);
+#ifdef MINECRAFT_PC
+    bool isInScaffolding();
+    void setInScaffolding(bool inScaffolding);
+    bool isAboveScaffolding();
+    void setAboveScaffolding(bool aboveScaffolding);
+    bool isDescendingScaffolding();
+    void setDescendingScaffolding(bool descending);
+    bool isLying();
+    void setLying(bool lying);
+#endif
     CompoundTag* saveWithoutId(CompoundTag* tag);
     bool saveAsPassenger(CompoundTag* tag);
     void fjImmediateBroadcastPassengerPacket(const boost::shared_ptr<Entity>& passenger);
@@ -493,6 +530,9 @@ public:
     int mFireCacheMinZ;
     int mFireCacheMaxZ;
     bool mLavaCacheResult;
+#ifdef MINECRAFT_PC
+    bool mInLavaCauldron;
+#endif
     int mLavaCacheMinX;
     int mLavaCacheMaxX;
     int mLavaCacheMinY;
@@ -539,7 +579,11 @@ public:
     double mVehicleXRotDelta;
     double mVehicleYRotDelta;
     int mCategories;
+#ifdef MINECRAFT_PC
+    float mStuckMultiplier;
+#else
     bool mIsInWeb;
+#endif
     bool mOutsideWorldBorder;
     bool mBlocksSpawning;
     bool mRemoved;

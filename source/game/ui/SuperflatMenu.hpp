@@ -70,6 +70,10 @@ public:
     static Param Parent(MappingFactory* factory, int name, int desc);
     static Param Child(SliderLabelBehaviour* behaviour, int name);
     static Param Terminal();
+#ifdef MINECRAFT_PC
+    static Param Update114(const Param& param);
+    bool mUpdate114;
+#endif
     bool mTerminal;
     bool mParent;
     int mName;
@@ -214,6 +218,17 @@ public:
     Mapping::Sub mSub;
     Mapping::Sub mSub2;
 };
+#ifdef MINECRAFT_PC
+class MapPillagerOutposts : public Mapping
+{
+public:
+    MapPillagerOutposts(int control, UIControl_MultiList* list);
+    virtual void write(FlatGeneratorInfo& info);
+    virtual void read(FlatGeneratorInfo& info);
+    Mapping::Sub mSub;
+    Mapping::Sub mSub2;
+};
+#endif
 class BiomeInfo
 {
 public:
@@ -252,7 +267,11 @@ public:
 };
 BiomeInfo* getBiomeInfoA();
 
+#ifdef MINECRAFT_PC
+const int PARAM_COUNT = 29;
+#else
 const int PARAM_COUNT = 26;
+#endif
 extern Param params[PARAM_COUNT];
 extern std::wstring labelSeparator;
 }

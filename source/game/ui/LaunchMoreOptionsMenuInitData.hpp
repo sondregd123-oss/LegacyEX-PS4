@@ -32,6 +32,11 @@ private:
     bool mInviteOnly;
 #ifdef MINECRAFT_PC
     bool mPublicWorldTitle;
+    bool mAmplified;
+    bool mNativeStructures;
+    bool mImmediateRespawn;
+    bool mSwordBlocking;
+    bool mNoSwordBlocking;
 #endif
     bool mAllowFriendsOfFriends;
     bool mNewWorld;
@@ -63,13 +68,16 @@ private:
     bool mDisableSaving;
     int mWorldSize;
     int mCurrentWorldSize;
-    bool mFlag54;
+    bool mOverwriteWorldEdges;
     bool mSettingsChanged;
     bool mHostMiniGame;
     bool mJoinMiniGame;
     bool mMatchmaking;
     EMiniGameId mMiniGameId;
     int mMatchmakingFilters[2];
+#ifdef MINECRAFT_PC
+    int mPcGameSize;
+#endif
     bool mTimeTrial;
     MiniGamePlayerSettings mPlayerSettings;
     unsigned char mBiomeScale;

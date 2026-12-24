@@ -43,13 +43,17 @@
 #include "game/world/block/Material.hpp"
 #include "game/item/ItemId.hpp"
 #include "game/world/block/BlockId.hpp"
-
+#include "game/core/WanderingTrader.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 static const int MAX_STRENGTH = 5;
 
 const EntityDataAccessor<int>* Llama::DATA_STRENGTH = NULL;
 const EntityDataAccessor<int>* Llama::DATA_SWAG = NULL;
 const EntityDataAccessor<int>* Llama::DATA_VARIANT = NULL;
+const EntityDataAccessor<bool>* Llama::DATA_TRADER_LLAMA = NULL;
 
 Llama::LlamaDefendTargetGoal::LlamaDefendTargetGoal(Llama* llama)
     : NearestAttackableTargetGoal(llama, typeid(Wolf), 16, false, true, NULL, false, false)
@@ -94,6 +98,57 @@ bool Llama::LlamaHurtByTargetGoal::canContinueToUse()
     }
 
     return TargetGoal::canContinueToUse();
+}
+
+Llama::LlamaDefendTraderTargetGoal::LlamaDefendTraderTargetGoal(Llama* llama)
+    : HurtByTargetGoal(llama, false, arrayWithLength<unsigned long long>()),
+      mDefendTicks(0)
+{
+}
+
+bool Llama::LlamaDefendTraderTargetGoal::canUse()
+{
+    if (mMob->GetType() != EntityType::LLAMA)
+        return false;
+    Llama* llama = static_cast<Llama*>(mMob);
+    if (!llama->isTraderLlama() || !llama->isLeashed())
+        return false;
+    boost::shared_ptr<Entity> holder = llama->getLeashHolder();
+    if (holder == NULL || holder->GetType() != EntityType::WANDERING_TRADER)
+        return false;
+
+    boost::shared_ptr<WanderingTrader> trader = boost::static_pointer_cast<WanderingTrader>(holder);
+    if (trader->getLastHurtByMobTimestamp() == mTimestamp)
+        return false;
+    boost::shared_ptr<LivingEntity> attacker = trader->getLastHurtByMob();
+    if (!canAttack(attacker, false) || trader->mHurtByPlayerOnPeaceful)
+        return false;
+    for (unsigned int i = 0; i < mEntityTypes.length; i++)
+    {
+        if (attacker->GetType() == mEntityTypes.data[i])
+            return false;
+    }
+    return true;
+}
+
+bool Llama::LlamaDefendTraderTargetGoal::canContinueToUse()
+{
+    if (mDefendTicks-- < 2)
+        return false;
+    return TargetGoal::canContinueToUse();
+}
+
+void Llama::LlamaDefendTraderTargetGoal::start()
+{
+    boost::shared_ptr<WanderingTrader> trader = boost::static_pointer_cast<WanderingTrader>(
+        static_cast<Llama*>(mMob)->getLeashHolder());
+    boost::shared_ptr<LivingEntity> attacker = trader->getLastHurtByMob();
+    mMob->setTarget(attacker);
+    mTarget = mMob->getTarget();
+    mTimestamp = trader->getLastHurtByMobTimestamp();
+    mDefendTicks = 200;
+    mUnseenMemoryTicks = 300;
+    TargetGoal::start();
 }
 
 Llama::Llama(Level* level) : AbstractChestedHorse(level), mCaravanHead(), mCaravanTail()
@@ -157,6 +212,11 @@ void Llama::staticCtor()
                                                  EntityDataSerializers::INT);
     DATA_VARIANT = SynchedEntityData::defineId<int>(EntityType::LLAMA, EntityType::ABSTRACT_CHESTED_HORSE,
                                                     EntityDataSerializers::INT);
+    if (PcUpdate114Enabled())
+    {
+        DATA_TRADER_LLAMA = SynchedEntityData::defineId<bool>(EntityType::LLAMA, EntityType::ABSTRACT_CHESTED_HORSE,
+                                                              EntityDataSerializers::BOOLEAN);
+    }
 }
 void Llama::setStrength(int strength)
 {
@@ -180,6 +240,10 @@ void Llama::addAdditonalSaveData(CompoundTag* tag)
     AbstractChestedHorse::addAdditonalSaveData(tag);
     tag->putInt(L"Variant", getVariant());
     tag->putInt(L"Strength", getStrength());
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        tag->putBoolean(L"TraderLlama", isTraderLlama());
+#endif
 
     if (!mInventory->getItem(1)->isEmpty())
     {
@@ -195,6 +259,10 @@ void Llama::readAdditionalSaveData(CompoundTag* tag)
     setStrength(tag->getInt(L"Strength"));
     AbstractChestedHorse::readAdditionalSaveData(tag);
     setVariant(tag->getInt(L"Variant"));
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        mEntityData->set(DATA_TRADER_LLAMA, tag->getBoolean(L"TraderLlama"), true);
+#endif
     if (tag->contains(L"DecorItem", Tag::TAG_COMPOUND))
         mInventory->setItem(1, not_null_ptr<ItemInstance>(new ItemInstance(tag->getCompound(L"DecorItem"))));
     updateEquipment();
@@ -212,6 +280,10 @@ void Llama::registerGoals()
     mGoalSelector.addGoal(7, new LookAtPlayerGoal(this, typeid(Player), 6.0f), true);
     mGoalSelector.addGoal(8, new RandomLookAroundGoal(this), true);
     mTargetSelector.addGoal(1, new LlamaHurtByTargetGoal(this), true);
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        mTargetSelector.addGoal(1, new LlamaDefendTraderTargetGoal(this), true);
+#endif
     mTargetSelector.addGoal(2, new LlamaDefendTargetGoal(this), true);
 }
 void Llama::registerAttributes()
@@ -225,6 +297,10 @@ void Llama::defineSynchedData()
     mEntityData->createDateItem(DATA_STRENGTH, 0);
     mEntityData->createDateItem(DATA_SWAG, -1);
     mEntityData->createDateItem(DATA_VARIANT, 0);
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        mEntityData->createDateItem(DATA_TRADER_LLAMA, false);
+#endif
 }
 int Llama::getInventorySize()
 {
@@ -270,7 +346,7 @@ int Llama::handleEating(const boost::shared_ptr<Player>& player, const not_null_
         healAmount = 10.0f;
         growth = 90;
         temperGain = 6;
-        if (isTamed() && !isBaby())
+        if (isTamed() && !isBaby() && !isTraderLlama())
             flag = CheckAndSetInLove(player);
     }
 
@@ -383,6 +459,10 @@ unsigned int Llama::GetInteractTooltip(const EntityTooltipDataHolder& tooltipDat
     if (!tooltipData.m_bAllowedToInteract)
         return IDS_NONE;
 
+    if (isTraderLlama() && isLeashed() && getLeashHolder() != NULL
+        && getLeashHolder()->GetType() == EntityType::WANDERING_TRADER)
+        return IDS_NONE;
+
     unsigned int itemId = Item::getId(tooltipData.m_pItemInstance->getItem());
     bool food = itemId == BlockId::HAY_BLOCK || itemId == ItemId::WHEAT;
     bool hay = itemId == BlockId::HAY_BLOCK;
@@ -437,7 +517,7 @@ unsigned int Llama::GetInteractTooltip(const EntityTooltipDataHolder& tooltipDat
         return IDS_TOOLTIPS_OPEN;
     if (itemId == BlockId::CHEST && !hasChest())
         return IDS_TOOLTIPS_ATTACH;
-    if (hay && !isInLove() && !isBaby() && getPassengers()->empty() && !isBreedCoolingDown())
+    if (hay && !isInLove() && !isBaby() && getPassengers()->empty() && !isBreedCoolingDown() && !isTraderLlama())
         return IDS_TOOLTIPS_LOVEMODE;
     if (food && getHealth() < getMaxHealth())
         return IDS_TOOLTIPS_HEAL;
@@ -571,4 +651,28 @@ bool Llama::canEatGrass() const
 uint64_t Llama::GetType()
 {
     return EntityType::LLAMA;
+}
+
+bool Llama::mobInteract(const boost::shared_ptr<Player>& player, InteractionHand::EInteractionHand hand)
+{
+    if (isTraderLlama() && isLeashed() && getLeashHolder() != NULL
+        && getLeashHolder()->GetType() == EntityType::WANDERING_TRADER)
+        return false;
+    return AbstractChestedHorse::mobInteract(player, hand);
+}
+
+bool Llama::isTraderLlama()
+{
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        return mEntityData->get(DATA_TRADER_LLAMA);
+#endif
+    return false;
+}
+
+void Llama::setTraderLlama()
+{
+    mEntityData->set(DATA_TRADER_LLAMA, true, true);
+    setTamed(true);
+    setAge(0);
 }

@@ -1,3 +1,6 @@
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcWire.hpp"
+#endif
 #include "game/network/ClientboundAwardStatPacket.hpp"
 
 #include "game/core/DataInputStream.hpp"
@@ -50,6 +53,13 @@ void ClientboundAwardStatPacket::write(DataOutputStream* output)
 {
     output->writeInt(statId);
     output->writeInt(paramData.length);
+#ifdef MINECRAFT_PC
+    if (PcWireConsole() && paramData.length == 4)
+    {
+        output->writeInt(*(int*)paramData.data);
+        return;
+    }
+#endif
     if (paramData.length != 0)
     {
         output->writeBytes(paramData);

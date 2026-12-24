@@ -1,3 +1,11 @@
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcWire.hpp"
+#else
+static void PcWireSetConsole(bool)
+{
+}
+static const bool m_pcConsoleWire = false;
+#endif
 #include "game/network/Connection.hpp"
 #include "game/network/ServerGamePacketListenerImpl.hpp"
 
@@ -58,6 +66,9 @@ Connection::Connection(Socket* socket, const std::wstring& name, PacketListener*
 {
     _init();
     m_socket = socket;
+#ifdef MINECRAFT_PC
+    m_pcConsoleWire = PcWirePlayerIsConsole(socket->getPlayer());
+#endif
     m_address = socket->getRemoteSocketAddress();
     m_listener = listener;
     socket->setSoTimeout(SOCKET_TIMEOUT_MS);
@@ -158,9 +169,11 @@ bool Connection::readTick()
         return false;
 
 #ifdef MINECRAFT_PC
+    PcWireSetConsole(m_pcConsoleWire);
     boost::shared_ptr<Packet> packet =
         Packet::readPacket(m_input, m_listener->isServerPacketListener(), m_packetsRead, m_readError,
                            dynamic_cast<ServerGamePacketListenerImpl*>(m_listener) != NULL);
+    PcWireSetConsole(false);
 #else
     boost::shared_ptr<Packet> packet = Packet::readPacket(m_input, m_listener->isServerPacketListener(), m_packetsRead,
                                                           m_readError);
@@ -225,7 +238,9 @@ bool Connection::writeTick()
         m_estimatedRemaining -= packet->getEstimatedSize() + 1;
         LeaveCriticalSection(&m_writeLock);
 
+        PcWireSetConsole(m_pcConsoleWire);
         Packet::writePacket(packet, m_bufferedOutput, m_listener->isServerPacketListener(), m_packetsWritten);
+        PcWireSetConsole(false);
         sWriteSizes[packet->getPacketId()] += packet->getEstimatedSize() + 1;
         didSomething = true;
     }
@@ -242,7 +257,9 @@ bool Connection::writeTick()
 
         if (packet->shouldDelay)
         {
+            PcWireSetConsole(m_pcConsoleWire);
             Packet::writePacket(packet, m_byteArrayOutput, m_listener->isServerPacketListener(), m_packetsWritten);
+            PcWireSetConsole(false);
             if (m_bufferedOutput != NULL)
                 m_bufferedOutput->flush();
             m_socketOutput->writeWithFlags(m_byteArrayStream->mBuffer, 0, m_byteArrayStream->mCount, 1);
@@ -250,7 +267,9 @@ bool Connection::writeTick()
         }
         else
         {
+            PcWireSetConsole(m_pcConsoleWire);
             Packet::writePacket(packet, m_bufferedOutput, m_listener->isServerPacketListener(), m_packetsWritten);
+            PcWireSetConsole(false);
         }
         sWriteSizes[packet->getPacketId()] += packet->getEstimatedSize() + 1;
         m_slowWriteDelay = 0;

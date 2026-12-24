@@ -273,6 +273,14 @@ void StatsCounter::award(Stat* stat, ESubTypes subtype, unsigned int amount, boo
     }
 }
 
+unsigned int StatsCounter::getValue(Stat* stat, unsigned int subtype)
+{
+    boost::unordered_map<Stat*, boost::unordered_map<unsigned int, unsigned int> >::iterator statIt = find(stat);
+    if (statIt == end())
+        return 0;
+    return statIt->second[subtype];
+}
+
 int StatsCounter::getTotalValue(Stat* stat)
 {
     boost::unordered_map<Stat*, boost::unordered_map<unsigned int, unsigned int> >::iterator statIt = find(stat);
@@ -385,10 +393,159 @@ void StatsCounter::save(int profile, bool force, unsigned char* data)
     mSaveDelay = SAVE_DELAY;
 }
 
+#ifdef MINECRAFT_PC
+static const int MAX_BOARD_FLAGS = 49;
+static const int FLAG_ORDER[] = {1,  2,  3,  4,  5,  6,  7,  12, 13, 14, 15, 16, 17, 18, 19, 25, 27, 28, 29, 26, 30,
+                                 31, 32, 33, 34, 35, 36, 37, 39, 40, 41, 38, 42, 43, 44, 45, 46, 47, 48};
+static const int FLAG_COUNT = (int)(sizeof(FLAG_ORDER) / sizeof(FLAG_ORDER[0]));
+
+static void PutShort(LeaderboardManager::RegisterScore* score, int offset, unsigned int value)
+{
+    unsigned short v = (unsigned short)value;
+    memcpy((char*)score->m_auiCommentData + offset, &v, 2);
+}
+
+static unsigned int GetShort(LeaderboardManager::RegisterScore* score, int offset)
+{
+    unsigned short v;
+    memcpy(&v, (char*)score->m_auiCommentData + offset, 2);
+    return v;
+}
+
+static void PutInt(LeaderboardManager::RegisterScore* score, int offset, unsigned int value)
+{
+    memcpy((char*)score->m_auiCommentData + offset, &value, 4);
+}
+
+static int GlideSlot(int flag, int first)
+{
+    int slot = flag - first;
+    if (slot == 1)
+        return 4;
+    if (slot >= 2 && slot <= 4)
+        return slot - 1;
+    return slot;
+}
+
+void StatsCounter::writeStats()
+{
+    if (!gProfile->IsFullVersion())
+        return;
+    int pad = gProfile->GetLockedProfile();
+    LeaderboardManager::RegisterScore* scores = new LeaderboardManager::RegisterScore[MAX_BOARD_FLAGS];
+    memset(scores, 0, sizeof(LeaderboardManager::RegisterScore) * MAX_BOARD_FLAGS);
+    int count = 0;
+
+    for (int i = 0; i < FLAG_COUNT; i++)
+    {
+        int flag = FLAG_ORDER[i];
+        boost::unordered_map<unsigned int, bool>::iterator it = mLeaderboardPending.find((unsigned int)flag);
+        if (it == mLeaderboardPending.end() || !it->second)
+            continue;
+
+        LeaderboardManager::RegisterScore* sc = &scores[count];
+        sc->m_iPad = pad;
+        unsigned int total = 0;
+        if (flag <= 3)
+        {
+            int d = flag;
+            sc->m_iDifficulty = d;
+            sc->m_eStatsType = LeaderboardManager::eStatsType_Kills;
+            PutShort(sc, 0, getValue(Stats::killsZombie, d));
+            PutShort(sc, 2, getValue(Stats::killsSkeleton, d));
+            PutShort(sc, 4, getValue(Stats::killsCreeper, d));
+            PutShort(sc, 6, getValue(Stats::killsSpider, d));
+            PutShort(sc, 8, getValue(Stats::killsSpiderJockey, d));
+            PutShort(sc, 10, getValue(Stats::killsNetherZombiePigman, d));
+            PutShort(sc, 12, getValue(Stats::killsSlime, d));
+            for (int c = 0; c < 7; c++)
+                total += GetShort(sc, c * 2);
+        }
+        else if (flag <= 7)
+        {
+            int d = flag - 4;
+            sc->m_iDifficulty = d;
+            sc->m_eStatsType = LeaderboardManager::eStatsType_Mining;
+            PutShort(sc, 0, getValue(Stats::blockMinedStats[Block::getId(Blocks::dirt)], d));
+            PutShort(sc, 6, getValue(Stats::blockMinedStats[Block::getId(Blocks::cobblestone)], d));
+            PutShort(sc, 4, getValue(Stats::blockMinedStats[Block::getId(Blocks::sand)], d));
+            PutShort(sc, 2, getValue(Stats::blockMinedStats[Block::getId(Blocks::stone)], d));
+            PutShort(sc, 8, getValue(Stats::blockMinedStats[Block::getId(Blocks::gravel)], d));
+            PutShort(sc, 10, getValue(Stats::blockMinedStats[Block::getId(Blocks::clay)], d));
+            PutShort(sc, 12, getValue(Stats::blockMinedStats[Block::getId(Blocks::obsidian)], d));
+            for (int c = 0; c < 7; c++)
+                total += GetShort(sc, c * 2);
+        }
+        else if (flag <= 15)
+        {
+            int d = flag - 12;
+            sc->m_iDifficulty = d;
+            sc->m_eStatsType = LeaderboardManager::eStatsType_Farming;
+            PutShort(sc, 0, getValue(Stats::itemCollectedStats[Item::getId(Items::egg)], d));
+            PutShort(sc, 2, getValue(Stats::blockMinedStats[Block::getId(Blocks::wheat)], d));
+            PutShort(sc, 4, getValue(Stats::blockMinedStats[Block::getId(Blocks::brown_mushroom)], d));
+            PutShort(sc, 6, getValue(Stats::blockMinedStats[Block::getId(Blocks::reeds)], d));
+            PutShort(sc, 8, getValue(Stats::cowsMilked, d));
+            PutShort(sc, 10, getValue(Stats::itemCollectedStats[Block::getId(Blocks::pumpkin)], d));
+            for (int c = 0; c < 6; c++)
+                total += GetShort(sc, c * 2);
+        }
+        else if (flag <= 19)
+        {
+            int d = flag - 16;
+            sc->m_iDifficulty = d;
+            sc->m_eStatsType = LeaderboardManager::eStatsType_Travelling;
+            unsigned int walk = getValue(Stats::walkOneM, d);
+            unsigned int fall = getValue(Stats::fallOneM, d);
+            unsigned int cart = getValue(Stats::minecartOneM, d);
+            unsigned int boat = getValue(Stats::boatOneM, d);
+            PutInt(sc, 0, walk);
+            PutInt(sc, 4, fall);
+            PutInt(sc, 8, cart);
+            PutInt(sc, 12, boat);
+            total = walk + fall + cart + boat;
+        }
+        else if (flag <= 36)
+        {
+            int sub = flag - 21;
+            sc->m_iDifficulty = GlideSlot(flag, 25);
+            sc->m_eStatsType = LeaderboardManager::eStatsType_GlideScoreAttack;
+            PutShort(sc, 4, getValue(Stats::mg03Score, sub));
+            PutShort(sc, 6, getValue(Stats::mg03RingCount, sub));
+            unsigned int time = getValue(Stats::mg03BestTimeScoreChallenge, sub);
+            if (time == 0)
+                time = 0xffffffff;
+            PutInt(sc, 0, time);
+            total = GetShort(sc, 4);
+        }
+        else
+        {
+            int sub = flag - 33;
+            sc->m_iDifficulty = GlideSlot(flag, 37);
+            sc->m_eStatsType = LeaderboardManager::eStatsType_GlideTimeAttack;
+            unsigned int time = getValue(Stats::mg03BestTime, sub);
+            if (time == 0)
+                time = 0xffffffff;
+            PutInt(sc, 0, time);
+            total = time;
+        }
+        sc->m_iScore = (int)total;
+        count++;
+    }
+
+    if (count < 1)
+    {
+        delete[] scores;
+        return;
+    }
+    g_pLeaderboardManager->WriteStats((unsigned int)count, scores);
+}
+#else
 void StatsCounter::writeStats()
 {
     gProfile->IsFullVersion();
 }
+#endif
 
 void StatsCounter::flushLeaderboards()
 {

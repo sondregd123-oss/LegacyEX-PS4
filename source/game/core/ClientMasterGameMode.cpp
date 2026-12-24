@@ -580,13 +580,13 @@ std::wstring ClientMasterGameMode::GetTransitionTextOverride()
 
 void ClientMasterGameMode::SetPlayerReady(unsigned int playerIndex, bool ready)
 {
-    if (playerIndex < 8)
+    if (playerIndex < MAX_PLAYERS)
         mPlayerReady[playerIndex] = ready;
 }
 
 bool ClientMasterGameMode::IsPlayerReady(unsigned int playerIndex)
 {
-    if (playerIndex < 8)
+    if (playerIndex < MAX_PLAYERS)
         return mPlayerReady[playerIndex];
     return false;
 }
@@ -897,12 +897,42 @@ void ClientMasterGameMode::FireGameRoundStats()
         if (definition->IsCRCValid() && options != NULL && options->isCRCValid())
         {
             ClientScoreboard* scoreboard = Minecraft::GetInstance()->mLevel->GetClientScoreboard();
+#ifdef MINECRAFT_PC
+            const unsigned int variant = GetMiniGame()->GetGameVariant();
+#else
             GetMiniGame()->GetGameVariant();
+#endif
             for (int slot = 0; slot < 4; ++slot)
             {
                 boost::shared_ptr<MultiplayerLocalPlayer> player = Minecraft::GetInstance()->mLocalPlayers[slot];
                 if (player != NULL && !player->isSpectator())
                 {
+#ifdef MINECRAFT_PC
+                    if (scoreboard->GetEndZoneEntered(player->getSUID(), -1) && mLocalPlayerInRound[slot])
+                    {
+                        if (!PcGlidePractice(slot))
+                        {
+                            unsigned int time = scoreboard->GetLifeSpan(player->getSUID(), -1);
+                            if (variant == MiniGameDef::eGlideVariant_ScoreAttack)
+                            {
+                                player->awardStat(gStats->get_MG03_BestTimeScoreChallenge(),
+                                                  GenericStats::param_MG03BestTime(time));
+                                int points = scoreboard->GetPoints(player->getSUID(), -1);
+                                player->awardStat(gStats->get_MG03_Score(), GenericStats::param_MG03Score(points));
+                                player->awardStat(gStats->get_MG03_RingCount(),
+                                                  GenericStats::param_MG03RingCount(
+                                                      scoreboard->GetSecondaryTargets(player->getSUID(), -1)));
+                            }
+                            else if (variant == MiniGameDef::eGlideVariant_TimeAttack)
+                            {
+                                player->awardStat(gStats->get_MG03_BestTime(),
+                                                  GenericStats::param_MG03BestTime(time));
+                            }
+                            Minecraft::GetInstance()->forceLeaderboardSave(slot);
+                        }
+                        mLocalPlayerInRound[slot] = false;
+                    }
+#endif
                     GhostController* ghosts = Minecraft::GetInstance()->GetGhostController();
                     const MiniGameDef* miniGame = GetMiniGame();
                     if (ghosts != NULL && scoreboard->GetEndZoneEntered(player->getSUID(), -1)

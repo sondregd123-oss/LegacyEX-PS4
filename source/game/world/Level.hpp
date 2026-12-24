@@ -377,6 +377,11 @@ public:
     void blockEntityChanged(const BlockPos& pos, boost::shared_ptr<BlockEntity> entity);
     int countInstanceOf(unsigned long long type, bool exact, unsigned int* count, unsigned int* result);
     int countInstanceOfInRange(unsigned long long type, bool exact, int range, int x, int y, int z);
+#ifdef MINECRAFT_PC
+    int countInstanceOfInRange(unsigned long long type, bool exact, int range, int x, int y, int z, int flag,
+                               bool flagValue);
+    int countInstanceOfInColumns(unsigned long long type, bool exact, const BoundingBox& box);
+#endif
     virtual void addEntities(std::vector<boost::shared_ptr<Entity> >* entities);
     virtual void removeEntities(std::vector<boost::shared_ptr<Entity> >* entities);
     bool mayPlace(Block* block, const BlockPos& pos, bool replaceable, const Direction* direction,
@@ -419,6 +424,9 @@ public:
     virtual void sendPacketToServer(boost::shared_ptr<Packet> packet);
     LootTables* getLootTables();
     virtual BlockPos* findNearestMapFeature(const std::wstring& feature, const BlockPos& pos, bool findUnexplored);
+#ifdef MINECRAFT_PC
+    virtual bool isPosInFeature(const std::wstring& feature, const BlockPos& pos);
+#endif
     int getAuxValueForMap(PlayerUID uid, int dimension, const BlockPos& pos, int scale);
     LevelChunk* getCacheChunkDirect(int x, int z);
     bool isChunkPostPostProcessed(int x, int z);
@@ -447,6 +455,9 @@ public:
     boost::shared_ptr<SavedData> getSavedData(const std::type_info& type, const std::wstring& id);
     int getFreeAuxValueFor(const std::wstring& id);
     int getAuxValueForMap(PlayerUID uid, int dimension, int x, int z, int scale);
+#ifdef MINECRAFT_PC
+    int getAuxValueForLockedMap(PlayerUID uid, int mapId, int* lockIndex);
+#endif
     void globalLevelEvent(int type, const BlockPos& pos, int data);
     Random* getRandomFor(int x, int y, int z);
     static long long fjGetRandomFor(long long seed, int x, int y, int z);

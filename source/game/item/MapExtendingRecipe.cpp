@@ -16,6 +16,13 @@
 
 static ItemInstance** gMapExtendingIngredients = NULL;
 
+#ifdef MINECRAFT_PC
+MapExtendingRecipe::MapExtendingRecipe()
+    : ShapedRecipe(3, 3, gMapExtendingIngredients, new ItemInstance(Items::map, 0, 0), -1)
+{
+}
+#endif
+
 MapExtendingRecipe::~MapExtendingRecipe()
 {
 }
@@ -54,10 +61,12 @@ bool MapExtendingRecipe::isExplorationMap(const boost::shared_ptr<MapItemSavedDa
 
 bool MapExtendingRecipe::matches(boost::shared_ptr<CraftingContainer> craftingContainer, Level* level)
 {
+#ifndef MINECRAFT_PC
     if (!ShapedRecipe::matches(craftingContainer, level))
     {
         return false;
     }
+#endif
 
     not_null_ptr<ItemInstance> map = ItemInstance::EMPTY;
     unsigned int i;
@@ -80,6 +89,12 @@ bool MapExtendingRecipe::matches(boost::shared_ptr<CraftingContainer> craftingCo
     {
         return false;
     }
+#ifdef MINECRAFT_PC
+    if (data->mLocked)
+    {
+        return false;
+    }
+#endif
     if (isExplorationMap(data))
     {
         return false;

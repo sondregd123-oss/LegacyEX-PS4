@@ -113,6 +113,51 @@ bool FallingBlockEntity::isPickable()
     return !mRemoved;
 }
 
+#ifdef MINECRAFT_PC
+void FallingBlockEntity::placeBlock(Block* block, const BlockState* landedOn, const BlockPos& pos, bool inWater)
+{
+    if (mLevel->mayPlace(block, pos, true, Direction::UP, boost::shared_ptr<Entity>())
+        && (inWater || !FallingBlock::isFree(mLevel->getBlockState(pos.below())))
+        && mLevel->setBlock(pos, mBlockState, Block::UPDATE_ALL, false))
+    {
+        FallingBlock* fallingBlock = dynamic_cast<FallingBlock*>(block);
+        if (fallingBlock != NULL)
+        {
+            fallingBlock->onLand(mLevel, pos, mBlockState, landedOn);
+        }
+
+        if (mBlockEntityData != NULL && block->mBlockEntity)
+        {
+            boost::shared_ptr<BlockEntity> blockEntity = mLevel->getBlockEntity(pos);
+            if (blockEntity != NULL)
+            {
+                CompoundTag* blockEntityTag = blockEntity->save(new CompoundTag());
+                boost::unordered_map<std::wstring, Tag*>* tags = mBlockEntityData->getAllTagsMap();
+                for (boost::unordered_map<std::wstring, Tag*>::iterator it = tags->begin();
+                     it != tags->end(); ++it)
+                {
+                    Tag* tag = it->second;
+                    if (it->first.compare(L"x") != 0 && it->first.compare(L"y") != 0
+                        && it->first.compare(L"z") != 0)
+                    {
+                        blockEntityTag->put(it->first, tag->copy());
+                    }
+                }
+                delete tags;
+                blockEntity->load(blockEntityTag);
+                blockEntity->setChanged();
+            }
+        }
+    }
+    else if (mDropItem && mLevel->getGameRules()->getBoolean(GameRules::RULE_DOENTITYDROPS))
+    {
+        spawnAtLocation(boost::shared_ptr<ItemInstance>(
+                            new ItemInstance(block, 1, block->getSpawnResourcesAuxValue(mBlockState))),
+                        0.0f);
+    }
+}
+#endif
+
 void FallingBlockEntity::tick()
 {
     PIXBeginNamedEvent(0.0F, "Falling Block Entity tick");
@@ -193,6 +238,9 @@ void FallingBlockEntity::tick()
                 remove();
                 if (!mCancelDrop)
                 {
+#ifdef MINECRAFT_PC
+                    placeBlock(block, landedOn, pos, inWater);
+#else
                     if (mLevel->mayPlace(block, pos, true, Direction::UP, boost::shared_ptr<Entity>())
                         && (inWater || !FallingBlock::isFree(mLevel->getBlockState(pos.below())))
                         && mLevel->setBlock(pos, mBlockState, Block::UPDATE_ALL, false))
@@ -232,6 +280,7 @@ void FallingBlockEntity::tick()
                                             new ItemInstance(block, 1, block->getSpawnResourcesAuxValue(mBlockState))),
                                         0.0f);
                     }
+#endif
                 }
                 else if (dynamic_cast<FallingBlock*>(block) != NULL)
                 {

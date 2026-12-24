@@ -525,7 +525,23 @@ static const wchar_t* COLOUR_NAMES[ColourTable::NUM_COLOURS] = {L"NOTSET",
                                                                 L"Glide_Ghost_Slow",
                                                                 L"Glide_Ghost_Medium",
                                                                 L"Glide_Ghost_Fast",
-                                                                L"Cauldron_Water"};
+                                                                L"Cauldron_Water",
+#ifdef MINECRAFT_PC
+                                                                L"Shulker_Box_Undyed",
+                                                                L"Mob_Cat_Colour1",
+                                                                L"Mob_Cat_Colour2",
+                                                                L"Mob_Panda_Colour1",
+                                                                L"Mob_Panda_Colour2",
+                                                                L"Mob_Pillager_Colour1",
+                                                                L"Mob_Pillager_Colour2",
+                                                                L"Mob_Ravager_Colour1",
+                                                                L"Mob_Ravager_Colour2",
+                                                                L"Mob_Wandering_Trader_Colour1",
+                                                                L"Mob_Wandering_Trader_Colour2",
+                                                                L"Effect_BadOmen",
+                                                                L"Effect_VillageHero",
+#endif
+};
 
 static ColourNameMap sColourIndicesByName;
 static BiomeColourInfoMap sBiomeColourInfo;

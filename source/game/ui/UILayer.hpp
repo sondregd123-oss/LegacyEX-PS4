@@ -97,7 +97,9 @@ enum EUIScene
     EUIScene_PcGlideSections = 0xd,
     EUIScene_PcTextureOverride = 0xe,
     EUIScene_PcFriendsMenu = 0x53,
-    EUIScene_None = 0x54,
+    EUIScene_GrindstoneMenu = 0x54,
+    EUIScene_CartographyMenu = 0x55,
+    EUIScene_None = 0x56,
 #else
     EUIScene_None = 0x53,
 #endif

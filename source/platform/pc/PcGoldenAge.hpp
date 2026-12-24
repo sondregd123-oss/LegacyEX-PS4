@@ -9,6 +9,8 @@ class SoundEvent;
 
 bool PcGoldenAgeInstalled();
 bool PcGoldenAgeOn(int group);
+bool PcOriginalGraphicsAvailable();
+bool PcOriginalGraphicsOn();
 void PcGoldenAgeSetGroups(int groups);
 void PcGoldenAgeRefresh(int previousGroups);
 void PcGoldenAgePatchAtlas(int iconType, BufferedImage* image);

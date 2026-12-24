@@ -4,8 +4,14 @@
 #include "game/item/Items.hpp"
 #include "game/world/block/Blocks.hpp"
 #include "game/world/block/FlowerBlock.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 std::vector<const BannerPattern*> BannerPattern::PATTERNS;
+#ifdef MINECRAFT_PC
+std::vector<const BannerPattern*> BannerPattern::LOOM_PATTERNS;
+#endif
 
 const BannerPattern* BannerPattern::BASE = NULL;
 BannerPattern* BannerPattern::SQUARE_BOTTOM_LEFT = NULL;
@@ -385,9 +391,26 @@ BannerPattern::BannerPattern(unsigned int id, const std::wstring& name, ItemInst
     patternItem = item;
 }
 
+#ifdef MINECRAFT_PC
+BannerPattern::BannerPattern(unsigned int patternId, unsigned int atlas, const std::wstring& name, int* names,
+                             wchar_t tab, std::vector<const BannerPattern*>& list, ItemInstance* item)
+{
+    id = patternId;
+    atlasIndex = atlas;
+    hashname = name;
+    patternItem = item;
+    displayName = names;
+    craftingMenuTab = (unsigned short)tab;
+    list.push_back(this);
+}
+#endif
+
 void BannerPattern::_init(unsigned int id, const std::wstring& name, int* names, wchar_t tab)
 {
     atlasIndex = id;
+#ifdef MINECRAFT_PC
+    this->id = id;
+#endif
     hashname = name;
     patternItem = NULL;
     displayName = names;
@@ -422,10 +445,25 @@ void BannerPattern::staticCtor()
     BASE = new BannerPattern(0, L"b", BASE_DISPLAY_NAMES, L'0');
     BORDER = new BannerPattern(1, L"bo", L"###", L"#*#", L"###", BORDER_DISPLAY_NAMES, L'4');
     BRICKS = new BannerPattern(2, L"bri", new ItemInstance(Blocks::brick_block), BRICKS_DISPLAY_NAMES, L'4');
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        new BannerPattern(38, 2, L"brip", BRICKS_DISPLAY_NAMES, L'4', PATTERNS,
+                          new ItemInstance(Items::bannerPattern, 1, 4));
+#endif
     CIRCLE_MIDDLE = new BannerPattern(3, L"mc", L"   ", L" # ", L" * ", CIRCLE_MIDDLE_DISPLAY_NAMES, L'3');
     CREEPER = new BannerPattern(4, L"cre", new ItemInstance(Items::skull, 1, 4), CREEPER_DISPLAY_NAMES, L'5');
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        new BannerPattern(39, 4, L"crep", CREEPER_DISPLAY_NAMES, L'5', PATTERNS,
+                          new ItemInstance(Items::bannerPattern, 1, 0));
+#endif
     CROSS = new BannerPattern(5, L"cr", L"# #", L" # ", L"#*#", CROSS_DISPLAY_NAMES, L'1');
     CURLY_BORDER = new BannerPattern(6, L"cbo", new ItemInstance(Blocks::vine), CURLY_BORDER_DISPLAY_NAMES, L'4');
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        new BannerPattern(40, 6, L"cbop", CURLY_BORDER_DISPLAY_NAMES, L'4', PATTERNS,
+                          new ItemInstance(Items::bannerPattern, 1, 5));
+#endif
     DIAGONAL_LEFT = new BannerPattern(7, L"ld", L"## ", L"#* ", L"   ", DIAGONAL_LEFT_DISPLAY_NAMES, L'2');
     DIAGONAL_RIGHT_MIRROR = new BannerPattern(8, L"rud", L" ##", L" *#", L"   ", DIAGONAL_RIGHT_MIRROR_DISPLAY_NAMES,
                                               L'2');
@@ -435,6 +473,11 @@ void BannerPattern::staticCtor()
     FLOWER = new BannerPattern(11, L"flo",
                                new ItemInstance(Blocks::red_flower, 1, FlowerBlock::Flower::OXEYE_DAISY->getData()),
                                FLOWER_DISPLAY_NAMES, L'5');
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        new BannerPattern(41, 11, L"flop", FLOWER_DISPLAY_NAMES, L'5', PATTERNS,
+                          new ItemInstance(Items::bannerPattern, 1, 2));
+#endif
     GRADIENT = new BannerPattern(12, L"gra", L"#*#", L" # ", L" # ", GRADIENT_DISPLAY_NAMES, L'4');
     GRADIENT_UP = new BannerPattern(13, L"gru", L" # ", L" # ", L"#*#", GRADIENT_UP_DISPLAY_NAMES, L'4');
     HALF_HORIZONTAL = new BannerPattern(14, L"hh", L"###", L"###", L" * ", HALF_HORIZONTAL_DISPLAY_NAMES, L'2');
@@ -444,8 +487,18 @@ void BannerPattern::staticCtor()
     HALF_VERTICAL_MIRROR = new BannerPattern(17, L"vhr", L" ##", L"*##", L" ##", HALF_VERTICAL_MIRROR_DISPLAY_NAMES,
                                              L'2');
     MOJANG = new BannerPattern(18, L"moj", new ItemInstance(Items::goldenApple, 1, 1), MOJANG_DISPLAY_NAMES, L'5');
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        new BannerPattern(42, 18, L"mojp", MOJANG_DISPLAY_NAMES, L'5', PATTERNS,
+                          new ItemInstance(Items::bannerPattern, 1, 3));
+#endif
     RHOMBUS_MIDDLE = new BannerPattern(19, L"mr", L" # ", L"#*#", L" # ", RHOMBUS_MIDDLE_DISPLAY_NAMES, L'3');
     SKULL = new BannerPattern(20, L"sku", new ItemInstance(Items::skull, 1, 1), SKULL_DISPLAY_NAMES, L'5');
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        new BannerPattern(43, 20, L"skup", SKULL_DISPLAY_NAMES, L'5', PATTERNS,
+                          new ItemInstance(Items::bannerPattern, 1, 1));
+#endif
     STRIPE_SMALL = new BannerPattern(21, L"ss", L"# #", L"#*#", L"   ", STRIPE_SMALL_DISPLAY_NAMES, L'1');
     SQUARE_BOTTOM_LEFT = new BannerPattern(22, L"bl", L"   ", L" * ", L"#  ", SQUARE_BOTTOM_LEFT_DISPLAY_NAMES, L'3');
     SQUARE_BOTTOM_RIGHT = new BannerPattern(23, L"br", L"   ", L" * ", L"  #", SQUARE_BOTTOM_RIGHT_DISPLAY_NAMES, L'3');
@@ -464,6 +517,40 @@ void BannerPattern::staticCtor()
     TRIANGLE_TOP = new BannerPattern(36, L"tt", L"# #", L" # ", L" * ", TRIANGLE_TOP_DISPLAY_NAMES, L'3');
     TRIANGLES_BOTTOM = new BannerPattern(37, L"bts", L"   ", L"#*#", L" # ", TRIANGLES_BOTTOM_DISPLAY_NAMES, L'3');
     TRIANGLES_TOP = new BannerPattern(38, L"tts", L" # ", L"#*#", L"   ", TRIANGLES_TOP_DISPLAY_NAMES, L'3');
+#ifdef MINECRAFT_PC
+    new BannerPattern(101, 1, L"bo", BORDER_DISPLAY_NAMES, L'4', LOOM_PATTERNS);
+    new BannerPattern(103, 3, L"mc", CIRCLE_MIDDLE_DISPLAY_NAMES, L'3', LOOM_PATTERNS);
+    new BannerPattern(105, 5, L"cr", CROSS_DISPLAY_NAMES, L'1', LOOM_PATTERNS);
+    new BannerPattern(107, 7, L"ld", DIAGONAL_LEFT_DISPLAY_NAMES, L'2', LOOM_PATTERNS);
+    new BannerPattern(108, 8, L"rud", DIAGONAL_RIGHT_MIRROR_DISPLAY_NAMES, L'2', LOOM_PATTERNS);
+    new BannerPattern(109, 9, L"lud", DIAGONAL_LEFT_MIRROR_DISPLAY_NAMES, L'2', LOOM_PATTERNS);
+    new BannerPattern(110, 10, L"rd", DIAGONAL_RIGHT_DISPLAY_NAMES, L'2', LOOM_PATTERNS);
+    new BannerPattern(112, 12, L"gra", GRADIENT_DISPLAY_NAMES, L'4', LOOM_PATTERNS);
+    new BannerPattern(113, 13, L"gru", GRADIENT_UP_DISPLAY_NAMES, L'4', LOOM_PATTERNS);
+    new BannerPattern(114, 14, L"hh", HALF_HORIZONTAL_DISPLAY_NAMES, L'2', LOOM_PATTERNS);
+    new BannerPattern(115, 15, L"hhb", HALF_HORIZONTAL_MIRROR_DISPLAY_NAMES, L'2', LOOM_PATTERNS);
+    new BannerPattern(116, 16, L"vh", HALF_VERTICAL_DISPLAY_NAMES, L'2', LOOM_PATTERNS);
+    new BannerPattern(117, 17, L"vhr", HALF_VERTICAL_MIRROR_DISPLAY_NAMES, L'2', LOOM_PATTERNS);
+    new BannerPattern(119, 19, L"mr", RHOMBUS_MIDDLE_DISPLAY_NAMES, L'3', LOOM_PATTERNS);
+    new BannerPattern(121, 21, L"ss", STRIPE_SMALL_DISPLAY_NAMES, L'1', LOOM_PATTERNS);
+    new BannerPattern(122, 22, L"bl", SQUARE_BOTTOM_LEFT_DISPLAY_NAMES, L'3', LOOM_PATTERNS);
+    new BannerPattern(123, 23, L"br", SQUARE_BOTTOM_RIGHT_DISPLAY_NAMES, L'3', LOOM_PATTERNS);
+    new BannerPattern(124, 24, L"tl", SQUARE_TOP_LEFT_DISPLAY_NAMES, L'3', LOOM_PATTERNS);
+    new BannerPattern(125, 25, L"tr", SQUARE_TOP_RIGHT_DISPLAY_NAMES, L'3', LOOM_PATTERNS);
+    new BannerPattern(126, 26, L"sc", STRAIGHT_CROSS_DISPLAY_NAMES, L'1', LOOM_PATTERNS);
+    new BannerPattern(127, 27, L"bs", STRIPE_BOTTOM_DISPLAY_NAMES, L'1', LOOM_PATTERNS);
+    new BannerPattern(128, 28, L"cs", STRIPE_CENTER_DISPLAY_NAMES, L'1', LOOM_PATTERNS);
+    new BannerPattern(129, 29, L"dls", STRIPE_DOWNLEFT_DISPLAY_NAMES, L'1', LOOM_PATTERNS);
+    new BannerPattern(130, 30, L"drs", STRIPE_DOWNRIGHT_DISPLAY_NAMES, L'1', LOOM_PATTERNS);
+    new BannerPattern(131, 31, L"ls", STRIPE_LEFT_DISPLAY_NAMES, L'1', LOOM_PATTERNS);
+    new BannerPattern(132, 32, L"ms", STRIPE_MIDDLE_DISPLAY_NAMES, L'1', LOOM_PATTERNS);
+    new BannerPattern(133, 33, L"rs", STRIPE_RIGHT_DISPLAY_NAMES, L'1', LOOM_PATTERNS);
+    new BannerPattern(134, 34, L"ts", STRIPE_TOP_DISPLAY_NAMES, L'1', LOOM_PATTERNS);
+    new BannerPattern(135, 35, L"bt", TRIANGLE_BOTTOM_DISPLAY_NAMES, L'3', LOOM_PATTERNS);
+    new BannerPattern(136, 36, L"tt", TRIANGLE_TOP_DISPLAY_NAMES, L'3', LOOM_PATTERNS);
+    new BannerPattern(137, 37, L"bts", TRIANGLES_BOTTOM_DISPLAY_NAMES, L'3', LOOM_PATTERNS);
+    new BannerPattern(138, 38, L"tts", TRIANGLES_TOP_DISPLAY_NAMES, L'3', LOOM_PATTERNS);
+#endif
 }
 
 arrayWithLength<std::wstring> BannerPattern::getPatterns() const
@@ -490,6 +577,13 @@ unsigned int BannerPattern::getAtlasIndex() const
 {
     return atlasIndex;
 }
+
+#ifdef MINECRAFT_PC
+unsigned int BannerPattern::getId() const
+{
+    return id;
+}
+#endif
 
 unsigned short BannerPattern::getCraftingMenuTab() const
 {

@@ -1,5 +1,6 @@
 #include "game/core/DyeColor.hpp"
 #include "game/core/StringIds.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 
 const DyeColor* DyeColor::WHITE;
 const DyeColor* DyeColor::ORANGE;
@@ -20,7 +21,11 @@ const DyeColor* DyeColor::BLACK;
 
 std::vector<const DyeColor*> DyeColor::COLORS;
 const DyeColor* DyeColor::BY_BLOCK_DATA[16];
+#ifdef MINECRAFT_PC
+const DyeColor* DyeColor::BY_ITEM_DATA[20];
+#else
 const DyeColor* DyeColor::BY_ITEM_DATA[16];
+#endif
 const std::wstring DyeColor::TEXTURE_NAMES[16] = {L"black",      L"red",     L"green",  L"brown", L"blue", L"purple",
                                                   L"cyan",       L"silver",  L"gray",   L"pink",  L"lime", L"yellow",
                                                   L"light_blue", L"magenta", L"orange", L"white"};
@@ -106,6 +111,12 @@ void DyeColor::staticCtor()
         BY_BLOCK_DATA[color->getBlockData()] = color;
         BY_ITEM_DATA[color->getItemData()] = color;
     }
+#ifdef MINECRAFT_PC
+    BY_ITEM_DATA[16] = BLACK;
+    BY_ITEM_DATA[17] = BLUE;
+    BY_ITEM_DATA[18] = BROWN;
+    BY_ITEM_DATA[19] = WHITE;
+#endif
 }
 
 const DyeColor* DyeColor::byBlockData(int blockData)
@@ -120,6 +131,12 @@ const DyeColor* DyeColor::byBlockData(int blockData)
 
 const DyeColor* DyeColor::byItemData(int itemData)
 {
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled() && itemData >= 16 && itemData < 20)
+    {
+        return BY_ITEM_DATA[itemData];
+    }
+#endif
     if (itemData < 0 || itemData >= 16)
     {
         itemData = 0;
@@ -137,6 +154,23 @@ int DyeColor::getItemData() const
 {
     return itemData;
 }
+
+#ifdef MINECRAFT_PC
+std::vector<int> DyeColor::getItemDataValues() const
+{
+    std::vector<int> values;
+    values.push_back(itemData);
+    if (PcUpdate114Enabled())
+    {
+        for (int extra = 16; extra < 20; ++extra)
+        {
+            if (BY_ITEM_DATA[extra] == this)
+                values.push_back(extra);
+        }
+    }
+    return values;
+}
+#endif
 
 int DyeColor::getName() const
 {

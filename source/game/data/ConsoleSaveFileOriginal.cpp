@@ -11,6 +11,10 @@
 #include "game/core/FileHeader.hpp"
 #include "game/core/PIXNamedEvents.hpp"
 #include "game/world/LevelGenerationOptions.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcSaveBuffer.hpp"
+#include "platform/pc/PcSaveRegions.hpp"
+#endif
 
 #ifdef RECON_NATIVE
 #include "win32_memory.hpp"
@@ -29,7 +33,11 @@ ConsoleSaveFileOriginal::ConsoleSaveFileOriginal(const std::wstring& filename, v
     : ConsoleSaveFileCommon()
 {
     if (s_saveData == NULL)
+#ifdef MINECRAFT_PC
+        s_saveData = PcSaveBufferReserve();
+#else
         s_saveData = VirtualAlloc(NULL, 0x4000000, 0x2000, 4);
+#endif
     mData = s_saveData;
 
     unsigned int saveDataSize = dataSize;
@@ -99,7 +107,11 @@ void ConsoleSaveFileOriginal::AllocInitialQuota(unsigned int size)
         initialSize = SAVE_DATA_MIN_QUOTA;
 
     unsigned int pages = (initialSize + (SAVE_DATA_PAGE_SIZE - 1)) / SAVE_DATA_PAGE_SIZE;
+#ifdef MINECRAFT_PC
+    PcSaveBufferCommit(s_saveData, pages * SAVE_DATA_PAGE_SIZE);
+#else
     VirtualAlloc(s_saveData, pages * SAVE_DATA_PAGE_SIZE, 0x1000, 4);
+#endif
     s_saveDataSize = pages;
 }
 
@@ -109,9 +121,13 @@ void ConsoleSaveFileOriginal::ReAlloc(unsigned int size)
     if (size > currentSize)
     {
         unsigned int pages = (size + (SAVE_DATA_PAGE_SIZE - 1)) / SAVE_DATA_PAGE_SIZE;
+#ifdef MINECRAFT_PC
+        PcSaveBufferCommit(s_saveData, size > pages * SAVE_DATA_PAGE_SIZE ? size : pages * SAVE_DATA_PAGE_SIZE);
+#else
         void* result = VirtualAlloc(s_saveData, pages * SAVE_DATA_PAGE_SIZE, 0x1000, 4);
         if (result == NULL)
             __debugbreak();
+#endif
         s_saveDataSize = pages;
     }
 }
@@ -158,6 +174,10 @@ bool ConsoleSaveFileOriginal::readFile(FileEntry* entry, void* buffer, unsigned 
 
 void ConsoleSaveFileOriginal::Flush(bool, bool)
 {
+#ifdef MINECRAFT_PC
+    if (!PcSaveWaitForRunningSave())
+        return;
+#endif
     LockSaveAccess();
     finalizeWrite();
     _LARGE_INTEGER frequency;

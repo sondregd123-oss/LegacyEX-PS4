@@ -10,6 +10,9 @@
 #include "game/util/Random.hpp"
 #include "game/world/Level.hpp"
 #include "game/world/biome/Biome.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/world/biome/BiomeSource.hpp"
 #include "game/world/block/BlockPos.hpp"
 #include "game/world/generation/FlatGeneratorInfo.hpp"
@@ -181,3 +184,20 @@ EStructureStart OceanRuinFeature::OceanRuinStart::GetType()
 {
     return eStructureStart_OceanRuin;
 }
+
+#ifdef MINECRAFT_PC
+void OceanRuinFeature::OceanRuinStart::postProcess(Level* level, Random& random, BoundingBox* box)
+{
+    StructureStart::postProcess(level, random, box);
+    if (!PcUpdate114Enabled())
+        return;
+    BoundingBox* oldBox = mBoundingBox;
+    calculateBoundingBox();
+    bool moved = oldBox->y0 != mBoundingBox->y0 || oldBox->y1 != mBoundingBox->y1;
+    *oldBox = *mBoundingBox;
+    delete mBoundingBox;
+    mBoundingBox = oldBox;
+    if (moved)
+        setDirty();
+}
+#endif

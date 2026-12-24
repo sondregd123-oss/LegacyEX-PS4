@@ -45,6 +45,7 @@
 #include "vendor/DiskSaveBuffer.hpp"
 #ifdef MINECRAFT_PC
 #include "platform/pc/PcNetworkSession.hpp"
+#include "platform/pc/PcSaveManager.hpp"
 #include "platform/pc/PcTutorials.hpp"
 #endif
 
@@ -564,6 +565,10 @@ void IUIScene_LoadCreateJoin::_updateTooltips()
 
     if (m_partyGamesAvailable && DoesGamesListHaveFocus())
         partyTooltip = m_partyGamesOnly ? IDS_TOOLTIPS_ALL_GAMES : IDS_TOOLTIPS_PARTY_GAMES;
+#ifdef MINECRAFT_PC
+    if (!m_miniGames && !GetHideLoadTab() && m_currentTab == 0 && !PcSaveManagerIsOpen() && PcSaveManagerFound())
+        partyTooltip = ePcString_SaveManager;
+#endif
 
     if (gProfile->IsFullVersion() && gStorage->GetSaveDisabled())
         DoesLoadListHaveFocus();
@@ -681,6 +686,17 @@ bool IUIScene_LoadCreateJoin::handleKeyDown(int pad, int action, bool)
             gConsoleUIController.PlayUISFX(SoundEvents::UI_PRESS);
         }
         break;
+#ifdef MINECRAFT_PC
+    case EControllerActions_MenuX:
+        if (!m_miniGames && !GetHideLoadTab() && m_currentTab == 0 && !PcSaveManagerIsOpen() && PcSaveManagerFound())
+        {
+            gConsoleUIController.PlayUISFX(SoundEvents::UI_PRESS);
+            PcSaveManagerOpen(pad);
+            updateTooltips();
+            handled = true;
+        }
+        break;
+#endif
     case EControllerActions_MenuRight:
     case EControllerActions_MenuRightScroll:
     {

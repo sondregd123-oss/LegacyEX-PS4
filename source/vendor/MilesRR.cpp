@@ -901,10 +901,9 @@ extern "C" unsigned long long rrAtomicCmpXchg64(volatile unsigned long long* pTa
     unsigned long long uPrevious;
 
     rrAtomicMemoryBarrierFull();
-    uint64_t uPrevious64;
-    // uint64_t is unsigned long on the PS4 and unsigned long long on Windows; same width.
-    OSCompareAndSwapAtomicEx64(reinterpret_cast<volatile uint64_t*>(pTarget), uComparand, uNewValue, &uPrevious64);
-    uPrevious = uPrevious64;
+    // the casts are between types of the same size; uint64_t is not unsigned long long everywhere
+    OSCompareAndSwapAtomicEx64(reinterpret_cast<volatile uint64_t*>(pTarget), uComparand, uNewValue,
+                               reinterpret_cast<uint64_t*>(&uPrevious));
     AcquireBarrier();
     return uPrevious;
 }

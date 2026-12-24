@@ -3,6 +3,11 @@
 #include <string>
 
 #include "game/core/CriticalSection.hpp"
+#ifdef MINECRAFT_PC
+#include "game/entity/mob/LivingEntity.hpp"
+#include "platform/pc/PcUpdate114.hpp"
+#include "platform/pc/PcWire.hpp"
+#endif
 #include "game/core/DataInputStream.hpp"
 #include "game/core/DataOutputStream.hpp"
 #include "game/entity/mob/EntityDataSerializers.hpp"
@@ -97,6 +102,32 @@ void SynchedEntityData::clearDirty()
     }
 }
 
+#ifdef MINECRAFT_PC
+static thread_local bool pcLivingOwner = false;
+
+void SynchedEntityData::PcSetLivingOwner(bool living)
+{
+    pcLivingOwner = living;
+}
+
+bool SynchedEntityData::PcOwnerIsLiving()
+{
+    return dynamic_cast<LivingEntity*>(mEntity) != NULL;
+}
+
+static int PcFieldNumber(int id)
+{
+    if (!pcLivingOwner || !PcWireConsole() || !PcUpdate114Enabled() || LivingEntity::DATA_SHIELD_RAISED_ID == NULL)
+        return id;
+    const int firstShield = LivingEntity::DATA_SHIELD_RAISED_ID->getId();
+    if (id >= firstShield && id < firstShield + 3)
+        return -1;
+    if (id >= firstShield + 3)
+        return id - 3;
+    return id;
+}
+#endif
+
 template <class T>
 void SynchedEntityData::writeDataItem(DataOutputStream* output, DataItem_Impl<T>* item)
 {
@@ -104,7 +135,14 @@ void SynchedEntityData::writeDataItem(DataOutputStream* output, DataItem_Impl<T>
 
     EntityDataSerializerEnum::EEntityDataSerializer serializerId = accessor->getSerializer()->getId();
 
+#ifdef MINECRAFT_PC
+    const int fieldNumber = PcFieldNumber(accessor->getId());
+    if (fieldNumber < 0)
+        return;
+    output->writeByte(fieldNumber);
+#else
     output->writeByte(accessor->getId());
+#endif
     output->writeByte(serializerId);
 
     EnterCriticalSection(&sDataItemLock);

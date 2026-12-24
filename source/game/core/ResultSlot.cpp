@@ -2,6 +2,7 @@
 
 #include "game/item/CraftingContainer.hpp"
 #include "game/item/Inventory.hpp"
+#include "game/item/Item.hpp"
 #include "game/item/ItemInstance.hpp"
 #include "game/item/Recipes.hpp"
 #include "game/world/generation/Player.hpp"
@@ -63,6 +64,10 @@ not_null_ptr<ItemInstance> ResultSlot::onTake(boost::shared_ptr<Player> player, 
     {
         not_null_ptr<ItemInstance> current = mCraftSlots->getItem(index);
         not_null_ptr<ItemInstance> remainder = remaining[index];
+#ifdef MINECRAFT_PC
+        if (current->getItem()->isBannerPatternItem())
+            continue;
+#endif
         if (!current->isEmpty())
         {
             mCraftSlots->removeItem(index, 1);

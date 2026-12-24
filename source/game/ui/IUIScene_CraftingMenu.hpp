@@ -25,6 +25,9 @@ struct _CraftingPanelScreenInput
     int x;
     int y;
     int z;
+#ifdef MINECRAFT_PC
+    bool loom;
+#endif
 };
 
 class IUIScene_CraftingMenu
@@ -37,6 +40,7 @@ public:
     int getCurrentGroup();
     int GetRecipeId(int group, int recipe);
     bool isSpinnerGroup();
+    bool isBannerTab();
     bool isInventoryItem();
     bool isDuplicateItem();
     bool isCustomRecipe();
@@ -65,6 +69,9 @@ public:
     void RemoveLastCustomRecipeIngredient();
     void updateAccumulatedItem();
     int getCurrentVSlotMax();
+#ifdef MINECRAFT_PC
+    void fitVerticalSlots();
+#endif
     const wchar_t* GetGroupNameText(int group);
     void refreshAllSlots();
     void ClearCustomRecipeIngredients();
@@ -125,14 +132,27 @@ public:
 protected:
     static int m_craftingTabOrder2x2[4];
     static int m_craftingTabOrder3x3[4];
+#ifdef MINECRAFT_PC
+    static int m_groupMap1x1[6][7];
+    static int m_groupMap2x2[6][7];
+    static int m_groupMap3x3[6][7];
+#else
     static int m_groupMap2x2[5][7];
     static int m_groupMap3x3[5][7];
+#endif
 
+#ifdef MINECRAFT_PC
+    int m_recipeTable[12][62];
+#else
     int m_recipeTable[12][50];
+#endif
     int m_horizontalSlot;
     int m_verticalColumn;
     int m_recipePage;
     int m_craftingMode;
+#ifdef MINECRAFT_PC
+    bool m_showAllRecipes;
+#endif
     boost::shared_ptr<Player> m_player;
     int m_currentGroup;
     int m_groupCount;
@@ -167,6 +187,9 @@ protected:
     int m_ingredientCount;
     bool m_tabsDirty;
     bool m_compactInventory;
+#ifdef MINECRAFT_PC
+    bool m_loom;
+#endif
     wchar_t m_ingredientDescriptionText[128][5];
     int m_currentTab;
     eTutorial_State m_previousTutorialState;

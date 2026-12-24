@@ -25,6 +25,8 @@ struct ShaderAlbedoRequest
     float colours[4][4] = {};
     float diffuse[4] = {};
     float mask[8][4] = {};
+    // LegacyEX: how many mip levels the result has, 0 for all of them
+    int levels = 0;
 };
 
 class ShaderAlbedoBaker
@@ -41,6 +43,7 @@ private:
         GLuint texture = 0;
         int width = 0;
         int height = 0;
+        int levels = 0;
         unsigned long long lastUsed = 0;
     };
 

@@ -376,6 +376,15 @@ void UIScene_SuperFlatEditLayer::dmouse(float& moveX, float& moveY, float& direc
     if (std::fabs(moveY) >= 0.01f)
         result = moveY / std::fabs(moveY);
     directionY = result;
+#ifdef MINECRAFT_PC
+    if (getComponentByLocation(m_pointerPosition) != 0)
+    {
+        if (std::fabs(moveX) > std::fabs(moveY))
+            directionY = 0.0f;
+        else
+            directionX = 0.0f;
+    }
+#endif
 }
 
 void UIScene_SuperFlatEditLayer::componentCentre(UIControl& control, float& x, float& y)
@@ -613,10 +622,59 @@ void UIScene_SuperFlatEditLayer::onMouseTick()
     m_moveTicks = -10;
 }
 
+#ifdef MINECRAFT_PC
+unsigned long long PcOsMonotonicNanoseconds();
+bool PcInputMenuMouse(float* x, float* y);
+void PcInputHideMenuCursor();
+
+static int PcEditLayerSteps()
+{
+    static unsigned long long lastTime = 0;
+    static float pending = 0.0f;
+    unsigned long long now = PcOsMonotonicNanoseconds();
+    float passed = 1.0f;
+    if (lastTime != 0)
+        passed = static_cast<float>(now - lastTime) / 16666667.0f;
+    lastTime = now;
+    if (passed > 6.0f)
+    {
+        pending = 0.0f;
+        return 1;
+    }
+    pending += passed;
+    int steps = static_cast<int>(pending);
+    pending -= static_cast<float>(steps);
+    return steps;
+}
+#endif
+
 void UIScene_SuperFlatEditLayer::tick()
 {
     UIScene::tick();
+#ifdef MINECRAFT_PC
+    int steps = PcEditLayerSteps();
+    for (int i = 0; i < steps; ++i)
+        onMouseTick();
+    float cursorX = 0.0f;
+    float cursorY = 0.0f;
+    if (PcInputMenuMouse(&cursorX, &cursorY))
+    {
+        float pointerX = cursorX - m_mainPanel.getXPos();
+        float pointerY = cursorY - m_mainPanel.getYPos();
+        if (getComponentByLocation(pointerX, pointerY) == 0)
+        {
+            setNewPointerPos(pointerX, pointerY);
+            PcInputHideMenuCursor();
+        }
+        else if (getComponentByLocation(m_pointerPosition) == 0)
+        {
+            m_cursor.setVisible(false);
+            SetPointerText(ItemInstance::EMPTY);
+        }
+    }
+#else
     onMouseTick();
+#endif
     int width;
     int height;
     UIScene::m_layer->getRenderDimensions(width, height);

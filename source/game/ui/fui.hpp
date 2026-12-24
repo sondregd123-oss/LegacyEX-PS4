@@ -115,6 +115,7 @@ public:
     uintptr_t getFuiFileFromIndex(unsigned int index);
     fuiRenderNode* createNodeFromSymbol(const char* name, fuiRenderNode* parent);
     intptr_t findBitmapFromSymbol(const char* name, fuiFile** file);
+    bool hasSymbol(const char* name);
     void installTrueTypeFont(int fontIndex, const void** data, const char* name, unsigned short missingGlyph);
     void uninstallTrueTypeFont(const char* name);
     void installBitmapFont(fuiBitmapFont* font);

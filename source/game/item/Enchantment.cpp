@@ -27,8 +27,11 @@
 #include "game/item/KnockbackEnchantment.hpp"
 #include "game/item/LootBonusEnchantment.hpp"
 #include "game/item/MendingEnchantment.hpp"
+#include "game/item/MultiShotEnchantment.hpp"
 #include "game/item/not_null_ptr.hpp"
 #include "game/item/OxygenEnchantment.hpp"
+#include "game/item/ArrowPiercingEnchantment.hpp"
+#include "game/item/QuickChargeEnchantment.hpp"
 #include "game/item/ProtectionEnchantment.hpp"
 #include "game/item/ThornsEnchantment.hpp"
 #include "game/item/TridentChannelingEnchantment.hpp"
@@ -46,6 +49,7 @@
 #include "game/core/StringFormat.hpp"
 #ifdef MINECRAFT_PC
 #include "platform/pc/PcModHooks.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 #endif
 
 MappedRegistry<ResourceLocation, Enchantment*, boost::hash<ResourceLocation>, std::equal_to<ResourceLocation>,
@@ -301,6 +305,15 @@ void Enchantment::staticCtor()
     enchantmentRegistry->registerMapping(83, ResourceLocation(L"channeling"),
                                          new TridentChannelingEnchantment(Rarity::EPIC, mainHandSlots));
 #ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        enchantmentRegistry->registerMapping(90, ResourceLocation(L"multishot"),
+                                             new MultiShotEnchantment(Rarity::RARE, mainHandSlots));
+        enchantmentRegistry->registerMapping(91, ResourceLocation(L"quick_charge"),
+                                             new QuickChargeEnchantment(Rarity::UNCOMMON, mainHandSlots));
+        enchantmentRegistry->registerMapping(92, ResourceLocation(L"piercing"),
+                                             new ArrowPiercingEnchantment(Rarity::COMMON, mainHandSlots));
+    }
     PcModHooksAddEnchantments();
 #endif
 }

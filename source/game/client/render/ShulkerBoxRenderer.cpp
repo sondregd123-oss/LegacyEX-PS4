@@ -151,8 +151,16 @@ void ShulkerBoxRenderer::render(boost::shared_ptr<BlockEntity> blockEntity, doub
     }
     else
     {
+#ifdef MINECRAFT_PC
+        int colour;
+        if (shulker->getColor() == NULL)
+            colour = Minecraft::GetInstance()->getColourTable()->getColour(eMinecraftColour_Shulker_Box_Undyed);
+        else
+            colour = Minecraft::GetInstance()->getColourTable()->getColour(shulker->getColor()->getShulkerColor());
+#else
         const int colour = Minecraft::GetInstance()->getColourTable()->getColour(
             shulker->getColor()->getShulkerColor());
+#endif
         GlStateManager::color4f((float)((colour >> 16) & 0xFF) / 255.0F, (float)((colour >> 8) & 0xFF) / 255.0F,
                                 (float)(colour & 0xFF) / 255.0F, alpha);
         if (mModel->hasOverriddenParts())

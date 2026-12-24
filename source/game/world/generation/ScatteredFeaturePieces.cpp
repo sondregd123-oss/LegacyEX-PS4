@@ -701,13 +701,13 @@ bool ScatteredFeaturePieces::JunglePyramidPiece::postProcess(Level* level, Rando
     generateBox(level, box, 7, 9, 10, 7, 9, 10, false, random, mStoneSelector);
     generateBox(level, box, 5, 9, 7, 6, 9, 7, false, random, mStoneSelector);
 
-    const BlockState* stairsEast = Blocks::stone_stairs->defaultBlockState()->setValue(StairBlock::FACING,
+    const BlockState* stairsEast = Blocks::cobblestone_stairs->defaultBlockState()->setValue(StairBlock::FACING,
                                                                                        Direction::EAST);
-    const BlockState* stairsWest = Blocks::stone_stairs->defaultBlockState()->setValue(StairBlock::FACING,
+    const BlockState* stairsWest = Blocks::cobblestone_stairs->defaultBlockState()->setValue(StairBlock::FACING,
                                                                                        Direction::WEST);
-    const BlockState* stairsSouth = Blocks::stone_stairs->defaultBlockState()->setValue(StairBlock::FACING,
+    const BlockState* stairsSouth = Blocks::cobblestone_stairs->defaultBlockState()->setValue(StairBlock::FACING,
                                                                                         Direction::SOUTH);
-    const BlockState* stairsNorth = Blocks::stone_stairs->defaultBlockState()->setValue(StairBlock::FACING,
+    const BlockState* stairsNorth = Blocks::cobblestone_stairs->defaultBlockState()->setValue(StairBlock::FACING,
                                                                                         Direction::NORTH);
     placeBlock(level, stairsNorth, 5, 9, 6, box);
     placeBlock(level, stairsNorth, 6, 9, 6, box);

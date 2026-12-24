@@ -2,6 +2,7 @@
 
 #include "platform/pc/PcMods.hpp"
 #include "platform/pc/PcNativeMods.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 #include "platform/pc/PcScriptsInternal.hpp"
 
 #include <stdio.h>
@@ -40,10 +41,21 @@ namespace
 {
 const int STRING_BASE = 0x7FD00000;
 const int STRING_MASK = 0xFFF00000;
-const int FIRST_ITEM_ID = 466;
 const int LAST_ITEM_ID = 1023;
 const int ATLAS_COLUMNS = 16;
-const int BASE_ROWS[2] = {34, 17};
+
+int FirstItemId()
+{
+    return PcUpdate114Enabled() ? 474 : 466;
+}
+
+int BaseRows(int type)
+{
+    if (PcUpdate114Enabled())
+        return type == 0 ? 39 : 18;
+    return type == 0 ? 34 : 17;
+}
+
 const int BLOCK_ID_LIMIT = 4096;
 const size_t MAX_TEXTURE_SIZE = 4 * 1024 * 1024;
 
@@ -774,7 +786,7 @@ void AssignBlockIds()
     for (size_t i = 0; i < modBlocks.size(); ++i)
         order.push_back(&modBlocks[i]);
     std::sort(order.begin(), order.end(), ByKey);
-    const int range = kPcModLastBlockId - kPcModFirstBlockId + 1;
+    const int range = kPcModLastBlockId - PcModFirstBlockId() + 1;
     std::vector<bool> taken(range, false);
     for (size_t i = 0; i < order.size(); ++i)
     {
@@ -787,7 +799,7 @@ void AssignBlockIds()
         while (taken[slot])
             slot = (slot + 1) % range;
         taken[slot] = true;
-        order[i]->id = kPcModFirstBlockId + slot;
+        order[i]->id = PcModFirstBlockId() + slot;
     }
 }
 
@@ -1128,13 +1140,13 @@ void PcModContentRegisterItems()
         static bool ByKey(const ItemDef* a, const ItemDef* b) { return a->key < b->key; }
     };
     std::sort(order.begin(), order.end(), Compare::ByKey);
-    const int range = LAST_ITEM_ID - FIRST_ITEM_ID + 1;
+    const int range = LAST_ITEM_ID - FirstItemId() + 1;
     for (size_t i = 0; i < order.size(); ++i)
     {
         ItemDef& def = *order[i];
         int slot = (int)(Hash(def.key) % (unsigned int)range);
         int tries = 0;
-        while (Item::existsWithId(FIRST_ITEM_ID + slot) && tries < range)
+        while (Item::existsWithId(FirstItemId() + slot) && tries < range)
         {
             slot = (slot + 1) % range;
             ++tries;
@@ -1147,7 +1159,7 @@ void PcModContentRegisterItems()
         Item* item = 0;
         if (def.make != 0)
         {
-            item = (Item*)def.make(FIRST_ITEM_ID + slot);
+            item = (Item*)def.make(FirstItemId() + slot);
             if (item == 0)
             {
                 printf("[pc] content: %s: the mod made no item\n", def.key.c_str());
@@ -1162,7 +1174,7 @@ void PcModContentRegisterItems()
             item->setMaxStackSize(def.stack);
         }
         item->setDescriptionId(def.nameId, def.descriptionId);
-        Item::registerItem(FIRST_ITEM_ID + slot, ResourceLocation(Widen(def.mod), Widen(def.path)), item);
+        Item::registerItem(FirstItemId() + slot, ResourceLocation(Widen(def.mod), Widen(def.path)), item);
         def.item = item;
     }
 }
@@ -1297,7 +1309,7 @@ void PcModContentPatchAtlas(int type, BufferedImage* image)
     const std::deque<AtlasEntry>& atlas = atlasEntries[type == 0 ? 0 : 1];
     if (image == 0 || atlas.empty())
         return;
-    const int baseRows = BASE_ROWS[type == 0 ? 0 : 1];
+    const int baseRows = BaseRows(type);
     const int w = (int)image->getWidth();
     const int tile = w / ATLAS_COLUMNS;
     const int rows = (int)((atlas.size() + ATLAS_COLUMNS - 1) / ATLAS_COLUMNS);
@@ -1373,7 +1385,7 @@ void PcModContentBeginWorld(LevelData* levelData)
     w.missing.clear();
     for (int id = 0; id < BLOCK_ID_LIMIT; ++id)
     {
-        w.load[id] = id < kPcModFirstBlockId ? id : 0;
+        w.load[id] = id < PcModFirstBlockId() ? id : 0;
         w.save[id] = id;
     }
     std::set<int> used;
@@ -1382,7 +1394,7 @@ void PcModContentBeginWorld(LevelData* levelData)
         for (size_t i = 0; i < levelData->mModBlockIds.size(); ++i)
         {
             const int id = levelData->mModBlockIds[i].second;
-            if (id < kPcModFirstBlockId || id > kPcModLastBlockId || used.count(id) != 0)
+            if (id < PcModFirstBlockId() || id > kPcModLastBlockId || used.count(id) != 0)
                 continue;
             used.insert(id);
             w.ids[Utf8(levelData->mModBlockIds[i].first)] = id;
@@ -1401,7 +1413,7 @@ void PcModContentBeginWorld(LevelData* levelData)
         w.load[it->second] = match->second;
         w.save[match->second] = it->second;
     }
-    int nextId = kPcModFirstBlockId;
+    int nextId = PcModFirstBlockId();
     for (std::map<std::string, int>::const_iterator it = runtime.begin(); it != runtime.end(); ++it)
     {
         if (w.ids.count(it->first) != 0)
@@ -1463,14 +1475,14 @@ void PcModContentEndWorld()
 
 int PcModContentLoadBlockId(int id)
 {
-    if (!currentWorld.active || id < kPcModFirstBlockId)
+    if (!currentWorld.active || id < PcModFirstBlockId())
         return id;
     return id < BLOCK_ID_LIMIT ? currentWorld.load[id] : 0;
 }
 
 int PcModContentSaveBlockId(int id)
 {
-    if (!currentWorld.active || id < kPcModFirstBlockId || id >= BLOCK_ID_LIMIT)
+    if (!currentWorld.active || id < PcModFirstBlockId() || id >= BLOCK_ID_LIMIT)
         return id;
     return currentWorld.save[id];
 }
@@ -1483,4 +1495,9 @@ bool PcModContentSaveIsIdentity()
 std::wstring PcModContentMissingNotice()
 {
     return currentWorld.active ? currentWorld.missing : std::wstring();
+}
+
+int PcModFirstBlockId()
+{
+    return PcUpdate114Enabled() ? 366 : 319;
 }

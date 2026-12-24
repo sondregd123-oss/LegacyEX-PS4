@@ -54,6 +54,19 @@ public:
         virtual bool canContinueToUse();
     };
 
+    class LlamaDefendTraderTargetGoal : public HurtByTargetGoal
+    {
+    public:
+        LlamaDefendTraderTargetGoal(Llama* llama);
+        virtual bool canUse();
+        virtual bool canContinueToUse();
+        virtual void start();
+        virtual std::wstring getName() { return L"LlamaDefendTraderTarget"; }
+
+    private:
+        int mDefendTicks;
+    };
+
     Llama(Level* level);
     virtual ~Llama();
     static Entity* create(Level* level);
@@ -113,6 +126,9 @@ public:
     double followLeashSpeed();
     virtual void followMommy();
     virtual bool canEatGrass() const;
+    virtual bool mobInteract(const boost::shared_ptr<Player>& player, InteractionHand::EInteractionHand hand);
+    bool isTraderLlama();
+    void setTraderLlama();
     virtual uint64_t GetType();
     static void addDataWalkers(DataFixerUpper* fixer);
 
@@ -120,6 +136,7 @@ private:
     static const EntityDataAccessor<int>* DATA_STRENGTH;
     static const EntityDataAccessor<int>* DATA_SWAG;
     static const EntityDataAccessor<int>* DATA_VARIANT;
+    static const EntityDataAccessor<bool>* DATA_TRADER_LLAMA;
 
     bool mDidSpit;
     boost::weak_ptr<Llama> mCaravanHead;

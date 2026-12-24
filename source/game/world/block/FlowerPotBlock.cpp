@@ -28,6 +28,9 @@
 #include "game/world/generation/MultiPlayerLevel.hpp"
 #include "game/world/block/Material.hpp"
 #include "game/world/block/PlanksBlock.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/world/block/TallGrassBlock.hpp"
 #include "game/world/block/TypedBoxed.hpp"
 #include "game/world/block/Predicates.hpp"
@@ -77,6 +80,20 @@ FlowerPotBlock::Contents* FlowerPotBlock::Contents::FERN = new FlowerPotBlock::C
 FlowerPotBlock::Contents* FlowerPotBlock::Contents::CACTUS = new FlowerPotBlock::Contents(Contents::eContentsCactus,
                                                                                           L"cactus");
 
+#ifdef MINECRAFT_PC
+FlowerPotBlock::Contents* FlowerPotBlock::Contents::BAMBOO = new FlowerPotBlock::Contents(Contents::eContentsBamboo,
+                                                                                          L"bamboo");
+FlowerPotBlock::Contents* FlowerPotBlock::Contents::CORNFLOWER = new FlowerPotBlock::Contents(
+    Contents::eContentsCornflower, L"cornflower");
+FlowerPotBlock::Contents* FlowerPotBlock::Contents::LILY_OF_THE_VALLEY = new FlowerPotBlock::Contents(
+    Contents::eContentsLilyOfTheValley, L"lily_of_the_valley");
+
+int FlowerPotBlock::Contents::getCount()
+{
+    return PcUpdate114Enabled() ? static_cast<int>(eContents_Count) : static_cast<int>(eContents_CountTU75);
+}
+#endif
+
 const FlowerPotBlock::Contents* FlowerPotBlock::Contents::VALUES[FlowerPotBlock::Contents::eContents_Count] = {
     FlowerPotBlock::Contents::EMPTY,
     FlowerPotBlock::Contents::POPPY,
@@ -99,7 +116,13 @@ const FlowerPotBlock::Contents* FlowerPotBlock::Contents::VALUES[FlowerPotBlock:
     FlowerPotBlock::Contents::MUSHROOM_BROWN,
     FlowerPotBlock::Contents::DEAD_BUSH,
     FlowerPotBlock::Contents::FERN,
-    FlowerPotBlock::Contents::CACTUS};
+    FlowerPotBlock::Contents::CACTUS,
+#ifdef MINECRAFT_PC
+    FlowerPotBlock::Contents::BAMBOO,
+    FlowerPotBlock::Contents::CORNFLOWER,
+    FlowerPotBlock::Contents::LILY_OF_THE_VALLEY,
+#endif
+};
 
 EnumProperty<const FlowerPotBlock::Contents*>* FlowerPotBlock::CONTENTS = NULL;
 AbstractProperty<int>* FlowerPotBlock::LEGACY_DATA = static_cast<AbstractProperty<int>*>(
@@ -136,7 +159,12 @@ void FlowerPotBlock::blockStaticCtor()
     EnumProperty<const Contents*>* property;
     {
         boost::unordered_set<const Contents*> values;
-        for (int i = 0; i < Contents::eContents_Count; ++i)
+#ifdef MINECRAFT_PC
+        int count = Contents::getCount();
+#else
+        int count = Contents::eContents_Count;
+#endif
+        for (int i = 0; i < count; ++i)
         {
             values.insert(Contents::VALUES[i]);
         }
@@ -268,6 +296,12 @@ bool FlowerPotBlock::canBePotted(const not_null_ptr<ItemInstance>& item)
     {
         return true;
     }
+#ifdef MINECRAFT_PC
+    if (block != NULL && block == Blocks::bamboo)
+    {
+        return true;
+    }
+#endif
     int auxValue = item->getAuxValue();
     if (block == Blocks::tallgrass && auxValue == TallGrassBlock::Variant::FERN->getData())
     {
@@ -488,6 +522,14 @@ const BlockState* FlowerPotBlock::fillVirtualBlockStateProperties(const BlockSta
                     case FlowerBlock::Flower::FLOWER_OXEYE_DAISY:
                         contents = Contents::OXEYE_DAISY;
                         break;
+#ifdef MINECRAFT_PC
+                    case FlowerBlock::Flower::FLOWER_CORNFLOWER:
+                        contents = Contents::CORNFLOWER;
+                        break;
+                    case FlowerBlock::Flower::FLOWER_LILY_OF_THE_VALLEY:
+                        contents = Contents::LILY_OF_THE_VALLEY;
+                        break;
+#endif
                     default:
                         contents = Contents::EMPTY;
                         break;
@@ -509,6 +551,12 @@ const BlockState* FlowerPotBlock::fillVirtualBlockStateProperties(const BlockSta
                 {
                     contents = Contents::CACTUS;
                 }
+#ifdef MINECRAFT_PC
+                else if (block != NULL && block == Blocks::bamboo)
+                {
+                    contents = Contents::BAMBOO;
+                }
+#endif
             }
         }
     }
@@ -547,6 +595,15 @@ unsigned int FlowerPotBlock::GetInteractTooltip(const BlockTooltipDataHolder& to
         && !tooltipData.m_pItemInstance->isEmpty() && convertBlockStateToLegacyData(tooltipData.m_pBlockState) == 0)
     {
         int id = Item::getId(tooltipData.m_pItemInstance->getItem());
+#ifdef MINECRAFT_PC
+        if (tooltipData.m_bUseBlock && Blocks::bamboo != NULL
+            && Block::byItem(tooltipData.m_pItemInstance->getItem()) == Blocks::bamboo)
+        {
+            if (plantEmpty)
+                return IDS_TOOLTIPS_PLANT;
+            return IDS_TOOLTIPS_PICKUP_GENERIC;
+        }
+#endif
         if (tooltipData.m_bUseBlock && id < 256)
         {
             switch (id)

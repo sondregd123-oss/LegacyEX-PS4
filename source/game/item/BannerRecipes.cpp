@@ -16,6 +16,7 @@
 #include "game/world/block/BannerBlockEntity.hpp"
 #include "game/world/block/BlockItem.hpp"
 #include "game/world/block/Blocks.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 
 BannerRecipes::BannerDuplicateRecipe* BannerRecipes::mDuplicateRecipe = NULL;
 BannerRecipes::BannerAddPatternRecipe* BannerRecipes::mAddPatternRecipe = NULL;
@@ -57,18 +58,35 @@ void BannerRecipes::addRecipes(Recipes* recipes)
                                                   new ItemInstance(Blocks::wool, 1, color->getBlockData()), L'|',
                                                   Items::stick, L'D');
         recipe->mDisplayInSimpleCrafting = false;
+#ifdef MINECRAFT_PC
+        recipe->mFlags |= 2;
+#endif
 
         result = BannerItem::makeBanner(color, NULL);
         BannerBlockEntity::addTags(result, color->getItemData(), NULL);
-        recipes->addShapedRecipe(result, Recipes::eRecipeCategory_Banners, L"sssczcibg", L"###", L"###", L" | ", L'#',
-                                 new ItemInstance(Blocks::wool, 1, color->getBlockData()), L'|', Items::stick,
-                                 BannerPattern::BASE->getAtlasIndex(), BannerPattern::BASE->getCraftingMenuTab());
+        recipe = recipes->addShapedRecipe(result, Recipes::eRecipeCategory_Banners, L"sssczcibg", L"###", L"###",
+                                          L" | ", L'#', new ItemInstance(Blocks::wool, 1, color->getBlockData()),
+                                          L'|', Items::stick, BannerPattern::BASE->getAtlasIndex(),
+                                          BannerPattern::BASE->getCraftingMenuTab());
+#ifdef MINECRAFT_PC
+        recipe->mFlags |= 2;
+#endif
 
         result = BannerItem::makeBanner(color, NULL);
         BannerBlockEntity::addTags(result, color->getItemData(), NULL);
-        recipes->addShapedRecipe(result, Recipes::eRecipeCategory_Banners, L"sczbg", L"##", L'#',
-                                 BannerItem::makeBanner(color, NULL), 999, BannerPattern::BASE->getCraftingMenuTab());
+        recipe = recipes->addShapedRecipe(result, Recipes::eRecipeCategory_Banners, L"sczbg", L"##", L'#',
+                                          BannerItem::makeBanner(color, NULL), 999,
+                                          BannerPattern::BASE->getCraftingMenuTab());
+#ifdef MINECRAFT_PC
+        recipe->mFlags |= 2;
+#endif
     }
+
+    int dyeCount = 16;
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        dyeCount = 20;
+#endif
 
     mDuplicateRecipe = new BannerDuplicateRecipe();
     mDuplicateRecipe->mDisplayInSimpleCrafting = false;
@@ -86,30 +104,69 @@ void BannerRecipes::addRecipes(Recipes* recipes)
             continue;
 
         std::wstring hashname = pattern->getHashname();
+#ifdef MINECRAFT_PC
+        unsigned int patternId = pattern->getId();
+#else
+        unsigned int patternId = pattern->getAtlasIndex();
+#endif
         if (pattern->hasPatternItem())
         {
-            for (int dye = 0; dye < 16; ++dye)
+#ifdef MINECRAFT_PC
+            if (pattern->getPatternItem()->getItem()->isBannerPatternItem())
+            {
+                for (int dye = 0; dye < dyeCount; ++dye)
+                {
+                    recipes->addShapelessRecipe(createOutputItem(dye, hashname), Recipes::eRecipeCategory_Loom,
+                                                L"zzzbg", BannerItem::makeBanner(DyeColor::WHITE, NULL),
+                                                pattern->getPatternItem(), new ItemInstance(Items::dye, 1, dye),
+                                                patternId, pattern->getCraftingMenuTab());
+                    recipes->getRecipes(Recipes::eRecipeCategory_Loom)->back()->mFlags = 2;
+                }
+                continue;
+            }
+#endif
+            for (int dye = 0; dye < dyeCount; ++dye)
             {
                 recipes->addShapelessRecipe(createOutputItem(dye, hashname), Recipes::eRecipeCategory_Banners, L"zzzbg",
                                             BannerItem::makeBanner(DyeColor::WHITE, NULL), pattern->getPatternItem(),
-                                            new ItemInstance(Items::dye, 1, dye), pattern->getAtlasIndex(),
+                                            new ItemInstance(Items::dye, 1, dye), patternId,
                                             pattern->getCraftingMenuTab());
             }
         }
         else
         {
-            for (int dye = 0; dye < 16; ++dye)
+            for (int dye = 0; dye < dyeCount; ++dye)
             {
                 arrayWithLength<std::wstring> rows = pattern->getPatterns();
                 ItemInstance* output = createOutputItem(dye, hashname);
                 recipes->addShapedRecipe(output, Recipes::eRecipeCategory_Banners, L"sssczczbg", rows.data[0].c_str(),
                                          rows.data[1].c_str(), rows.data[2].c_str(), L'#',
                                          new ItemInstance(Items::dye, 1, dye), L'*',
-                                         BannerItem::makeBanner(DyeColor::WHITE, NULL), pattern->getAtlasIndex(),
+                                         BannerItem::makeBanner(DyeColor::WHITE, NULL), patternId,
                                          pattern->getCraftingMenuTab());
             }
         }
     }
+
+#ifdef MINECRAFT_PC
+    if (!PcUpdate114Enabled())
+        return;
+    for (std::vector<const BannerPattern*>::const_iterator patternIt = BannerPattern::LOOM_PATTERNS.begin();
+         patternIt != BannerPattern::LOOM_PATTERNS.end(); ++patternIt)
+    {
+        const BannerPattern* pattern = *patternIt;
+        std::wstring hashname = pattern->getHashname();
+        for (int dye = 0; dye < dyeCount; ++dye)
+        {
+            recipes->addShapelessRecipe(createOutputItem(dye, hashname), Recipes::eRecipeCategory_Loom, L"zzbg",
+                                        BannerItem::makeBanner(DyeColor::WHITE, NULL),
+                                        new ItemInstance(Items::dye, 1, dye), pattern->getId(),
+                                        pattern->getCraftingMenuTab());
+            std::vector<Recipe*>* loomRecipes = recipes->getRecipes(Recipes::eRecipeCategory_Loom);
+            loomRecipes->back()->mFlags = 2;
+        }
+    }
+#endif
 }
 
 BannerRecipes::BannerAddPatternRecipe::~BannerAddPatternRecipe()
@@ -145,7 +202,12 @@ const BannerPattern* BannerRecipes::BannerAddPatternRecipe::matchPatterns(
                         }
                         foundDye = true;
                     }
+#ifdef MINECRAFT_PC
+                    else if (!foundPatternItem && item->sameItem_not_shared(pattern->getPatternItem())
+                             && !item->getItem()->isBannerPatternItem())
+#else
                     else if (!foundPatternItem && item->sameItem_not_shared(pattern->getPatternItem()))
+#endif
                     {
                         foundPatternItem = true;
                     }
@@ -217,6 +279,10 @@ bool BannerRecipes::BannerAddPatternRecipe::matches(boost::shared_ptr<CraftingCo
             return false;
         if (BannerBlockEntity::getPatternCount(item) >= 6)
             return false;
+#ifdef MINECRAFT_PC
+        if (!BannerItem::isPlainBanner(item))
+            return false;
+#endif
         foundBanner = true;
     }
     if (!foundBanner)
@@ -224,11 +290,38 @@ bool BannerRecipes::BannerAddPatternRecipe::matches(boost::shared_ptr<CraftingCo
     return matchPatterns(craftingContainer) != NULL;
 }
 
+#ifdef MINECRAFT_PC
 not_null_ptr<ItemInstance> BannerRecipes::BannerAddPatternRecipe::assemble(
     boost::shared_ptr<CraftingContainer> craftingContainer)
 {
-    not_null_ptr<ItemInstance> result = ItemInstance::EMPTY;
+    return assembleLoom(craftingContainer, -1);
+}
+
+not_null_ptr<ItemInstance> BannerRecipes::BannerAddPatternRecipe::assembleLoom(
+    boost::shared_ptr<CraftingContainer> craftingContainer, int patternId)
+{
     const BannerPattern* pattern = matchPatterns(craftingContainer);
+    if (patternId > 0)
+    {
+        std::vector<const BannerPattern*>* list = &BannerPattern::PATTERNS;
+        if (patternId > 100)
+            list = &BannerPattern::LOOM_PATTERNS;
+        for (std::vector<const BannerPattern*>::iterator it = list->begin(); it != list->end(); ++it)
+        {
+            if ((int)(*it)->getId() == patternId)
+            {
+                pattern = *it;
+                break;
+            }
+        }
+    }
+#else
+not_null_ptr<ItemInstance> BannerRecipes::BannerAddPatternRecipe::assemble(
+    boost::shared_ptr<CraftingContainer> craftingContainer)
+{
+    const BannerPattern* pattern = matchPatterns(craftingContainer);
+#endif
+    not_null_ptr<ItemInstance> result = ItemInstance::EMPTY;
     if (pattern != NULL)
     {
         unsigned int i;
@@ -338,6 +431,10 @@ bool BannerRecipes::BannerDuplicateRecipe::matches(boost::shared_ptr<CraftingCon
 
         if (item->getItem() != Items::banner)
             return false;
+#ifdef MINECRAFT_PC
+        if (!BannerItem::isPlainBanner(item))
+            return false;
+#endif
         if (!patternedBanner->isEmpty() && !plainBanner->isEmpty())
             return false;
 

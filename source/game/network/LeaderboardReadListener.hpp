@@ -8,7 +8,7 @@ class LeaderboardReadListener
 public:
     virtual ~LeaderboardReadListener() {}
 
-    virtual bool OnStatsReadComplete(LeaderboardManager::eStatsReturn eResult, int iUserIndex,
+    virtual bool OnStatsReadComplete(LeaderboardManager::eStatsReturn eResult, int iNumResults,
                                      LeaderboardManager::ReadView readView) = 0;
 };
 

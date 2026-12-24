@@ -33,6 +33,7 @@ class GameMode;
 class Inventory;
 class PlayerEnderChestContainer;
 class SignBlockEntity;
+class LecternBlockEntity;
 class ItemEntity;
 class Merchant;
 class MultiPlayerGameMode;
@@ -246,6 +247,8 @@ public:
     float mField0x854;
     float mField0x858;
     bool mLastAteKelp;
+    long long mShieldHitTime;
+    bool mWasShieldHit;
     bool mTimerAchievementAwarded[2];
     int32_t mTimerAchievementTicks[2];
 
@@ -327,7 +330,6 @@ public:
     virtual void SetThirdPersonView(int32_t view);
     uint32_t isAllowedToFly();
     bool hurt(const DamageSource* source, float damage);
-    void blockUsingShield(const boost::shared_ptr<LivingEntity>& attacker);
     virtual uint32_t CanChangeThirdPersonView();
     uint32_t hasInvisiblePrivilege();
     uint32_t isAllowedToAttackPlayers();
@@ -335,6 +337,9 @@ public:
     void hurtArmor(float damage);
     virtual void SetCameraController(CameraController* controller, bool owned);
     void hurtCurrentlyUsedShield(float damage);
+    virtual not_null_ptr<ItemInstance> getShieldItem();
+    virtual bool isBlocking();
+    virtual bool isDamageSourceBlocked(const DamageSource* source);
     uint32_t isAllowedToIgnoreExhaustion();
     void causeFoodExhaustion(float exhaustion);
     void actuallyHurt(const DamageSource* source, float damage);
@@ -350,7 +355,8 @@ public:
     double getRidingHeight();
     void stopRiding();
     virtual int startBlockInteraction(InteractionObject& interaction);
-    virtual void openItemInstanceGui(not_null_ptr<ItemInstance> item, InteractionHand::EInteractionHand hand);
+    virtual void openItemInstanceGui(not_null_ptr<ItemInstance> item, InteractionHand::EInteractionHand hand,
+                                     boost::shared_ptr<LecternBlockEntity> lectern);
     virtual uint32_t interactOn(boost::shared_ptr<Entity> entity, InteractionHand::EInteractionHand hand);
     virtual void attack(boost::shared_ptr<Entity> entity);
     virtual void disableShield(bool force);
@@ -386,7 +392,11 @@ public:
     void doWaterSplashEffect();
     const SoundEvent* getFallDamageSound(int32_t damage);
     void killed(boost::shared_ptr<LivingEntity> entity);
+#ifdef MINECRAFT_PC
+    void makeStuckInWeb(float multiplier);
+#else
     void makeStuckInWeb();
+#endif
     virtual TextureAtlasSprite* getItemInHandIcon(not_null_ptr<ItemInstance> item, int frame);
     int32_t getXpNeededForNextLevel();
     virtual void awardStat(Stat* stat, arrayWithLength<unsigned char> params);
@@ -522,5 +532,9 @@ public:
     double GetCollisionSize();
     void AdvanceAllTimerAchievements(int amount);
 };
+
+#ifdef MINECRAFT_PC
+bool PcOffhandTakes(Player* player, not_null_ptr<ItemInstance> item);
+#endif
 
 #endif

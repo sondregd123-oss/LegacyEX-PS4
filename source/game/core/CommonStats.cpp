@@ -130,6 +130,12 @@ Stat* CommonStats::get_tamedEntity(unsigned long long entityType)
     {
         return GenericStats::lionTamer();
     }
+#ifdef MINECRAFT_PC
+    if (entityType == EntityType::CAT)
+    {
+        return Stats::befriendsCat;
+    }
+#endif
     if (entityType == EntityType::WOLF)
     {
         return Stats::befriendsWolf;
@@ -479,6 +485,42 @@ Stat* CommonStats::get_achievement(eAward award)
         return Achievements::sleepWithTheFishes;
     case 96:
         return Achievements::echolocation;
+#ifdef MINECRAFT_PC
+    case 97:
+        return Achievements::doABarrelRoll;
+    case 98:
+        return Achievements::marineBiologist;
+    case 99:
+        return Achievements::ahoy;
+    case 100:
+        return Achievements::topOfTheWorld;
+    case 101:
+        return Achievements::whereHaveYouBeen;
+    case 102:
+        return Achievements::zoologist;
+    case 103:
+        return Achievements::atlantis;
+    case 104:
+        return Achievements::organizationalWizard;
+    case 105:
+        return Achievements::fruitOnTheLoom;
+    case 106:
+        return Achievements::plethoraOfCats;
+    case 107:
+        return Achievements::sailThe7Seas;
+    case 108:
+        return Achievements::buyLowSellHigh;
+    case 109:
+        return Achievements::disenchanted;
+    case 110:
+        return Achievements::iveGotABadFeelingAboutThis;
+    case 111:
+        return Achievements::killTheBeast;
+    case 112:
+        return Achievements::soundTheAlarm;
+    case 113:
+        return Achievements::wereBeingAttacked;
+#endif
     default:
         return NULL;
     }

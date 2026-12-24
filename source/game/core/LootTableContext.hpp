@@ -27,7 +27,7 @@ public:
     class Builder
     {
     public:
-        Builder(ServerLevel* level) { mLevel = level; }
+        Builder(ServerLevel* level) : mLevel(level), mLuck(0.0f), mDamageSource(NULL) {}
 
         Builder* withLuck(float luck)
         {

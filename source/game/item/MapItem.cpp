@@ -30,6 +30,15 @@
 #include "game/world/block/MaterialColor.hpp"
 #include "game/world/block/MutableBlockPos.hpp"
 #include "game/world/block/TypedBoxed.hpp"
+#include "game/util/Math.hpp"
+#ifdef MINECRAFT_PC
+#include "game/network/ClientboundMapItemDataPacket.hpp"
+#include "game/network/ServerGamePacketListenerImpl.hpp"
+#include "game/server/ServerPlayer.hpp"
+#endif
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/world/block/StoneBlock.hpp"
 #include "game/world/block/DirtBlock.hpp"
 #include "game/world/block/EnumProperty.hpp"
@@ -109,6 +118,10 @@ void MapItem::update(Level* level, boost::shared_ptr<Entity> entity, boost::shar
     long long now = System::processTimeInMilliSecs();
     if (now - data->mLastUpdateTime < 0)
         return;
+#ifdef MINECRAFT_PC
+    if (data->mLocked)
+        return;
+#endif
     data->mLastUpdateTime = now;
 
     PIXBeginNamedEvent(0.0f, "Update map");
@@ -436,7 +449,11 @@ void MapItem::inventoryTick(not_null_ptr<ItemInstance> itemInstance, Level* leve
         boost::shared_ptr<Player> player = boost::static_pointer_cast<Player>(entity);
         int newMapId = level->getAuxValueForMap(player->mXuid, data->mDimension, data->mXCenter, data->mZCenter,
                                                 data->mScale);
+#ifdef MINECRAFT_PC
+        if (newMapId != itemInstance->getAuxValue() && !data->mLocked)
+#else
         if (newMapId != itemInstance->getAuxValue())
+#endif
         {
             boost::shared_ptr<MapItemSavedData> newData = getSavedData(newMapId, level);
             newData->mXCenter = data->mXCenter;
@@ -487,6 +504,95 @@ void MapItem::scaleMap(not_null_ptr<ItemInstance> itemInstance, Level* level, in
     }
 }
 
+#ifdef MINECRAFT_PC
+void MapItem::scaleMap(boost::shared_ptr<Player> player, not_null_ptr<ItemInstance> itemInstance, Level* level,
+                       int scale)
+{
+    boost::shared_ptr<MapItemSavedData> oldData = getSavedDataIfExists(itemInstance->getAuxValue(), level);
+    if (!oldData)
+        return;
+    int newScale = Mth::clamp(oldData->mScale + scale, 0, 4);
+    itemInstance->setAuxValue(level->getAuxValueForMap(player->mXuid, oldData->mDimension, oldData->mXCenter,
+                                                       oldData->mZCenter, newScale));
+    std::wstring name = L"map_" + _toString(itemInstance->getAuxValue());
+    boost::shared_ptr<MapItemSavedData> data(new MapItemSavedData(name));
+    data->mScale = newScale;
+    data->mTrackingPosition = oldData->mTrackingPosition;
+    int size = 128 << newScale;
+    if (newScale < 3)
+    {
+        data->mXCenter = Mth::floor(oldData->mXCenter / (double)size) * size + size / 2;
+        data->mZCenter = Mth::floor(oldData->mZCenter / (double)size) * size + size / 2;
+    }
+    else
+    {
+        data->mXCenter = (int)(Math::round(oldData->mXCenter / (double)size) * size);
+        data->mZCenter = (int)(Math::round(oldData->mZCenter / (double)size) * size);
+    }
+    data->mDimension = oldData->mDimension;
+    data->setDirty();
+    level->setSavedData(name, data);
+}
+
+not_null_ptr<ItemInstance> MapItem::takeScaledMap(boost::shared_ptr<Player> player, Level* level,
+                                                  not_null_ptr<ItemInstance> itemInstance)
+{
+    if (level->mIsClientSide)
+        return itemInstance;
+    CompoundTag* tag = itemInstance->getTag();
+    if (tag == NULL || !tag->contains(L"map_scale_direction", Tag::TAG_ANY_NUMERIC))
+        return itemInstance;
+    scaleMap(player, itemInstance, level, tag->getInt(L"map_scale_direction"));
+    tag->remove(L"map_scale_direction");
+    return itemInstance;
+}
+
+not_null_ptr<ItemInstance> MapItem::lockMap(boost::shared_ptr<Player> player, Level* level,
+                                            not_null_ptr<ItemInstance> itemInstance)
+{
+    if (level->mIsClientSide)
+        return itemInstance;
+    boost::shared_ptr<MapItemSavedData> oldData =
+        getSavedDataIfExists(itemInstance->getAuxValue(), player->mLevel);
+    if (!oldData)
+        return itemInstance;
+    int lockIndex = 0;
+    int newId = player->mLevel->getAuxValueForLockedMap(player->mXuid, itemInstance->getAuxValue(), &lockIndex);
+    std::wstring name = L"map_" + _toString(newId);
+    boost::shared_ptr<MapItemSavedData> data(new MapItemSavedData(name));
+    data->mXCenter = oldData->mXCenter;
+    data->mZCenter = oldData->mZCenter;
+    data->mScale = oldData->mScale;
+    data->mDimension = oldData->mDimension;
+    data->mTrackingPosition = oldData->mTrackingPosition;
+    data->mLocked = true;
+    for (int x = 0; x < 128; ++x)
+    {
+        for (int z = 0; z < 128; ++z)
+        {
+            int index = x + z * 128;
+            if (data->mColors.data[index] == 0 && oldData->mColors.data[index] != 0)
+                data->mColors.data[index] = oldData->mColors.data[index];
+            data->setDirty(x, z);
+        }
+    }
+    data->setDirty();
+    data->mLockIndex = (short)lockIndex;
+    player->mLevel->setSavedData(name, data);
+    itemInstance->setAuxValue(newId);
+
+    boost::shared_ptr<ServerPlayer> serverPlayer = boost::dynamic_pointer_cast<ServerPlayer>(player);
+    if (serverPlayer != NULL && serverPlayer->mConnection != NULL)
+    {
+        boost::shared_ptr<ClientboundMapItemDataPacket> packet(new ClientboundMapItemDataPacket(
+            newId, data->mScale, data->mTrackingPosition, data->fjGetAllDecorations(), data->mColors, 0, 0, 128, 128));
+        packet->setLocked(data->mLocked, data->mLockIndex);
+        serverPlayer->mConnection->send(packet);
+    }
+    return itemInstance;
+}
+#endif
+
 void MapItem::enableMapTracking(not_null_ptr<ItemInstance> itemInstance, Level* level)
 {
     boost::shared_ptr<MapItemSavedData> oldData =
@@ -514,6 +620,14 @@ void MapItem::onCraftedBy(not_null_ptr<ItemInstance> itemInstance, Level* level,
     }
     if (tag->contains(L"map_scale_direction", Tag::TAG_ANY_NUMERIC))
     {
+#ifdef MINECRAFT_PC
+        if (PcUpdate114Enabled())
+        {
+            scaleMap(player, itemInstance, level, tag->getInt(L"map_scale_direction"));
+            tag->remove(L"map_scale_direction");
+            return;
+        }
+#endif
         scaleMap(itemInstance, level, tag->getInt(L"map_scale_direction"));
         tag->remove(L"map_scale_direction");
     }

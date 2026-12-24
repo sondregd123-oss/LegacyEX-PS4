@@ -29,6 +29,14 @@ WallSignBlock::WallSignBlock() : SignBlock()
     registerDefaultState(mStateDefinition->any()->setValue(FACING, Direction::NORTH));
 }
 
+#ifdef MINECRAFT_PC
+WallSignBlock::WallSignBlock(int woodType) : SignBlock(woodType)
+{
+    DerivedInit();
+    registerDefaultState(mStateDefinition->any()->setValue(FACING, Direction::NORTH));
+}
+#endif
+
 void WallSignBlock::blockStaticCtor()
 {
     FACING = HorizontalDirectionalBlock::FACING_PROPERTY;

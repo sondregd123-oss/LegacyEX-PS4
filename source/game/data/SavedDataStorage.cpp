@@ -15,6 +15,7 @@
 #include "game/data/Tag.hpp"
 #include "game/item/MapItemSavedData.hpp"
 #include "game/world/generation/StructureFeatureSavedData.hpp"
+#include "game/world/generation/VillageManager.hpp"
 #include "game/world/generation/Villages.hpp"
 
 void __debugbreak();
@@ -75,6 +76,11 @@ boost::shared_ptr<SavedData> SavedDataStorage::get(const std::type_info& type, c
             {
                 boost::shared_ptr<Villages> villages(new Villages(id));
                 savedData = boost::dynamic_pointer_cast<SavedData>(villages);
+            }
+            else if (type == typeid(VillageManager))
+            {
+                boost::shared_ptr<VillageManager> manager(new VillageManager(id));
+                savedData = boost::dynamic_pointer_cast<SavedData>(manager);
             }
             else if (type == typeid(StructureFeatureSavedData))
             {
@@ -200,3 +206,12 @@ int SavedDataStorage::getAuxValueForMap(PlayerUID uid, int dimension, int x, int
     }
     return mLevelStorage->getAuxValueForMap(uid, dimension, x, z, scale);
 }
+
+#ifdef MINECRAFT_PC
+int SavedDataStorage::getAuxValueForLockedMap(PlayerUID uid, int mapId, int* lockIndex)
+{
+    if (mLevelStorage == NULL)
+        return 0;
+    return mLevelStorage->getAuxValueForLockedMap(uid, mapId, lockIndex);
+}
+#endif

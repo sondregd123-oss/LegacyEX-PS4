@@ -2,6 +2,7 @@
 
 #include "platform/pc/PcAccount.hpp"
 #include "platform/pc/PcDebug.hpp"
+#include "platform/pc/PcDedicated.hpp"
 #include "platform/pc/PcLanTransport.hpp"
 #include "platform/pc/PcLobbyProtocol.hpp"
 
@@ -35,6 +36,7 @@ struct LobbyHello
 {
     bool hasChallenge;
     unsigned char challenge[kLobbyChallengeSize];
+    unsigned short version;
 };
 
 bool ParseLobbyHello(const std::vector<unsigned char>& frame, LobbyHello* hello);
@@ -67,6 +69,10 @@ EPcLobbyState lobbyState = ePcLobby_Off;
 std::wstring s_refusal;
 std::wstring s_linkCode;
 std::wstring s_linkText;
+std::wstring lceBot;
+unsigned int lceOffers = 0;
+std::string lceName;
+bool lceNameWaiting = false;
 std::vector<PcLobbyWorld> s_worlds;
 std::vector<PcLobbyFriend> friends;
 unsigned int friendsRevision = 0;
@@ -83,6 +89,12 @@ std::vector<unsigned char> s_hosted;
 unsigned char s_hostedVisibility = kVisibilityPublic;
 unsigned int s_hostedRevision = 0;
 std::deque<RelayedSocket> s_relayed;
+unsigned short lobbyVersion = 0;
+unsigned int scoresAsked = 0;
+unsigned int scoresNext = 1;
+int scoresResult = 0;
+std::vector<PcLobbyScore> scoresRows;
+unsigned int scoresTotal = 0;
 
 void Lock()
 {
@@ -168,9 +180,11 @@ std::string FormatAddress(const Client* c)
 bool ParseLobbyHello(const std::vector<unsigned char>& frame, LobbyHello* hello)
 {
     hello->hasChallenge = false;
+    hello->version = 0;
     if (frame.size() < kLobbyHelloSize || GetU32(&frame[0]) != kLobbyMagic)
         return false;
     const unsigned int version = frame[6] | (frame[7] << 8);
+    hello->version = (unsigned short)version;
     if (version >= kLobbySignedVersion && frame.size() >= kLobbyChallengeOffset + kLobbyChallengeSize)
     {
         memcpy(hello->challenge, &frame[kLobbyChallengeOffset], kLobbyChallengeSize);
@@ -220,7 +234,10 @@ bool SendIdentity(PcOsSocket socket, const LobbyHello& hello)
         {
             frame.insert(frame.end(), publicKey, publicKey + sizeof(publicKey));
             frame.insert(frame.end(), signature, signature + sizeof(signature));
-            frame.push_back(kLobbyShowsLinkCode | kLobbyKnowsFriends | kLobbyKnowsRoster);
+            unsigned char features = kLobbyShowsLinkCode | kLobbyKnowsFriends | kLobbyKnowsRoster | LOBBY_LCEONLINE;
+            if (PcIsDedicatedServer())
+                features |= LOBBY_SERVER;
+            frame.push_back(features);
             frame.push_back(static_cast<unsigned char>(kPcGuestIdentities));
             for (int guest = 1; guest <= kPcGuestIdentities; ++guest)
             {
@@ -400,6 +417,67 @@ void HandleRequests(const Client* client, const std::vector<unsigned char>& fram
     Unlock();
 }
 
+void HandleScores(const Client* client, const std::vector<unsigned char>& frame)
+{
+    if (frame.size() < 12)
+        return;
+    unsigned int request = GetU32(&frame[1]);
+    int result = frame[5] == 0 ? 1 : -1;
+    unsigned int total = GetU32(&frame[6]);
+    int count = frame[10] | (frame[11] << 8);
+    std::vector<PcLobbyScore> rows;
+    size_t pos = 12;
+    for (int i = 0; i < count; i++)
+    {
+        if (pos + 25 + kScoreCommentSize > frame.size())
+            break;
+        PcLobbyScore row;
+        row.rank = GetU32(&frame[pos]);
+        memcpy(row.uuid, &frame[pos + 4], 16);
+        row.score = GetU32(&frame[pos + 20]);
+        memcpy(row.comment, &frame[pos + 24], kScoreCommentSize);
+        pos += 24 + kScoreCommentSize;
+        int len = frame[pos];
+        pos += 1;
+        row.name = DecodeUtf8(FrameText(frame, pos, len));
+        pos += len;
+        rows.push_back(row);
+    }
+    Lock();
+    if (s_current == client && request == scoresAsked && scoresResult == 0)
+    {
+        scoresRows.swap(rows);
+        scoresTotal = total;
+        scoresResult = result;
+    }
+    Unlock();
+}
+
+std::string EncodeUtf8(const std::wstring& text)
+{
+    std::string out;
+    for (size_t i = 0; i < text.size(); i++)
+    {
+        unsigned int c = (unsigned int)text[i] & 0xFFFF;
+        if (c < 0x80)
+        {
+            out += (char)c;
+        }
+        else if (c < 0x800)
+        {
+            out += (char)(0xC0 | (c >> 6));
+            out += (char)(0x80 | (c & 0x3F));
+        }
+        else
+        {
+            out += (char)(0xE0 | (c >> 12));
+            out += (char)(0x80 | ((c >> 6) & 0x3F));
+            out += (char)(0x80 | (c & 0x3F));
+        }
+    }
+    return out;
+}
+
 void SetStateLocked(EPcLobbyState state)
 {
     lobbyState = state;
@@ -414,6 +492,8 @@ void SetStateLocked(EPcLobbyState state)
         if (!requests.empty())
             requestsRevision++;
         requests.clear();
+        if (scoresAsked != 0 && scoresResult == 0)
+            scoresResult = -1;
     }
 }
 
@@ -473,6 +553,8 @@ void ShowLinkCode(Client* client, const std::vector<unsigned char>& frame)
     }
     Unlock();
     printf("[pc] lobby: link this identity with the code %s\n", FrameText(frame, 2, frame[1]).c_str());
+    if (PcIsDedicatedServer())
+        printf("[pc] lobby: %s\n", FrameText(frame, 2 + frame[1], frame.size()).c_str());
     fflush(stdout);
 }
 
@@ -521,6 +603,7 @@ unsigned int RunConnection(Client* client, PcOsSocket socket, const LobbyHello& 
                     if (s_current == client)
                     {
                         s_secret = GetU64(&frame[1]);
+                        lobbyVersion = hello.version;
                         SetStateLocked(ePcLobby_Connected);
                     }
                     Unlock();
@@ -547,6 +630,20 @@ unsigned int RunConnection(Client* client, PcOsSocket socket, const LobbyHello& 
                 if (!welcomed)
                     ShowLinkCode(client, frame);
                 break;
+            case LOBBY_LCEONLINE_BOT:
+                if (!welcomed && frame.size() >= 2)
+                {
+                    std::wstring bot = DecodeUtf8(FrameText(frame, 2, 2 + frame[1]));
+                    Lock();
+                    if (s_current == client)
+                    {
+                        lceBot = bot;
+                        lceOffers++;
+                        lceNameWaiting = false;
+                    }
+                    Unlock();
+                }
+                break;
             case kLobbyList:
             case kLobbyFriendList:
                 HandleList(client, frame);
@@ -556,6 +653,9 @@ unsigned int RunConnection(Client* client, PcOsSocket socket, const LobbyHello& 
                 break;
             case kLobbyRequests:
                 HandleRequests(client, frame);
+                break;
+            case kLobbyScores:
+                HandleScores(client, frame);
                 break;
             case kLobbyNotice:
             {
@@ -593,7 +693,23 @@ unsigned int RunConnection(Client* client, PcOsSocket socket, const LobbyHello& 
         if (now - lastHeard > kSilenceNanoseconds)
             break;
         if (!welcomed)
+        {
+            Lock();
+            std::string name;
+            bool send = lceNameWaiting && s_current == client;
+            if (send)
+                name = lceName;
+            lceNameWaiting = false;
+            Unlock();
+            if (send)
+            {
+                std::vector<unsigned char> f(1, LOBBY_LCEONLINE_CLAIM);
+                f.insert(f.end(), name.begin(), name.end());
+                if (!SendFrame(socket, f))
+                    break;
+            }
             continue;
+        }
         Lock();
         const unsigned int hostedRevision = s_hostedRevision;
         std::vector<unsigned char> hosted = s_hosted;
@@ -796,6 +912,30 @@ void PcLobbyClientLinkCode(std::wstring* code, std::wstring* text)
     Unlock();
 }
 
+unsigned int PcLobbyClientLceOnlineOffer()
+{
+    Lock();
+    unsigned int n = lobbyState == ePcLobby_Linking && !lceBot.empty() ? lceOffers : 0;
+    Unlock();
+    return n;
+}
+
+void PcLobbyClientLinkLceOnline(const std::wstring& username)
+{
+    std::string name;
+    for (size_t i = 0; i < username.size() && name.size() < 32; i++)
+    {
+        if (username[i] > 0x20 && username[i] < 0x7F)
+            name += (char)username[i];
+    }
+    if (name.empty())
+        return;
+    Lock();
+    lceName = name;
+    lceNameWaiting = true;
+    Unlock();
+}
+
 std::wstring PcLobbyClientRefusal()
 {
     Lock();
@@ -913,4 +1053,79 @@ bool PcLobbyClientTakeRelayed(PcOsSocket* socket, unsigned int* address, PcVerif
         fflush(stdout);
     }
     return found;
+}
+
+bool PcLobbyClientHasLeaderboards()
+{
+    Lock();
+    bool has = s_current != 0 && lobbyState == ePcLobby_Connected && lobbyVersion >= kLobbyLeaderboardsVersion;
+    Unlock();
+    return has;
+}
+
+void PcLobbyClientPostScore(const unsigned char uuid[16], int board, unsigned int score, const unsigned int comment[10],
+                            const std::wstring& name)
+{
+    std::vector<unsigned char> f(1, kLobbyPostScore);
+    f.insert(f.end(), uuid, uuid + 16);
+    PutU16(&f, (unsigned int)board);
+    PutU32(&f, score);
+    const unsigned char* bytes = (const unsigned char*)comment;
+    f.insert(f.end(), bytes, bytes + kScoreCommentSize);
+    std::string text = EncodeUtf8(name);
+    if (text.size() > 255)
+        text.resize(255);
+    f.push_back((unsigned char)text.size());
+    f.insert(f.end(), text.begin(), text.end());
+    Lock();
+    if (s_current != 0 && lobbyState == ePcLobby_Connected)
+        outgoing.push_back(f);
+    Unlock();
+}
+
+unsigned int PcLobbyClientAskScores(int kind, int board, unsigned int start, unsigned int count,
+                                    const unsigned char uuid[16])
+{
+    unsigned int request = 0;
+    Lock();
+    if (s_current != 0 && lobbyState == ePcLobby_Connected)
+    {
+        request = scoresNext++;
+        if (scoresNext == 0)
+            scoresNext = 1;
+        std::vector<unsigned char> f(1, kLobbyGetScores);
+        PutU32(&f, request);
+        f.push_back((unsigned char)kind);
+        PutU16(&f, (unsigned int)board);
+        PutU32(&f, start);
+        PutU32(&f, count);
+        f.insert(f.end(), uuid, uuid + 16);
+        outgoing.push_back(f);
+        scoresAsked = request;
+        scoresResult = 0;
+        scoresRows.clear();
+        scoresTotal = 0;
+    }
+    Unlock();
+    return request;
+}
+
+int PcLobbyClientTakeScores(unsigned int request, std::vector<PcLobbyScore>* rows, unsigned int* total)
+{
+    Lock();
+    int result = -1;
+    if (request != 0 && request == scoresAsked)
+        result = scoresResult;
+    if (result == 1)
+    {
+        rows->swap(scoresRows);
+        *total = scoresTotal;
+        scoresAsked = 0;
+    }
+    else if (result == -1 && request == scoresAsked)
+    {
+        scoresAsked = 0;
+    }
+    Unlock();
+    return result;
 }

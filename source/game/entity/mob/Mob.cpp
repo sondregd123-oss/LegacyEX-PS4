@@ -30,6 +30,7 @@
 #include "game/data/DataFixerUpper.hpp"
 #include "game/entity/ai/GroundPathNavigation.hpp"
 #include "game/entity/ai/LookControl.hpp"
+#include "game/entity/ai/MingleGoal.hpp"
 #include "game/entity/ai/MoveControl.hpp"
 #include "game/entity/ai/PathNavigation.hpp"
 #include "game/entity/mob/EntityDataSerializers.hpp"
@@ -56,6 +57,8 @@
 #include "game/world/block/BlockPos.hpp"
 #include "game/world/block/Blocks.hpp"
 #include "game/world/block/Material.hpp"
+#include "game/world/generation/DwellerComponent.hpp"
+#include "game/world/generation/RaidComponent.hpp"
 #include "game/world/generation/MultiplayerLocalPlayer.hpp"
 #include "game/world/generation/Player.hpp"
 #include "game/core/PIXNamedEvents.hpp"
@@ -113,6 +116,9 @@ Mob::~Mob()
     delete[] mAdditionalDropChances;
     delete[] mHandItems.items.data;
     delete[] mArmorItems.items.data;
+#ifdef MINECRAFT_PC
+    delete mMingle;
+#endif
 }
 
 uint64_t Mob::GetType()
@@ -150,6 +156,9 @@ void Mob::_init()
     mCategories |= EntityCategory::eEntityCategory_Mob;
     mMaxFlockSize = 1;
     mFollowsLeader = false;
+#ifdef MINECRAFT_PC
+    mMingle = NULL;
+#endif
 }
 
 void Mob::registerAttributes()
@@ -180,6 +189,13 @@ PathNavigation* Mob::createNavigation(Level* level)
 {
     return new GroundPathNavigation(this, mLevel, true);
 }
+
+#ifdef MINECRAFT_PC
+bool Mob::canBreak(Block* block)
+{
+    return false;
+}
+#endif
 
 float Mob::getPathfindingMalus(const BlockPathTypes* type)
 {
@@ -542,6 +558,13 @@ void Mob::addAdditonalSaveData(CompoundTag* tag)
         if (mLootTableSeed != 0)
             tag->putLong(L"DeathLootTableSeed", mLootTableSeed);
     }
+
+#ifdef MINECRAFT_PC
+    if (getDweller() != NULL)
+        getDweller()->save(tag);
+    if (getRaidComponent() != NULL)
+        getRaidComponent()->save(tag);
+#endif
 }
 
 void Mob::setPersistenceRequired(bool required)
@@ -612,6 +635,12 @@ void Mob::readAdditionalSaveData(CompoundTag* tag)
         mLootTable = new ResourceLocation(tag->getString(L"DeathLootTable"));
         mLootTableSeed = tag->getLong(L"DeathLootTableSeed");
     }
+#ifdef MINECRAFT_PC
+    if (getDweller() != NULL)
+        getDweller()->load(tag);
+    if (getRaidComponent() != NULL)
+        getRaidComponent()->load(tag);
+#endif
 }
 
 ResourceLocation* Mob::getDefaultLootTable()
@@ -685,6 +714,15 @@ void Mob::setSpeed(float speed)
     setZza(speed);
 }
 
+#ifdef MINECRAFT_PC
+void Mob::die(const DamageSource* source)
+{
+    if (!mDead && getDweller() != NULL)
+        getDweller()->onDeath(source);
+    LivingEntity::die(source);
+}
+#endif
+
 void Mob::aiStep()
 {
     LivingEntity::aiStep();
@@ -717,7 +755,11 @@ const EquipmentSlot* Mob::getEquipmentSlotForItem(not_null_ptr<ItemInstance> ite
             return armorItem->mSlot;
         }
 
-        return item->getItem() == Items::elytra ? EquipmentSlot::CHEST : EquipmentSlot::MAINHAND;
+        if (item->getItem() == Items::elytra)
+            return EquipmentSlot::CHEST;
+        if (Items::shield != NULL && item->getItem() == Items::shield)
+            return EquipmentSlot::OFFHAND;
+        return EquipmentSlot::MAINHAND;
     }
 
     return EquipmentSlot::HEAD;
@@ -917,6 +959,11 @@ void Mob::serverAiStep()
     PIXBeginNamedEvent(0.0f, "Consider extra wandering");
     considerForExtraWandering(isDespawnProtected());
     PIXEndNamedEvent();
+
+#ifdef MINECRAFT_PC
+    if (getDweller() != NULL)
+        getDweller()->tick();
+#endif
 
     MemSect(0);
     PIXEndNamedEvent();
@@ -1120,6 +1167,12 @@ void Mob::populateDefaultEquipmentSlots(const DifficultyInstance& difficulty)
             {
                 setItemSlot(armorItem->getSlot(), *it);
             }
+#ifdef MINECRAFT_PC
+            else if (item == Items::banner)
+            {
+                setItemSlot(EquipmentSlot::HEAD, *it);
+            }
+#endif
             else if (item->allowOffhand())
             {
                 setItemSlot(EquipmentSlot::OFFHAND, *it);

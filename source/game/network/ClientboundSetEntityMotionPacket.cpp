@@ -1,3 +1,6 @@
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcWire.hpp"
+#endif
 #include "game/network/ClientboundSetEntityMotionPacket.hpp"
 
 #include "game/core/DataInputStream.hpp"
@@ -79,17 +82,21 @@ int ClientboundSetEntityMotionPacket::getPacketId()
 
 void ClientboundSetEntityMotionPacket::read(DataInputStream* input)
 {
+    bool compactData = false;
 #ifdef MINECRAFT_PC
-    id = input->readInt();
-    const bool compactData = input->readBoolean();
-    if (compactData)
-#else
-    short header = input->readShort();
-
-    id = header & 0x7FF;
-
-    if ((header & 0x800) != 0)
+    if (!PcWireConsole())
+    {
+        id = input->readInt();
+        compactData = input->readBoolean();
+    }
+    else
 #endif
+    {
+        short header = input->readShort();
+        id = header & 0x7FF;
+        compactData = (header & 0x800) != 0;
+    }
+    if (compactData)
     {
         xa = input->readByte();
         ya = input->readByte();
@@ -111,23 +118,27 @@ void ClientboundSetEntityMotionPacket::read(DataInputStream* input)
 void ClientboundSetEntityMotionPacket::write(DataOutputStream* output)
 {
 #ifdef MINECRAFT_PC
-    output->writeInt(id);
-    output->writeBoolean(compact);
+    const bool headerWord = PcWireConsole();
+    if (!headerWord)
+    {
+        output->writeInt(id);
+        output->writeBoolean(compact);
+    }
+#else
+    const bool headerWord = true;
 #endif
     if (compact)
     {
-#ifndef MINECRAFT_PC
-        output->writeShort(id | 0x800);
-#endif
+        if (headerWord)
+            output->writeShort(id | 0x800);
         output->writeByte(xa / 16);
         output->writeByte(ya / 16);
         output->writeByte(za / 16);
     }
     else
     {
-#ifndef MINECRAFT_PC
-        output->writeShort(id);
-#endif
+        if (headerWord)
+            output->writeShort(id);
         output->writeShort(xa);
         output->writeShort(ya);
         output->writeShort(za);

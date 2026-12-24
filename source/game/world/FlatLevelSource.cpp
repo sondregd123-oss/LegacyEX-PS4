@@ -33,7 +33,10 @@
 #include "game/world/generation/VillageFeature.hpp"
 #include "game/world/generation/WoodlandMansionFeature.hpp"
 #include "game/core/XMem.hpp"
-
+#ifdef MINECRAFT_PC
+#include "game/world/generation/PillagerOutpostFeature.hpp"
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 FlatLevelSource::FlatLevelSource(Level* level, long long seed, bool generateStructures, SuperflatConfig* config)
 {
@@ -53,7 +56,9 @@ FlatLevelSource::FlatLevelSource(Level* level, long long seed, bool generateStru
 
         if (generatorInfo.hasVillage())
         {
-            mStructureFeatures[LargeFeature::VILLAGE] = generatorInfo.getVillage(mLevelSize);
+            VillageFeature* village = generatorInfo.getVillage(mLevelSize);
+            village->setLevelSource(this);
+            mStructureFeatures[LargeFeature::VILLAGE] = village;
         }
         if (generatorInfo.hasBiomeSpecific())
         {
@@ -81,6 +86,12 @@ FlatLevelSource::FlatLevelSource(Level* level, long long seed, bool generateStru
         {
             mStructureFeatures[LargeFeature::SHIPWRECK] = generatorInfo.getShipwreck(this, mOceanMonument);
         }
+#ifdef MINECRAFT_PC
+        if (PcUpdate114Enabled() && generatorInfo.hasPillagerOutposts())
+        {
+            mStructureFeatures[LargeFeature::PILLAGER_OUTPOST] = new PillagerOutpostFeature(this, config);
+        }
+#endif
     }
 
     mDecorations = generatorInfo.hasDecorations();

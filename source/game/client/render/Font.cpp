@@ -116,7 +116,7 @@ bool Font::CharacterExists(wchar_t character)
 {
     if (mCharacterMap.size() != 0)
         return mCharacterMap.find(character) != mCharacterMap.end();
-    return character <= mRows * mColumns;
+    return static_cast<unsigned int>(character) <= static_cast<unsigned int>(mRows * mColumns);
 }
 
 int Font::MapCharacter(wchar_t character)

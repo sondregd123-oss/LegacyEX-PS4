@@ -1,4 +1,7 @@
 #include "game/world/biome/JungleBiome.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/core/EntityType.hpp"
 
 #include "game/core/PIXNamedEvents.hpp"
@@ -46,6 +49,10 @@ JungleBiome::JungleBiome(EBiomeIDs biomeId, bool isEdge, BiomeProperties* proper
     }
     mCreatures.push_back(new MobSpawnerData(40, EntityType::PARROT, 1, 2));
     mCreatures.push_back(new MobSpawnerData(10, EntityType::CHICKEN, 4, 4));
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        mCreatures.push_back(new MobSpawnerData(10, EntityType::PANDA, 1, 2));
+#endif
 }
 
 void JungleBiome::staticCtor()

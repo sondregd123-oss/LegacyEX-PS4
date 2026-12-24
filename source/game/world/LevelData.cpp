@@ -17,6 +17,19 @@ static const int LEVEL_MIN_WIDTH = 54;
 static const int HELL_LEVEL_MAX_SCALE = 8;
 static const int HELL_LEVEL_MIN_SCALE = 3;
 static const int HELL_LEVEL_MAX_WIDTH = 80;
+
+struct MoatKey
+{
+    EWorldSize size;
+    const wchar_t* key;
+};
+
+static const MoatKey MOATS[] = {{eWorldSize_Classic, L"ClassicMoat"},
+                                {eWorldSize_Small, L"SmallMoat"},
+                                {eWorldSize_Medium, L"MediumMoat"},
+                                {eWorldSize_Large, L"PcLargeMoat"}};
+static const int MOAT_COUNT = sizeof(MOATS) / sizeof(MOATS[0]);
+static const wchar_t* const EARLIER_SIZES_KEY = L"PcEarlierSizes";
 #else
 static const int LEVEL_MAX_WIDTH = 54;
 static const int LEVEL_MIN_WIDTH = 54;
@@ -58,6 +71,13 @@ LevelData::LevelData()
     mXZSize = 0;
     mHellScale = 0;
     mModernEnd = true;
+#ifdef MINECRAFT_PC
+    mNativeStructures = false;
+    mOldXZSize = 0;
+    mOldHellScale = 0;
+    mMoats = 0;
+    mEarlierSizes = 0;
+#endif
     mSpawnXStronghold = 0;
     mSpawnYStronghold = 0;
     mSpawnZStronghold = 0;
@@ -238,6 +258,11 @@ LevelData::LevelData(CompoundTag* tag)
     mXZSize = tag->getInt(L"XZSize");
     mHellScale = tag->getInt(L"HellScale");
     mModernEnd = tag->contains(L"ModernEnd") && tag->getBoolean(L"ModernEnd");
+#ifdef MINECRAFT_PC
+    mNativeStructures = tag->contains(L"PcNativeStructures") && tag->getBoolean(L"PcNativeStructures");
+    loadWorldSizeHistory(tag);
+    applyNewWorldSize();
+#endif
 
     int xzSize = mXZSize;
     int hellScale = mHellScale;
@@ -318,6 +343,13 @@ LevelData::LevelData(LevelSettings* settings, const std::wstring& name)
       mXZSize(0),
       mHellScale(0),
       mModernEnd(false),
+#ifdef MINECRAFT_PC
+      mNativeStructures(false),
+      mOldXZSize(0),
+      mOldHellScale(0),
+      mMoats(0),
+      mEarlierSizes(0),
+#endif
       mSpawnXStronghold(0),
       mSpawnYStronghold(0),
       mSpawnZStronghold(0),
@@ -356,6 +388,10 @@ LevelData::LevelData(LevelSettings* settings, const std::wstring& name)
         ++hellScale;
     }
     mHellScale = hellScale;
+#ifdef MINECRAFT_PC
+    mOldXZSize = mXZSize;
+    mOldHellScale = mHellScale;
+#endif
     mModernEnd = modernEnd;
 
     mBiomeScale = settings->getBiomeScale();
@@ -397,6 +433,13 @@ LevelData::LevelData(LevelData* other)
     mXZSize = other->mXZSize;
     mHellScale = other->mHellScale;
     mModernEnd = other->mModernEnd;
+#ifdef MINECRAFT_PC
+    mNativeStructures = other->mNativeStructures;
+    mOldXZSize = other->mOldXZSize;
+    mOldHellScale = other->mOldHellScale;
+    mMoats = other->mMoats;
+    mEarlierSizes = other->mEarlierSizes;
+#endif
     mSpawnXStronghold = other->mSpawnXStronghold;
     mSpawnYStronghold = other->mSpawnYStronghold;
     mSpawnZStronghold = other->mSpawnZStronghold;
@@ -445,7 +488,7 @@ void LevelData::addWalkers(DataFixerUpper* fixer)
 
 void LevelData::setTagData(CompoundTag* tag)
 {
-    tag->putInt(SharedConstants::DATA_VERSION_TAG, 922);
+    tag->putInt(SharedConstants::DATA_VERSION_TAG, SharedConstants::getDataVersion());
     tag->putLong(L"RandomSeed", mSeed);
 #ifdef MINECRAFT_PC
     PcModContentWriteWorldIds(tag, mModBlockIds);
@@ -516,6 +559,17 @@ void LevelData::setTagData(CompoundTag* tag)
     tag->putInt(L"XZSize", mXZSize);
     tag->putInt(L"HellScale", mHellScale);
     tag->putBoolean(L"ModernEnd", mModernEnd);
+#ifdef MINECRAFT_PC
+    if (mNativeStructures)
+        tag->putBoolean(L"PcNativeStructures", true);
+    for (int index = 0; index < MOAT_COUNT; ++index)
+    {
+        if (hasMoat(MOATS[index].size))
+            tag->putInt(MOATS[index].key, 1);
+    }
+    if (mEarlierSizes != 0)
+        tag->putInt(EARLIER_SIZES_KEY, mEarlierSizes);
+#endif
     tag->putInt(L"BiomeScale", mBiomeScale);
     tag->putInt(L"BiomeCentreXChunk", mBiomeCentreXChunk);
     tag->putInt(L"BiomeCentreZChunk", mBiomeCentreZChunk);
@@ -838,6 +892,69 @@ bool LevelData::getModernEnd()
 {
     return mModernEnd;
 }
+
+#ifdef MINECRAFT_PC
+bool LevelData::getNativeStructures() const
+{
+    return mNativeStructures;
+}
+
+void LevelData::setNativeStructures(bool nativeStructures)
+{
+    mNativeStructures = nativeStructures;
+}
+
+int LevelData::getOldXZSize() const
+{
+    return mOldXZSize;
+}
+
+int LevelData::getOldNetherWidth() const
+{
+    return WorldSize::getNetherWidth(mOldXZSize, mOldHellScale);
+}
+
+bool LevelData::hasMoat(EWorldSize size) const
+{
+    return (mMoats & (1 << size)) != 0;
+}
+
+bool LevelData::hadWorldSize(EWorldSize size) const
+{
+    return (mEarlierSizes & (1 << size)) != 0;
+}
+
+void LevelData::loadWorldSizeHistory(CompoundTag* tag)
+{
+    mMoats = 0;
+    for (int index = 0; index < MOAT_COUNT; ++index)
+    {
+        if (tag->contains(MOATS[index].key) && tag->getInt(MOATS[index].key) != 0)
+            mMoats |= 1 << MOATS[index].size;
+    }
+    mEarlierSizes = tag->contains(EARLIER_SIZES_KEY) ? tag->getInt(EARLIER_SIZES_KEY) : 0;
+}
+
+void LevelData::applyNewWorldSize()
+{
+    mOldXZSize = std::max(mXZSize, LEVEL_MIN_WIDTH);
+    mOldHellScale = std::max(mHellScale, HELL_LEVEL_MIN_SCALE);
+
+    const int newXZSize = gApp.GetNewWorldSize();
+    if (newXZSize <= mOldXZSize)
+        return;
+
+    const EWorldSize oldSize = WorldSize::fromWidth(mOldXZSize);
+    if (oldSize != eWorldSize_Unknown)
+    {
+        if (gApp.GetNewWorldSizeUsesMoat())
+            mMoats |= 1 << oldSize;
+        mEarlierSizes |= 1 << oldSize;
+    }
+    mXZSize = newXZSize;
+    mHellScale = gApp.GetNewHellScale();
+}
+#endif
 unsigned char LevelData::getBiomeScale()
 {
     return mBiomeScale;

@@ -14,6 +14,7 @@ class BlockPos;
 class BoundingBox;
 class DataInputStream;
 class DataOutputStream;
+class GenericOverworldLevelSource;
 class Level;
 class Random;
 class SuperflatConfig;
@@ -25,6 +26,8 @@ public:
     {
     public:
         VillageStart(Level* level, Random& random, int chunkX, int chunkZ, int size, int distance);
+        VillageStart(Level* level, GenericOverworldLevelSource* source, Random& random, int chunkX, int chunkZ,
+                     int size, int distance);
         VillageStart();
 
         static StructureStart* Create();
@@ -50,12 +53,15 @@ public:
     virtual bool isFeatureChunk(int chunkX, int chunkZ, bool flatWorld);
     virtual BlockPos* getNearestGeneratedFeature(Level* level, const BlockPos& pos, bool skipExistingChunks);
     virtual StructureStart* createStructureStart(int chunkX, int chunkZ);
+    void setLevelSource(GenericOverworldLevelSource* source);
 
 private:
     int mVillageSize;
     int mSpacing;
     int mSeparation;
     int mSize;
+    GenericOverworldLevelSource* mLevelSource;
+    static std::vector<Biome*> sJigsawBiomes;
 };
 
 #endif

@@ -13,6 +13,7 @@ const std::wstring LargeFeature::FORTRESS(L"Fortress");
 const std::wstring LargeFeature::BURIED_TREASURE(L"BuriedTreasure");
 const std::wstring LargeFeature::SHIPWRECK(L"Shipwreck");
 const std::wstring LargeFeature::RUIN(L"Ruin");
+const std::wstring LargeFeature::PILLAGER_OUTPOST(L"PillagerOutpost");
 
 LargeFeature::LargeFeature()
 {

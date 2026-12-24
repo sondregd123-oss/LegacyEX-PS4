@@ -18,6 +18,9 @@ class CompoundTag;
 class DamageSource;
 class DataFixerUpper;
 class DifficultyInstance;
+class DwellerComponent;
+class RaidComponent;
+struct MingleComponent;
 class EntityTooltipDataHolder;
 class EquipmentSlot;
 class Level;
@@ -75,6 +78,9 @@ public:
     virtual void registerGoals();
     virtual PathNavigation* createNavigation(Level* level);
     virtual float getPathfindingMalus(const BlockPathTypes* type);
+#ifdef MINECRAFT_PC
+    virtual bool canBreak(Block* block);
+#endif
     virtual void setPathfindingMalus(const BlockPathTypes* type, float malus);
     virtual BodyControl* createBodyControl();
 
@@ -126,6 +132,15 @@ public:
     virtual void populateDefaultEquipmentEnchantments(const DifficultyInstance& difficulty);
     virtual MobGroupData* finalizeMobSpawn(const DifficultyInstance& difficulty, MobGroupData* data,
                                            const std::wstring& dataString);
+#ifdef MINECRAFT_PC
+    virtual void fireEvent(const std::wstring& event) {}
+    virtual DwellerComponent* getDweller() { return NULL; }
+    virtual RaidComponent* getRaidComponent() { return NULL; }
+    virtual bool hasShareables() { return false; }
+    virtual bool wantsShareable(const not_null_ptr<ItemInstance>& item) { return false; }
+    virtual void die(const DamageSource* source);
+    MingleComponent* mMingle;
+#endif
     float rotlerp(float from, float to, float max);
     void lookAt(boost::shared_ptr<Entity> entity, float maxHeadXRot, float maxHeadYRot);
     virtual void finalizeSpawnEggSpawn(int type);

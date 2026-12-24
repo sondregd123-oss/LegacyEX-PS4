@@ -1,4 +1,5 @@
 #include "game/client/render/ItemInHandRenderer.hpp"
+#include "game/item/CrossbowItem.hpp"
 #include "game/world/block/BlockId.hpp"
 #include <cmath>
 #include "game/client/render/EntityRenderDispatcher.hpp"
@@ -44,6 +45,7 @@
 #include "game/util/ResourceLocation.hpp"
 #ifdef MINECRAFT_PC
 #include "platform/pc/PcShaderPacks.hpp"
+#include "platform/pc/PcUpdate114.hpp"
 #endif
 
 namespace
@@ -67,6 +69,14 @@ ItemInHandRenderer::ItemInHandRenderer(Minecraft* minecraft)
     mEntityRenderDispatcher = minecraft->getEntityRenderDispatcher();
     mItemRenderer = minecraft->getItemRenderer();
 
+#ifdef MINECRAFT_PC
+    const float terrainHeight = PcUpdate114Enabled() ? 624.0f : 544.0f;
+    const float itemsHeight = PcUpdate114Enabled() ? 288.0f : 272.0f;
+#else
+    const float terrainHeight = 544.0f;
+    const float itemsHeight = 272.0f;
+#endif
+
     if (sItemRenderDisplayLists[0] == -1)
     {
         sItemRenderDisplayLists[0] = MemoryTracker::genLists(1);
@@ -79,7 +89,7 @@ ItemInHandRenderer::ItemInHandRenderer(Minecraft* minecraft)
             for (int column = 0; column < 16; ++column)
             {
                 float y1 = 0.0625f + y0;
-                float v = 0.0018382353f + static_cast<float>(15 - row) / 272.0f;
+                float v = 0.5f / itemsHeight + static_cast<float>(15 - row) / itemsHeight;
                 float x0 = static_cast<float>(column) * 0.0625f;
                 float u = static_cast<float>(15 - column) * 0.00390625f + 0.001953125f;
                 float x1 = x0 + 0.0625f;
@@ -205,8 +215,8 @@ ItemInHandRenderer::ItemInHandRenderer(Minecraft* minecraft)
         builder->normal(0.0f, 0.0f, -1.0f);
         builder->vertexUV(0.0f, 1.0f, -0.0625f, 0.0625f, 0.0f);
         builder->vertexUV(1.0f, 1.0f, -0.0625f, 0.0f, 0.0f);
-        builder->vertexUV(1.0f, 0.0f, -0.0625f, 0.0f, 0.05882353f);
-        builder->vertexUV(0.0f, 0.0f, -0.0625f, 0.0625f, 0.05882353f);
+        builder->vertexUV(1.0f, 0.0f, -0.0625f, 0.0f, 16.0f / itemsHeight);
+        builder->vertexUV(0.0f, 0.0f, -0.0625f, 0.0625f, 16.0f / itemsHeight);
         builder->end();
         GlStateManager::endList(0);
     }
@@ -223,7 +233,7 @@ ItemInHandRenderer::ItemInHandRenderer(Minecraft* minecraft)
             for (int column = 0; column < 16; ++column)
             {
                 float y1 = 0.0625f + y0;
-                float v = 0.00091911765f + static_cast<float>(15 - row) / 544.0f;
+                float v = 0.5f / terrainHeight + static_cast<float>(15 - row) / terrainHeight;
                 float x0 = static_cast<float>(column) * 0.0625f;
                 float u = static_cast<float>(15 - column) * 0.00390625f + 0.001953125f;
                 float x1 = x0 + 0.0625f;
@@ -270,34 +280,34 @@ ItemInHandRenderer::ItemInHandRenderer(Minecraft* minecraft)
         BufferBuilder* builder = Tesselator::getInstance()->getBuilder();
         builder->begin();
         builder->normal(0.0f, 0.0f, 1.0f);
-        builder->vertexUV(0.0f, 0.0f, 0.0f, 0.0625f, 0.029411765f);
-        builder->vertexUV(1.0f, 0.0f, 0.0f, 0.0f, 0.029411765f);
+        builder->vertexUV(0.0f, 0.0f, 0.0f, 0.0625f, 16.0f / terrainHeight);
+        builder->vertexUV(1.0f, 0.0f, 0.0f, 0.0f, 16.0f / terrainHeight);
         builder->vertexUV(1.0f, 1.0f, 0.0f, 0.0f, 0.0f);
         builder->vertexUV(0.0f, 1.0f, 0.0f, 0.0625f, 0.0f);
         builder->normal(0.0f, 0.0f, -1.0f);
         builder->vertexUV(0.0f, 1.0f, -0.0625f, 0.0625f, 0.0f);
         builder->vertexUV(1.0f, 1.0f, -0.0625f, 0.0f, 0.0f);
-        builder->vertexUV(1.0f, 0.0f, -0.0625f, 0.0f, 0.029411765f);
-        builder->vertexUV(0.0f, 0.0f, -0.0625f, 0.0625f, 0.029411765f);
+        builder->vertexUV(1.0f, 0.0f, -0.0625f, 0.0f, 16.0f / terrainHeight);
+        builder->vertexUV(0.0f, 0.0f, -0.0625f, 0.0625f, 16.0f / terrainHeight);
         builder->normal(-1.0f, 0.0f, 0.0f);
-        builder->vertexUV(0.0f, 0.0f, -0.0625f, 0.0625f, 0.029411765f);
-        builder->vertexUV(0.0f, 0.0f, 0.0f, 0.0625f, 0.029411765f);
+        builder->vertexUV(0.0f, 0.0f, -0.0625f, 0.0625f, 16.0f / terrainHeight);
+        builder->vertexUV(0.0f, 0.0f, 0.0f, 0.0625f, 16.0f / terrainHeight);
         builder->vertexUV(0.0f, 1.0f, 0.0f, 0.05859375f, 0.0f);
         builder->vertexUV(0.0f, 1.0f, -0.0625f, 0.05859375f, 0.0f);
         builder->normal(1.0f, 0.0f, 0.0f);
         builder->vertexUV(1.0f, 1.0f, -0.0625f, 0.0f, 0.0f);
         builder->vertexUV(1.0f, 1.0f, 0.0f, 0.0f, 0.0f);
-        builder->vertexUV(1.0f, 0.0f, 0.0f, 0.00390625f, 0.029411765f);
-        builder->vertexUV(1.0f, 0.0f, -0.0625f, 0.00390625f, 0.029411765f);
+        builder->vertexUV(1.0f, 0.0f, 0.0f, 0.00390625f, 16.0f / terrainHeight);
+        builder->vertexUV(1.0f, 0.0f, -0.0625f, 0.00390625f, 16.0f / terrainHeight);
         builder->normal(0.0f, 1.0f, 0.0f);
-        builder->vertexUV(1.0f, 0.0f, 0.0f, 0.0f, 0.02757353f);
-        builder->vertexUV(0.0f, 0.0f, 0.0f, 0.0625f, 0.029411765f);
-        builder->vertexUV(0.0f, 0.0f, -0.0625f, 0.0625f, 0.029411765f);
-        builder->vertexUV(1.0f, 0.0f, -0.0625f, 0.0f, 0.02757353f);
+        builder->vertexUV(1.0f, 0.0f, 0.0f, 0.0f, 15.0f / terrainHeight);
+        builder->vertexUV(0.0f, 0.0f, 0.0f, 0.0625f, 16.0f / terrainHeight);
+        builder->vertexUV(0.0f, 0.0f, -0.0625f, 0.0625f, 16.0f / terrainHeight);
+        builder->vertexUV(1.0f, 0.0f, -0.0625f, 0.0f, 15.0f / terrainHeight);
         builder->normal(0.0f, -1.0f, 0.0f);
         builder->vertexUV(1.0f, 1.0f, -0.0625f, 0.0f, 0.0f);
-        builder->vertexUV(0.0f, 1.0f, -0.0625f, 0.0625f, 0.0018382353f);
-        builder->vertexUV(0.0f, 1.0f, 0.0f, 0.0625f, 0.0018382353f);
+        builder->vertexUV(0.0f, 1.0f, -0.0625f, 0.0625f, 1.0f / terrainHeight);
+        builder->vertexUV(0.0f, 1.0f, 0.0f, 0.0625f, 1.0f / terrainHeight);
         builder->vertexUV(1.0f, 1.0f, 0.0f, 0.0f, 0.0f);
         builder->end();
         GlStateManager::endList(0);
@@ -640,6 +650,13 @@ void ItemInHandRenderer::renderArmWithItem(boost::shared_ptr<LocalPlayer> player
     }
 
     bool rightArm = arm == HumanoidArm::RIGHT;
+#ifdef MINECRAFT_PC
+    if (Items::crossbow != NULL && item->getItem() == Items::crossbow)
+    {
+        renderCrossbowTransform(player, partialTick, hand, swingProgress, item, equipProgress, arm);
+    }
+    else
+#endif
     if (player->isUsingItem() && player->getUsedItemHand() == hand)
     {
         int side = rightArm ? 1 : -1;
@@ -744,6 +761,73 @@ void ItemInHandRenderer::renderArmWithItem(boost::shared_ptr<LocalPlayer> player
 }
 
 #ifdef MINECRAFT_PC
+void ItemInHandRenderer::renderCrossbowTransform(boost::shared_ptr<LocalPlayer> player, float partialTick,
+                                                 InteractionHand::EInteractionHand hand, float swingProgress,
+                                                 not_null_ptr<ItemInstance> item, float equipProgress,
+                                                 const HumanoidArm* arm)
+{
+    bool charged = CrossbowItem::isCharged(item);
+    bool rightArm = arm == HumanoidArm::RIGHT;
+    float side = rightArm ? 1.0f : -1.0f;
+
+    if (!charged && player->isUsingItem() && player->getUseItemRemainingTicks() > 0
+        && player->getUsedItemHand() == hand)
+    {
+        int useDuration = item->getUseDuration();
+        int remaining = player->getUseItemRemainingTicks();
+        float drawTime = (float)useDuration - ((float)remaining - partialTick + 1.0f);
+        float power = drawTime / (float)CrossbowItem::getChargeDuration(item);
+
+        if (!player->isInvisible())
+        {
+            GlStateManager::pushMatrix();
+            int texture = mMinecraft->mTextures->loadMemTexture(player->mSkinLocation, player->getTexture());
+            GlStateManager::bindTexture(texture);
+            mMinecraft->mTextures->clearLastBoundId();
+            GlStateManager::disableCull();
+            GlStateManager::translatef(0.9f, 0.3f, -0.8f);
+            GlStateManager::rotatef(60.0f, 0.0f, 1.0f, 0.0f);
+            GlStateManager::rotatef(45.0f, 1.0f, 0.0f, 0.0f);
+            GlStateManager::rotatef(side * -41.0f, 0.0f, 0.0f, 1.0f);
+            GlStateManager::translatef(side * -0.075f, -1.325f, 0.125f);
+            GlStateManager::scalef(0.75f, 0.75f, 0.75f);
+            GlStateManager::translatef(power * -0.25f, power * 0.25f, power * 0.35f);
+            PlayerRenderer* renderer = static_cast<PlayerRenderer*>(mEntityRenderDispatcher->getRenderer(player));
+            if (rightArm)
+                renderer->renderLeftHand(player);
+            else
+                renderer->renderRightHand(player);
+            GlStateManager::enableCull();
+            GlStateManager::popMatrix();
+        }
+
+        applyItemArmTransform(arm, equipProgress);
+        GlStateManager::rotatef(25.0f, 0.0f, 1.0f, 0.0f);
+        GlStateManager::rotatef(25.0f, 0.0f, 0.0f, 1.0f);
+        GlStateManager::translatef(0.1f, -0.1f, -0.1f);
+        float pull = (float)(useDuration - remaining) / (float)useDuration;
+        pull = (pull * pull + pull * 2.0f) / 3.0f;
+        if (pull > 1.0f)
+            pull = 1.0f;
+        if (pull > 0.1f)
+            GlStateManager::translatef(0.0f, Mth::sin((drawTime - 0.1f) * 0.65f) * 0.01f * (pull - 0.1f), 0.0f);
+        GlStateManager::scalef(1.0f, 1.0f, 1.0f + pull * 0.1f);
+        return;
+    }
+
+    float swingX = -0.4f * Mth::sin(Mth::sqrt(swingProgress) * 3.1415927f);
+    float swingY = 0.2f * Mth::sin(Mth::sqrt(swingProgress) * 6.2831855f);
+    float swingZ = -0.2f * Mth::sin(swingProgress * 3.1415927f);
+    GlStateManager::translatef(side * swingX, swingY, swingZ);
+    applyItemArmTransform(arm, equipProgress);
+    applyItemArmAttackTransform(arm, swingProgress);
+    if (charged && swingProgress < 0.001f && player->getOffhandItem()->getItem() != Items::filledMap)
+    {
+        GlStateManager::translatef(side * -0.641864f, 0.0f, 0.0f);
+        GlStateManager::rotatef(side * 10.0f, 0.0f, 1.0f, 0.0f);
+    }
+}
+
 static const float MOD_ARM_SCALE = 0.5f;
 static const float MOD_FIST_Y = 10.0f * 0.0625f;
 
@@ -850,7 +934,8 @@ void ItemInHandRenderer::render(float partialTick)
     if (player->isUsingItem())
     {
         not_null_ptr<ItemInstance> useItem = player->getUseItem();
-        if (useItem->getItem() == Items::bow)
+        if (useItem->getItem() == Items::bow
+            || (Items::crossbow != NULL && useItem->getItem() == Items::crossbow))
         {
             InteractionHand::EInteractionHand usedHand = player->getUsedItemHand();
             bool usedMainHand = usedHand == InteractionHand::eInteractionHand_MainHand;
@@ -1043,6 +1128,15 @@ void ItemInHandRenderer::CalculateNewHandHeights(bool compareTags)
     not_null_ptr<ItemInstance> mainHandItem = player->getMainHandItem();
     not_null_ptr<ItemInstance> offHandItem = player->getOffhandItem();
     float attackStrength = player->getAttackStrengthScale(1.0f);
+    if (player->isBlocking() && player->isShieldHit())
+    {
+        not_null_ptr<ItemInstance> shield = player->getShieldItem();
+        if (mainHandItem.get() == shield.get())
+            mMainHandHeight += Mth::clamp(-0.0f - mMainHandHeight, -0.4f, 0.4f);
+        else if (offHandItem.get() == shield.get())
+            mOffHandHeight += Mth::clamp(-0.0f - mOffHandHeight, -0.4f, 0.4f);
+        return;
+    }
     float mainHandTarget = ItemInstance::matches(mMainHandItem, mainHandItem, compareTags)
                                ? attackStrength * attackStrength * attackStrength
                                : 0.0f;
@@ -1068,7 +1162,10 @@ void ItemInHandRenderer::tick()
         bool bothMaps = mMainHandItem->getItem() == Items::filledMap && mainHandItem->getItem() == Items::filledMap;
         bool specialMapAux = mMainHandItem->getAuxValue() == 255 || mMainHandItem->getAuxValue() == 254
                              || mMainHandItem->getAuxValue() == 253;
-        if (bothMaps && specialMapAux)
+        bool sameShield = Items::shield != NULL
+                          && ((mMainHandItem->getItem() == Items::shield && mainHandItem->getItem() == Items::shield)
+                              || (mOffHandItem->getItem() == Items::shield && offHandItem->getItem() == Items::shield));
+        if ((bothMaps && specialMapAux) || sameShield)
         {
             CalculateNewHandHeights(false);
             mMainHandItem = mainHandItem;

@@ -13,6 +13,9 @@
 #include "game/world/block/BlockPos.hpp"
 #include "game/world/block/BlockState.hpp"
 #include "game/world/block/Blocks.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/world/block/MaterialColor.hpp"
 #include "game/core/Minecraft.hpp"
 #include "game/world/biome/BiomeColors.hpp"
@@ -268,6 +271,10 @@ BlockColors* BlockColors::createDefault()
     public:
         virtual int getColor(const BlockState* state, LevelSource* levelSource, const BlockPos* pos, int tintIndex)
         {
+#ifdef MINECRAFT_PC
+            if (Block::getId(state->getBlock()) == 229 && PcUpdate114Enabled())
+                return Minecraft::GetInstance()->getColourTable()->getColour(eMinecraftColour_Shulker_Box_Undyed);
+#endif
             const DyeColor* dyeColor = static_cast<ShulkerBoxBlock*>(state->getBlock())->getDyeColor();
             ColourTable* colourTable = Minecraft::GetInstance()->getColourTable();
             eMinecraftColour colour = dyeColor->getShulkerColor();
@@ -283,6 +290,13 @@ BlockColors* BlockColors::createDefault()
         Blocks::brown_shulker_box,      Blocks::green_shulker_box,  Blocks::red_shulker_box,
         Blocks::black_shulker_box};
     blockColors->registerColor(new ShulkerBox_BlockColor(), arrayWithLength<Block*>(shulkerBoxBlocks, 16));
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        Block* undyedShulkerBoxBlocks[] = {Blocks::undyed_shulker_box};
+        blockColors->registerColor(new ShulkerBox_BlockColor(), arrayWithLength<Block*>(undyedShulkerBoxBlocks, 1));
+    }
+#endif
 
     return blockColors;
 }

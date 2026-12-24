@@ -330,7 +330,7 @@ static bool IsKnownBlock(int id)
 static unsigned short KnownElement(unsigned short element)
 {
     int id = element >> 4;
-    if (id >= kPcModFirstBlockId)
+    if (id >= PcModFirstBlockId())
     {
         const int mapped = PcModContentLoadBlockId(id);
         if (mapped == 0)
@@ -390,15 +390,64 @@ void LevelChunk::WriteCompressedElementsForSave(DataOutputStream* stream)
     {
         const int id = elements[i] >> 4;
         const int extraId = extraElements[i] >> 4;
-        if (id >= kPcModFirstBlockId)
+        if (id >= PcModFirstBlockId())
             elements[i] = static_cast<unsigned short>((PcModContentSaveBlockId(id) << 4) | (elements[i] & 0xF));
-        if (extraId >= kPcModFirstBlockId)
+        if (extraId >= PcModFirstBlockId())
             extraElements[i] =
                 static_cast<unsigned short>((PcModContentSaveBlockId(extraId) << 4) | (extraElements[i] & 0xF));
     }
     ElementStorage copy(false, mElements);
     copy.setData(elementArray, extraArray);
     copy.write(stream);
+}
+
+static bool SameBox(const BoundingBox& a, const BoundingBox& b)
+{
+    return a.x0 == b.x0 && a.y0 == b.y0 && a.z0 == b.z0 && a.x1 == b.x1 && a.y1 == b.y1 && a.z1 == b.z1;
+}
+
+void LevelChunk::addSpawnArea(const BoundingBox& box, int type)
+{
+    for (size_t i = 0; i < mSpawnAreas.size(); ++i)
+    {
+        if (mSpawnAreas[i].type == type && SameBox(mSpawnAreas[i].box, box))
+            return;
+    }
+    SpawnArea area = {box, type};
+    mSpawnAreas.push_back(area);
+}
+
+void LevelChunk::addSpawnAreaInChunk(BoundingBox* box, int type)
+{
+    BoundingBox chunkBox(x * 16, mMinHeight, z * 16, x * 16 + 15, mMaxHeight, z * 16 + 15);
+    BoundingBox* inside = box->getIntersection(&chunkBox);
+    if (inside == NULL)
+        return;
+    addSpawnArea(*inside, type);
+    delete inside;
+}
+
+std::vector<BoundingBox> LevelChunk::getSpawnAreas(int type)
+{
+    std::vector<BoundingBox> boxes;
+    for (size_t i = 0; i < mSpawnAreas.size(); ++i)
+    {
+        if (mSpawnAreas[i].type == type)
+            boxes.push_back(mSpawnAreas[i].box);
+    }
+    return boxes;
+}
+
+int LevelChunk::getTerrainHeight(int x, int z, bool solid)
+{
+    if (!mTerrainHeightsSet)
+        return getHeightmap(x, z);
+    return solid ? mTerrainSolidHeightmap[(z << 4) | x] : mTerrainHeightmap[(z << 4) | x];
+}
+
+std::vector<LevelChunk::SpawnArea>* LevelChunk::getAllSpawnAreas()
+{
+    return &mSpawnAreas;
 }
 #endif
 void LevelChunk::getAllElements(arrayWithLength<unsigned char> elements, arrayWithLength<unsigned char> data)
@@ -739,6 +788,9 @@ void LevelChunk::init(Level* level, int x, int z)
     mHeightmap = arrayWithLength<unsigned char>(256, true);
     MemSect(0);
     mLowestHeightmap = 256;
+#ifdef MINECRAFT_PC
+    mTerrainHeightsSet = false;
+#endif
     mInhabitedTime = 0;
     for (int i = 0; i < 256; ++i)
         mPrecipitationHeightmap[i] = 255;
@@ -919,6 +971,22 @@ void LevelChunk::recalcHeightmap()
                 } while (lightBlock == 0 && --height > 0);
             }
             mHeightmap.data[(localZ << 4) | localX] = (unsigned char)height;
+#ifdef MINECRAFT_PC
+            if (!mTerrainHeightsSet)
+            {
+                int solidHeight = highestY;
+                while (solidHeight > 0)
+                {
+                    int blockY = solidHeight - 1;
+                    int index = ((blockY & 0x80) << 8) | (localX << 11) | (localZ << 7) | (blockY & 0x7f);
+                    if (Block::byId(elements[index] >> 4)->mMaterial->blocksMotion())
+                        break;
+                    solidHeight = blockY;
+                }
+                mTerrainHeightmap[(localZ << 4) | localX] = (unsigned char)height;
+                mTerrainSolidHeightmap[(localZ << 4) | localX] = (unsigned char)solidHeight;
+            }
+#endif
             if (height < runningMin)
                 runningMin = height;
             if (runningMax < height)
@@ -975,6 +1043,9 @@ void LevelChunk::recalcHeightmap()
     PIXEndNamedEvent();
     mMaxHeight = runningMax;
     mMinHeight = runningMin;
+#ifdef MINECRAFT_PC
+    mTerrainHeightsSet = true;
+#endif
     PIXBeginNamedEvent(0.0f, "LevelChunk::recalcHeightmap - lightGaps");
     for (int lx = 0; lx < 16; ++lx)
         for (int lz = 0; lz < 16; ++lz)

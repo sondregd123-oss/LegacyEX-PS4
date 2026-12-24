@@ -60,9 +60,15 @@ const ParticleType* PARTICLE_SPIT = new ParticleType("spit", ePARTICLE_SPIT, tru
 const ParticleType* PARTICLE_BUBBLE_POP = new ParticleType("bubble_pop", ePARTICLE_BUBBLE_POP, false, 0);
 const ParticleType* PARTICLE_CURRENT_DOWN = new ParticleType("current_down", ePARTICLE_CURRENT_DOWN, false, 0);
 const ParticleType* PARTICLE_CONDUIT = new ParticleType("conduit", ePARTICLE_CONDUIT, false, 0);
+const ParticleType* PARTICLE_CAMPFIRE_COSY_SMOKE =
+    new ParticleType("campfire_cosy_smoke", ePARTICLE_CAMPFIRE_COSY_SMOKE, true, 0);
+const ParticleType* PARTICLE_CAMPFIRE_SIGNAL_SMOKE =
+    new ParticleType("campfire_signal_smoke", ePARTICLE_CAMPFIRE_SIGNAL_SMOKE, true, 0);
 const ParticleType* PARTICLE_CHEST_REFILL = new ParticleType("chestrefill", ePARTICLE_CHEST_REFILL, false, 0);
 const ParticleType* PARTICLE_WINNING_INSTANT_SPELL = new ParticleType("instantSpell", ePARTICLE_WINNING_INSTANT_SPELL,
                                                                       false, 0);
+const ParticleType* PARTICLE_SNEEZE = new ParticleType("sneeze", ePARTICLE_SNEEZE, false, 0);
+const ParticleType* PARTICLE_KNOCKBACK_ROAR = new ParticleType("knockback_roar", ePARTICLE_KNOCKBACK_ROAR, false, 0);
 
 static boost::unordered_map<ePARTICLE_TYPE, const ParticleType*> sParticleTypes;
 
@@ -126,8 +132,12 @@ void ParticleType::staticCtor()
     sParticleTypes[PARTICLE_BUBBLE_POP->getId()] = PARTICLE_BUBBLE_POP;
     sParticleTypes[PARTICLE_CURRENT_DOWN->getId()] = PARTICLE_CURRENT_DOWN;
     sParticleTypes[PARTICLE_CONDUIT->getId()] = PARTICLE_CONDUIT;
+    sParticleTypes[PARTICLE_CAMPFIRE_COSY_SMOKE->getId()] = PARTICLE_CAMPFIRE_COSY_SMOKE;
+    sParticleTypes[PARTICLE_CAMPFIRE_SIGNAL_SMOKE->getId()] = PARTICLE_CAMPFIRE_SIGNAL_SMOKE;
     sParticleTypes[PARTICLE_CHEST_REFILL->getId()] = PARTICLE_CHEST_REFILL;
     sParticleTypes[PARTICLE_WINNING_INSTANT_SPELL->getId()] = PARTICLE_WINNING_INSTANT_SPELL;
+    sParticleTypes[PARTICLE_SNEEZE->getId()] = PARTICLE_SNEEZE;
+    sParticleTypes[PARTICLE_KNOCKBACK_ROAR->getId()] = PARTICLE_KNOCKBACK_ROAR;
 }
 
 ParticleType::ParticleType(const std::string& name, ePARTICLE_TYPE id, bool overrideLimiter, int paramCount)

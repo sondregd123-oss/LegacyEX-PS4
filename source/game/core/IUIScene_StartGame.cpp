@@ -1,4 +1,6 @@
 #include "game/core/IUIScene_StartGame.hpp"
+#include "platform/pc/PcUpdate114.hpp"
+#include "game/world/LevelType.hpp"
 #include "game/core/StringIds.hpp"
 #ifdef MINECRAFT_PC
 #include "platform/pc/PcMultiplayerMenu.hpp"
@@ -48,6 +50,7 @@
 #include "game/world/LevelGenerationOptions.hpp"
 #include "game/world/LevelRules.hpp"
 #include "game/world/LevelRuleset.hpp"
+#include "game/world/WorldSize.hpp"
 #include "platform/wiiu/CProfile.hpp"
 #include "platform/wiiu/CStorage.hpp"
 #include "platform/wiiu/cCommerceNintendoWiiU.hpp"
@@ -119,6 +122,13 @@ IUIScene_StartGame::IUIScene_StartGame(int sceneType, void* data, UILayer* layer
     m_launchData.mKeepInventory = false;
     m_launchData.mStructures = true;
     m_launchData.mFlatWorld = false;
+#ifdef MINECRAFT_PC
+    m_launchData.mAmplified = false;
+    m_launchData.mNativeStructures = false;
+    m_launchData.mImmediateRespawn = false;
+    m_launchData.mSwordBlocking = false;
+    m_launchData.mNoSwordBlocking = false;
+#endif
     m_launchData.mDoMobLoot = true;
     m_launchData.mHostPrivileges = false;
     m_launchData.mFireSpreads = true;
@@ -593,6 +603,23 @@ void IUIScene_StartGame::HostGame(unsigned int playerMask)
     gApp.SetGameHostOption(eGameHostOption_NaturalRegeneration, m_launchData.mNaturalRegeneration);
     gApp.SetGameHostOption(eGameHostOption_DoDaylightCycle, m_launchData.mDoDaylightCycle);
     gApp.SetGameHostOption(eGameHostOption_DoWeatherCycle, m_launchData.mDoWeatherCycle);
+#ifdef MINECRAFT_PC
+    gApp.SetGameHostOption(eGameHostOption_ImmediateRespawn, PcUpdate114Enabled() && m_launchData.mImmediateRespawn);
+    if (PcUpdate114Enabled())
+        gApp.SetGameHostOption(eGameHostOption_DisableSaving, m_launchData.mDisableSaving);
+    bool swordBlocking = PcUpdate114Enabled() && m_launchData.mSwordBlocking;
+    if (m_launchData.mHostMiniGame || m_launchData.mJoinMiniGame)
+    {
+        swordBlocking = PcUpdate114Enabled() && m_launchData.mMiniGameId == eMiniGameId_Battle;
+        if (m_launchData.mNoSwordBlocking
+            && MiniGameDef::IsCustomGame(m_launchData.mMiniGameId, m_launchData.mPlayerSettings))
+            swordBlocking = false;
+    }
+    gApp.SetSwordBlocking(swordBlocking);
+#endif
+#ifdef MINECRAFT_PC
+    initData->m_levelType = PcUpdate114Enabled() && m_launchData.mAmplified ? LevelType::AMPLIFIED : NULL;
+#endif
     if (m_launchData.mFlatWorld)
     {
         initData->m_levelTypeOptions = new SuperflatConfig(m_launchData.mSuperflatConfig);
@@ -600,12 +627,11 @@ void IUIScene_StartGame::HostGame(unsigned int playerMask)
     if (!m_customGame)
     {
 #ifdef MINECRAFT_PC
-        static const int kWorldWidths[] = {54, 64, 192, 320, 640};
-        static const int kHellScales[] = {3, 3, 6, 8, 8};
-        int worldSize = m_launchData.mWorldSize < 1 || m_launchData.mWorldSize > 5 ? 1 : m_launchData.mWorldSize;
-        initData->m_xzSize = kWorldWidths[worldSize - 1];
-        initData->m_hellScale = kHellScales[worldSize - 1];
+        const EWorldSize worldSize = WorldSize::fromOption(m_launchData.mWorldSize);
+        initData->m_xzSize = WorldSize::getWidth(worldSize);
+        initData->m_hellScale = WorldSize::getHellScale(worldSize);
         gApp.SetGameHostOption(eGameHostOption_WorldSize, worldSize);
+        initData->m_nativeStructures = m_launchData.mNativeStructures;
 #else
         initData->m_xzSize = 54;
         initData->m_hellScale = 3;
@@ -616,6 +642,19 @@ void IUIScene_StartGame::HostGame(unsigned int playerMask)
     }
     gApp.SetResetNether(m_launchData.mResetNether);
     gApp.SetResetEnd(m_launchData.mResetEnd);
+#ifdef MINECRAFT_PC
+    if (m_launchData.mCurrentWorldSize != eWorldSize_Unknown
+        && m_launchData.mWorldSize > m_launchData.mCurrentWorldSize)
+    {
+        const EWorldSize newSize = WorldSize::fromOption(m_launchData.mWorldSize);
+        gApp.SetNewWorldSize(WorldSize::getWidth(newSize), WorldSize::getHellScale(newSize),
+                             !m_launchData.mOverwriteWorldEdges);
+    }
+    else
+    {
+        gApp.SetNewWorldSize(0, 0, true);
+    }
+#endif
     gApp.SetGameHostOption(eGameHostOption_GameType, m_gameTypeId);
     unsigned char gameType = static_cast<unsigned char>(m_gameTypeId);
     if (m_launchData.mHostMiniGame || m_launchData.mJoinMiniGame)

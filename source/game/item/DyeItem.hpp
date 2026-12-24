@@ -30,7 +30,11 @@ public:
     virtual void registerIcons(IconRegister* iconRegister);
 
 private:
+#ifdef MINECRAFT_PC
+    TextureAtlasSprite* mIcons[20];
+#else
     TextureAtlasSprite* mIcons[16];
+#endif
 };
 
 #endif

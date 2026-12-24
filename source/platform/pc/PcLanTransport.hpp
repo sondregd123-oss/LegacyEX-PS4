@@ -15,9 +15,11 @@ class C4JEventImpl;
 const unsigned short kPcLanGamePort = 25565;
 const unsigned short kPcLanDiscoveryPort = 25566;
 const unsigned int kPcLanHelloMagic = 0x4350434D;
-// 0x888: the protocol of LegacyEX build 3d166402cdcb (13 December 2026), which mclegacy.space runs.
-// It adds sword blocking and native structures as custom payloads, which this build ignores.
-const unsigned short kPcLanProtocolVersion = 0x888;
+#ifdef PC_TEST_BUILD
+const unsigned short kPcLanProtocolVersion = 0x1140;
+#else
+const unsigned short kPcLanProtocolVersion = 0x889;
+#endif
 
 class PcLanTransport
 {
@@ -70,6 +72,7 @@ private:
         unsigned short port;
         bool outgoing;
         bool handshaken;
+        bool reborn;
         unsigned int relayWorld;
         unsigned long long relaySecret;
         bool verified;
@@ -91,7 +94,10 @@ private:
 
     static int AcceptThreadProc(void* argument);
     static int ConnectionThreadProc(void* argument);
+    static int RebornAcceptThreadProc(void* argument);
     void RunConnection(Connection* connection);
+    void RunRebornConnection(Connection* connection);
+    bool SendRebornFrames(Connection* connection, const std::vector<unsigned char>& frames);
     bool SendFrame(Connection* connection, const void* data, unsigned int size);
     bool ReceiveFrame(Connection* connection, std::vector<unsigned char>* frame);
     bool ReceiveFromConnection(Connection* connection, unsigned char* buffer, unsigned int size);
@@ -100,13 +106,16 @@ private:
     bool CheckJoinIdentity(Connection* connection);
     Connection* StartConnection(PcOsSocket socket, unsigned int address, unsigned short port, bool outgoing,
                                 unsigned long long stationId, unsigned int relayWorld = 0,
-                                unsigned long long relaySecret = 0, const PcVerifiedIdentities* verified = 0);
+                                unsigned long long relaySecret = 0, const PcVerifiedIdentities* verified = 0,
+                                bool reborn = false);
     void PushEvent(EventType type, unsigned long long stationId);
 
     unsigned long long m_localStationId;
     PcOsSocket m_listener;
     bool m_hosting;
     C4JThreadImpl* m_acceptThread;
+    PcOsSocket m_rebornListener;
+    C4JThreadImpl* m_rebornAcceptThread;
     volatile bool m_closing;
     std::vector<Connection*> m_connections;
     std::deque<Message> m_messages;

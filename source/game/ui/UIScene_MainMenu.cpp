@@ -180,7 +180,9 @@ void UIScene_MainMenu::proceedToScene(int, EUIScene scene)
 void UIScene_MainMenu::handleReload()
 {
     removeControl(&m_buttons[7], false);
+#ifndef MINECRAFT_PC
     removeControl(&m_buttons[2], false);
+#endif
 }
 
 void UIScene_MainMenu::updateTooltips()

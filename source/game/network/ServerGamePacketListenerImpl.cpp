@@ -31,12 +31,14 @@
 #include "game/network/ServerboundChatPacket.hpp"
 #include "game/core/Mth.hpp"
 #include "game/world/chunk/PlayerChunkMap.hpp"
+#include "platform/pc/PcCommands.hpp"
 #include "platform/pc/PcScripts.hpp"
 #include "platform/pc/PcSettings.hpp"
 
 #include <cstdio>
 
 const std::wstring ServerGamePacketListenerImpl::VIEW_DISTANCE_PACKET = L"PC|ViewDist";
+const std::wstring ServerGamePacketListenerImpl::MISSING_MAP_PACKET = L"PC|NoMap";
 #endif
 #include "game/network/CGameNetworkManager.hpp"
 #include "game/network/INetworkPlayer.hpp"
@@ -113,6 +115,7 @@ const std::wstring ServerGamePacketListenerImpl::VIEW_DISTANCE_PACKET = L"PC|Vie
 #include "game/network/ServerSettingsChangedPacket.hpp"
 #include "game/ui/AbstractContainerMenu.hpp"
 #include "game/ui/AnvilMenu.hpp"
+#include "game/ui/CartographyMenu.hpp"
 #include "game/ui/BeaconMenu.hpp"
 #include "game/ui/InventoryMenu.hpp"
 #include "game/ui/MerchantMenu.hpp"
@@ -237,6 +240,14 @@ void ServerGamePacketListenerImpl::disconnect(DisconnectPacket::eDisconnectReaso
     }
     LeaveCriticalSection(&mDisconnectMutex);
 }
+
+#ifdef MINECRAFT_PC
+void ServerGamePacketListenerImpl::pcKick(DisconnectPacket::eDisconnectReason reason)
+{
+    mUseAltLeaveMessage = true;
+    disconnect(reason);
+}
+#endif
 
 void ServerGamePacketListenerImpl::setShowOnMaps(bool show)
 {
@@ -726,6 +737,13 @@ void ServerGamePacketListenerImpl::handlePlayerAction(boost::shared_ptr<Serverbo
     switch (packet->getAction())
     {
     case ServerboundPlayerActionPacket::SWAP_ITEM_WITH_OFFHAND:
+#ifdef MINECRAFT_PC
+        if (!mPlayer->getItemInHand(InteractionHand::eInteractionHand_MainHand)->isEmpty()
+            && !PcOffhandTakes(mPlayer.get(), mPlayer->getItemInHand(InteractionHand::eInteractionHand_MainHand)))
+        {
+            return;
+        }
+#endif
         if (!mPlayer->isSpectator())
         {
             not_null_ptr<ItemInstance> offHand = mPlayer->getItemInHand(InteractionHand::eInteractionHand_OffHand);
@@ -912,10 +930,7 @@ void ServerGamePacketListenerImpl::handleChat(boost::shared_ptr<ServerboundChatP
     mPlayer->resetLastActionTime();
     if (msg[0] == L'/')
     {
-        if (!PcScriptsHostCommand(mPlayer.get(), msg))
-            send(boost::shared_ptr<Packet>(new ClientboundChatPacket(
-                L"Unknown command " + msg.substr(0, msg.find(L' ')) + L". Type /help for the list.",
-                ClientboundChatPacket::eChatPacketMessage_Text, -1)));
+        PcCommandsHandleChat(mPlayer, msg);
         return;
     }
     if (!PcScriptsHostChat(mPlayer.get(), &msg))
@@ -1572,6 +1587,16 @@ void ServerGamePacketListenerImpl::handleCustomPayload(boost::shared_ptr<Serverb
     {
         NameItemOnAnvil(packet, true);
     }
+#ifdef MINECRAFT_PC
+    else if (ServerboundCustomPayloadPacket::SET_MAP_NAME_PACKET == identifier)
+    {
+        NameMapOnCartographyTable(packet, false);
+    }
+    else if (ServerboundCustomPayloadPacket::SET_RENAME_MAP_PACKET == identifier)
+    {
+        NameMapOnCartographyTable(packet, true);
+    }
+#endif
     else if (ServerboundCustomPayloadPacket::PICK_ITEM_PACKET == identifier)
     {
         ByteArrayInputStream bytes(packet->getData());
@@ -1595,6 +1620,11 @@ void ServerGamePacketListenerImpl::handleCustomPayload(boost::shared_ptr<Serverb
         printf("[pc] view distance: %ls asks for %d chunks\n", mPlayer->getName().c_str(), dist);
         if (mServer != NULL && mServer->getPlayers() != NULL)
             mServer->getPlayers()->applyViewDistanceCap();
+    }
+    else if (MISSING_MAP_PACKET == identifier)
+    {
+        if (mServer != NULL && mServer->mMasterGameMode != NULL && Minecraft::InMiniGame(eMiniGameId_Any, true))
+            mServer->mMasterGameMode->PcPlayerLacksMap(mPlayer);
     }
 #endif
 }
@@ -1781,7 +1811,8 @@ void ServerGamePacketListenerImpl::handleServerSettingsChanged(boost::shared_ptr
                                                eGameHostOption_MobGriefing,         eGameHostOption_KeepInventory,
                                                eGameHostOption_DoMobSpawning,       eGameHostOption_DoMobLoot,
                                                eGameHostOption_DoTileDrops,         eGameHostOption_DoDaylightCycle,
-                                               eGameHostOption_NaturalRegeneration, eGameHostOption_DoWeatherCycle};
+                                               eGameHostOption_NaturalRegeneration, eGameHostOption_DoWeatherCycle,
+                                               eGameHostOption_ImmediateRespawn};
             for (unsigned int i = 0; i < sizeof(options) / sizeof(options[0]); ++i)
                 gApp.SetGameHostOption(options[i], gApp.GetGameHostOption(packet->mValue, options[i]));
 
@@ -1911,6 +1942,36 @@ void ServerGamePacketListenerImpl::NameItemOnAnvil(const boost::shared_ptr<Serve
         }
     }
 }
+
+#ifdef MINECRAFT_PC
+void ServerGamePacketListenerImpl::NameMapOnCartographyTable(
+    const boost::shared_ptr<ServerboundCustomPayloadPacket>& packet, bool censored)
+{
+    CartographyMenu* menu = dynamic_cast<CartographyMenu*>(mPlayer->mContainerMenu);
+    if (menu != 0)
+    {
+        arrayWithLength<unsigned char> data = packet->getData();
+        if (data.length != 0 && data.data != 0)
+        {
+            ByteArrayInputStream bytes(data);
+            DataInputStream input(&bytes);
+            std::wstring name = input.readUTF();
+            input.close();
+            if (name.length() < 31)
+                menu->setItemName(name, censored);
+            bytes.mBuffer.data = NULL;
+            bytes.mBuffer.length = 0;
+            bytes.mCount = 0;
+            bytes.mMark = 0;
+            bytes.mPosition = 0;
+        }
+        else
+        {
+            menu->setItemName(L"", false);
+        }
+    }
+}
+#endif
 
 void ServerGamePacketListenerImpl::handleTextureReceived(const std::wstring& name)
 {

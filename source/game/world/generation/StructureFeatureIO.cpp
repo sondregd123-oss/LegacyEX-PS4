@@ -17,10 +17,15 @@
 #include "game/world/generation/RandomScatteredLargeFeature.hpp"
 #include "game/world/generation/ScatteredFeaturePieces.hpp"
 #include "game/world/generation/ShipwreckFeature.hpp"
+#ifdef MINECRAFT_PC
+#include "game/world/generation/PillagerOutpostFeature.hpp"
+#include "game/world/generation/PillagerOutpostPieces.hpp"
+#endif
 #include "game/world/generation/StrongholdFeature.hpp"
 #include "game/world/generation/StructureStart.hpp"
 #include "game/world/generation/VillageFeature.hpp"
 #include "game/world/generation/VillagePieces.hpp"
+#include "game/world/generation/JigsawPlacement.hpp"
 #include "game/world/generation/WoodlandMansionFeature.hpp"
 #include "game/world/generation/WoodlandMansionPieces.hpp"
 
@@ -44,15 +49,23 @@ void StructureFeatureIO::staticCtor()
     setStartId(eStructureStart_BuriedTreasure, BuriedTreasureFeature::BuriedTreasureStart::Create,
                LargeFeature::BURIED_TREASURE);
     setStartId(eStructureStart_Shipwreck, ShipwreckFeature::ShipwreckStart::Create, LargeFeature::SHIPWRECK);
+#ifdef MINECRAFT_PC
+    setStartId(eStructureStart_PillagerOutpost, PillagerOutpostFeature::PillagerOutpostStart::Create,
+               LargeFeature::PILLAGER_OUTPOST);
+#endif
 
     MineShaftPieces::loadStatic();
     VillagePieces::loadStatic();
+    VillagePiece::loadStatic();
     NetherBridgePieces::loadStatic();
     StrongholdPieces::loadStatic();
     ScatteredFeaturePieces::loadStatic();
     OceanMonumentPieces::loadStatic();
     EndCityPieces::loadStatic();
     WoodlandMansionPieces::loadStatic();
+#ifdef MINECRAFT_PC
+    PillagerOutpostPiece::loadStatic();
+#endif
 }
 
 void StructureFeatureIO::setStartId(EStructureStart id, StructureStartFactory factory, const std::wstring& name)

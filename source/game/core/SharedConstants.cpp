@@ -1,6 +1,9 @@
 #include "game/core/SharedConstants.hpp"
 
 #include "game/core/Calendar.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 
 const std::wstring SharedConstants::VERSION_STRING = L"1.12";
 const std::wstring SharedConstants::DATA_VERSION_TAG = L"DataVersion";
@@ -29,6 +32,15 @@ void SharedConstants::staticCtor()
 
     IS_CHRISTMAS_SEASON = (Calendar::GetMonth() == 12 && Calendar::GetDayOfMonth() >= 17u)
                           && (Calendar::GetMonth() == 12 && Calendar::GetDayOfMonth() <= 23u);
+}
+
+int SharedConstants::getDataVersion()
+{
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        return 1024;
+#endif
+    return 922;
 }
 
 bool SharedConstants::isAllowedChatCharacter(char character)

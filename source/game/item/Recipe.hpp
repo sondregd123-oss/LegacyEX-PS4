@@ -19,6 +19,10 @@ class Recipe
     friend class Recipes;
     friend class ShulkerBoxRecipes;
     friend class IUIScene_CraftingMenu;
+#ifdef MINECRAFT_PC
+    friend class GameMode;
+    friend class StonecutterBlock;
+#endif
 
 public:
     enum _eGroupType
@@ -48,7 +52,11 @@ public:
         unsigned short missingSlotMask[4];
     };
 
+#ifdef MINECRAFT_PC
+    Recipe() : mBaseItemType(0), mAchievementId(-1), mFlags(1), mDisplayInSimpleCrafting(true), mStonecutter(false) {}
+#else
     Recipe() : mBaseItemType(0), mAchievementId(-1), mDisplayInSimpleCrafting(true) {}
+#endif
 
     virtual ~Recipe() {}
     virtual bool matches(boost::shared_ptr<CraftingContainer> craftingContainer, Level* level) = 0;
@@ -63,12 +71,21 @@ public:
     virtual void recipeRequires(INGREDIENTS_REQUIRED* ingredientsRequired) = 0;
     virtual boost::shared_ptr<CraftingContainer> generateExpectedCraftSlots() = 0;
     virtual bool displayInSimpleCrafting();
+#ifdef MINECRAFT_PC
+    virtual bool isStonecutterRecipe() { return mStonecutter; }
+#endif
 
 protected:
     int mField0x0;
     int mBaseItemType;
     int mAchievementId;
+#ifdef MINECRAFT_PC
+    int mFlags;
+#endif
     bool mDisplayInSimpleCrafting;
+#ifdef MINECRAFT_PC
+    bool mStonecutter;
+#endif
 };
 
 #endif

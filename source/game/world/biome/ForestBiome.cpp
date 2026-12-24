@@ -16,6 +16,10 @@
 #include "game/world/generation/RoofTreeFeature.hpp"
 #include "game/world/generation/TreeFeature.hpp"
 
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
+
 ForestBiome::ForestBiome(EBiomeIDs biomeId, EType type, BiomeProperties* properties)
     : Biome(biomeId, eBiomeType_Forest, properties),
       mType(type)
@@ -57,13 +61,21 @@ FlowerBlock::Flower* ForestBiome::getRandomFlower(Random& random, const BlockPos
     {
         double noise = BIOME_INFO_NOISE->getValue(pos.x / 48.0, pos.z / 48.0);
         double value = Mth::clamp((noise + 1.0) * 0.5, 0.0, 0.9999);
+#ifdef MINECRAFT_PC
+        int index = (int)(value * FlowerBlock::Flower::getFlowerCount());
+#else
         int index = (int)(value * FlowerBlock::Flower::FLOWER_COUNT);
+#endif
         FlowerBlock::Flower* flower = FlowerBlock::Flower::FLOWERS[index];
         if (flower == FlowerBlock::Flower::BLUE_ORCHID)
             return FlowerBlock::Flower::POPPY;
         return flower;
     }
 
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+        return random.nextBoolean() ? FlowerBlock::Flower::LILY_OF_THE_VALLEY : FlowerBlock::Flower::DANDELION;
+#endif
     return Biome::getRandomFlower(random, pos);
 }
 

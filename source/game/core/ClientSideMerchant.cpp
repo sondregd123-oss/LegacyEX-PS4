@@ -6,6 +6,7 @@
 #include "game/item/MerchantRecipe.hpp"
 #include "game/item/MerchantRecipeList.hpp"
 #include "game/world/generation/Player.hpp"
+#include "game/core/WanderingTrader.hpp"
 #include "game/world/generation/Villager.hpp"
 
 ClientSideMerchant::ClientSideMerchant(boost::shared_ptr<Player> player, const std::wstring& name)
@@ -67,10 +68,18 @@ void ClientSideMerchant::setVillager(boost::shared_ptr<Villager> villager)
     mVillager = villager;
 }
 
+void ClientSideMerchant::setWanderingTrader(boost::shared_ptr<WanderingTrader> trader)
+{
+    mWanderingTrader = trader;
+}
+
 bool ClientSideMerchant::isAvailableToTrade()
 {
     boost::shared_ptr<Villager> villager = mVillager.lock();
     if (villager && villager->mRemoved)
+        return false;
+    boost::shared_ptr<WanderingTrader> trader = mWanderingTrader.lock();
+    if (trader && trader->mRemoved)
         return false;
     return true;
 }
@@ -83,4 +92,34 @@ Level* ClientSideMerchant::getLevel()
 BlockPos ClientSideMerchant::getPosition()
 {
     return BlockPos(mTradingPlayer);
+}
+
+bool ClientSideMerchant::hasTradeTiers()
+{
+    boost::shared_ptr<Villager> villager = mVillager.lock();
+    return villager != NULL && villager->hasTradeTiers();
+}
+
+int ClientSideMerchant::getTradeTier()
+{
+    boost::shared_ptr<Villager> villager = mVillager.lock();
+    return villager != NULL ? villager->getTradeTier() : 0;
+}
+
+int ClientSideMerchant::getTradeExperience()
+{
+    boost::shared_ptr<Villager> villager = mVillager.lock();
+    return villager != NULL ? villager->getTradeExperience() : 0;
+}
+
+bool ClientSideMerchant::usesSecondRequest()
+{
+    boost::shared_ptr<Villager> villager = mVillager.lock();
+    return villager != NULL && villager->usesSecondRequest();
+}
+
+float ClientSideMerchant::getTradeProgress()
+{
+    boost::shared_ptr<Villager> villager = mVillager.lock();
+    return villager != NULL ? villager->getTradeProgress() : 0.0f;
 }

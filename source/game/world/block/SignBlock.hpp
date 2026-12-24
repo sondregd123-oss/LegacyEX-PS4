@@ -25,6 +25,9 @@ class SignBlock : public BaseEntityBlock
 {
 public:
     SignBlock();
+#ifdef MINECRAFT_PC
+    explicit SignBlock(int woodType);
+#endif
     virtual ~SignBlock() {}
 
     virtual boost::shared_ptr<BlockEntity> newBlockEntity(Level* level, int data);
@@ -48,6 +51,13 @@ public:
     virtual TextureAtlasSprite* getTexture(const Direction* direction, const BlockState* state);
     virtual void registerIcons(IconRegister* iconRegister);
     virtual EBlockRenderShape getRenderShape(const BlockState* state);
+
+#ifdef MINECRAFT_PC
+    static bool isStandingSign(Block* block);
+
+protected:
+    int mWoodType;
+#endif
 };
 
 #endif

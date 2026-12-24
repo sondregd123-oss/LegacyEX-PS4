@@ -183,6 +183,26 @@ public:
                                               const Vec3* offset);
     bool tessellateSeaPickleInWorld(const BlockState* state, const BlockPos& pos);
     bool tesselateCommandBlockInWorld(const BlockState* state, const BlockPos& pos);
+#ifdef MINECRAFT_PC
+    bool tesselateLanternInWorld(const BlockState* state, const BlockPos& pos);
+    bool tesselateCampfireInWorld(const BlockState* state, const BlockPos& pos);
+    bool tesselateBellInWorld(const BlockState* state, const BlockPos& pos);
+    bool tesselateGrindstoneInWorld(const BlockState* state, const BlockPos& pos, bool inventory);
+    bool tesselateLecternInWorld(const BlockState* state, const BlockPos& pos, bool inventory);
+    bool tesselateBarrelInWorld(const BlockState* state, const BlockPos& pos);
+    bool tesselateComposterInWorld(const BlockState* state, const BlockPos& pos, bool inventory);
+    bool tesselateLoomInWorld(const BlockState* state, const BlockPos& pos);
+    bool tesselateStonecutterInWorld(const BlockState* state, const BlockPos& pos, bool inventory);
+    bool tesselateBambooInWorld(const BlockState* state, const BlockPos& pos, bool potted = false);
+    void tesselateBambooStem(const BlockState* state, const BlockPos& pos, TextureAtlasSprite* stem, float width,
+                             float columnU, float height);
+    void tesselateBambooLeafQuad(double x, double y, double z, bool alongZ, float length, float u0, float u1, float v0,
+                                 float v1);
+    bool tesselateBambooSaplingInWorld(const BlockState* state, const BlockPos& pos);
+    bool tesselateScaffoldingInWorld(const BlockState* state, const BlockPos& pos, bool inventory);
+    void useFaceUVs(int face, float& u0, float& u1, float& v0, float& v1);
+    void clearFaceUVs();
+#endif
     bool tesselateInWorld(const BlockState* state, const BlockPos& pos, const BlockState* actualState,
                           boost::shared_ptr<BlockEntity> blockEntity);
     void tesselateInWorldFixedTexture(const BlockState* state, const BlockPos& pos, TextureAtlasSprite* texture);
@@ -228,6 +248,9 @@ private:
     int mCacheMinY;
     int mCacheMinZ;
     unsigned int* mCache;
+#ifdef MINECRAFT_PC
+    float mFaceUVs[6][4];
+#endif
     int mFaceRotation0;
     int mFaceRotation1;
     int mFaceRotation2;

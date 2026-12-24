@@ -94,6 +94,7 @@
 #include "game/item/ItemIdFix.hpp"
 #include "game/item/ItemInstance.hpp"
 #include "game/item/ItemPotionFix.hpp"
+#include "game/core/SharedConstants.hpp"
 #include "game/item/ItemShulkerBoxColorFix.hpp"
 #include "game/item/ItemSpawnEggFix.hpp"
 #include "game/item/ItemTotemRenameFix.hpp"
@@ -107,6 +108,15 @@
 #include "game/world/block/BlockEntityIdFix.hpp"
 #include "game/world/block/BlockEntityMobSpawnerEntityIdentifiersFix.hpp"
 #include "game/world/block/BlockEntityShulkerBoxColorFix.hpp"
+#include "game/entity/mob/EntityCatSplitFix.hpp"
+#include "game/core/Cat.hpp"
+#include "game/core/Panda.hpp"
+#include "game/core/Pillager.hpp"
+#include "game/core/Ravager.hpp"
+#include "game/core/WanderingTrader.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/world/block/BrewingStandBlockEntity.hpp"
 #include "game/world/block/ChestBlockEntity.hpp"
 #include "game/world/block/DispenserBlockEntity.hpp"
@@ -130,7 +140,7 @@
 
 DataFixerUpper* DataFixers::createFixerUpper()
 {
-    DataFixerUpper* fixerUpper = new DataFixerUpper(922);
+    DataFixerUpper* fixerUpper = new DataFixerUpper(SharedConstants::getDataVersion());
 
     McRegionChunkStorage::addWalkers(fixerUpper);
     LevelData::addWalkers(fixerUpper);
@@ -175,6 +185,16 @@ DataFixerUpper* DataFixers::createFixerUpper()
     Mule::addDataWalkers(fixerUpper);
     MushroomCow::addDataWalkers(fixerUpper);
     Ocelot::addDataWalkers(fixerUpper);
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        Cat::addDataWalkers(fixerUpper);
+        Panda::addDataWalkers(fixerUpper);
+        Pillager::addDataWalkers(fixerUpper);
+        Ravager::addDataWalkers(fixerUpper);
+        WanderingTrader::addDataWalkers(fixerUpper);
+    }
+#endif
     Pig::addDataWalkers(fixerUpper);
     PigZombie::addDataWalkers(fixerUpper);
     Rabbit::addDataWalkers(fixerUpper);
@@ -260,6 +280,13 @@ void DataFixers::addFixers(DataFixerUpper* fixerUpper)
     fixerUpper->addFixer(DataFixTypes::eDataFixTypes_ItemInstance, new ItemTotemRenameFix());
     fixerUpper->addFixer(DataFixTypes::eDataFixTypes_Chunk, new BedBlockEntityInjecter());
     fixerUpper->addFixer(DataFixTypes::eDataFixTypes_ItemInstance, new BedItemColorFix());
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled())
+    {
+        fixerUpper->addFixer(DataFixTypes::eDataFixTypes_Entity, new EntityCatSplitFix());
+        fixerUpper->addFixer(DataFixTypes::eDataFixTypes_Entity, new EntityCatSplitFix());
+    }
+#endif
 }
 
 CompoundTag* DataFixers::updateItem(DataFixer* fixer, CompoundTag* tag, int version, const std::wstring& name)

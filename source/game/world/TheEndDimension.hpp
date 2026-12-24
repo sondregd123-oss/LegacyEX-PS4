@@ -10,6 +10,8 @@ class ChunkGenerator;
 class DimensionType;
 class EndDragonFight;
 
+class LevelData;
+
 class TheEndDimension : public Dimension
 {
 public:
@@ -37,6 +39,7 @@ public:
 #ifdef MINECRAFT_PC
     static ChunkPos AREAS[9];
     static int areaCount;
+    static void updateAreaCount(LevelData* levelData);
 #else
     static ChunkPos AREAS[2];
 #endif

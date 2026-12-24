@@ -95,7 +95,9 @@ public:
         eBiomeIDs_SavannaPlateauMutated = 164,
         eBiomeIDs_MesaBryce = 165,
         eBiomeIDs_MesaRockMutated = 166,
-        eBiomeIDs_MesaClearRockMutated = 167
+        eBiomeIDs_MesaClearRockMutated = 167,
+        eBiomeIDs_BambooJungle = 168,
+        eBiomeIDs_BambooJungleHills = 169
     };
 
     enum BiomeType
@@ -261,6 +263,8 @@ public:
     static Biome* JUNGLE;
     static Biome* JUNGLE_HILLS;
     static Biome* JUNGLE_EDGE;
+    static Biome* BAMBOO_JUNGLE;
+    static Biome* BAMBOO_JUNGLE_HILLS;
     static Biome* STONE_BEACH;
     static Biome* COLD_BEACH;
     static Biome* BIRCH_FOREST;

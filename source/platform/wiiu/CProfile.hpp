@@ -188,7 +188,7 @@ public:
         unsigned char state;
         MiiDataEntry* mii;
         unsigned char reservedBeforeGamertag[4];
-        unsigned short gamertag[32];
+        wchar_t gamertag[32];
         unsigned char reservedAfterGamertag[4];
     };
 

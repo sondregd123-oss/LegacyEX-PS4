@@ -25,6 +25,9 @@ public:
     static void addDataWalkers(DataFixerUpper* fixer, const std::wstring& type);
 
     virtual void onHitEntity(const HitResult* result);
+#ifdef MINECRAFT_PC
+    virtual bool onHit(const HitResult* result);
+#endif
     void _init();
     virtual void addAdditonalSaveData(CompoundTag* tag);
     virtual void readAdditionalSaveData(CompoundTag* tag);

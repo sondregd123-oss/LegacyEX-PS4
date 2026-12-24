@@ -16,6 +16,11 @@ const wchar_t* ItemInstance::TAG_CAN_DESTROY = L"CanDestroy";
 const wchar_t* ItemInstance::TAG_CAN_PLACE_ON = L"CanPlaceOn";
 const wchar_t* ItemInstance::TAG_HIDE_FLAGS = L"HideFlags";
 #include "game/core/StringIds.hpp"
+#include "game/item/MapItem.hpp"
+#include "game/item/MapItemSavedData.hpp"
+#ifdef MINECRAFT_PC
+#include "platform/pc/PcUpdate114.hpp"
+#endif
 #include "game/item/Item.hpp"
 #include "game/item/Items.hpp"
 #include "game/world/generation/Player.hpp"
@@ -114,6 +119,7 @@ ItemInstance::ItemInstance(CompoundTag* tag) : mFrame(), mCensorshipInfo()
 ItemInstance::ItemInstance(const ItemInstance& other)
     : mCount(other.mCount),
       mPopTime(other.mPopTime),
+      mShieldDownTime(other.mShieldDownTime),
       mItem(other.mItem),
       mTag(other.mTag),
       mEmptyCache(other.mEmptyCache),
@@ -137,6 +143,7 @@ ItemInstance& ItemInstance::operator=(const ItemInstance& other)
 {
     mCount = other.mCount;
     mPopTime = other.mPopTime;
+    mShieldDownTime = other.mShieldDownTime;
     mItem = other.mItem;
     mTag = other.mTag;
     mEmptyCache = other.mEmptyCache;
@@ -193,6 +200,7 @@ void ItemInstance::_init(Item* item, int count, int auxValue)
     mTag = 0;
     mCount = count;
     mPopTime = 0;
+    mShieldDownTime = 0;
     mAuxValue = auxValue;
     mCensorshipInfo = boost::shared_ptr<CensoredString>(
         new CensoredString(IDS_STRINGVERIFY_AWAITING_APPROVAL, IDS_STRINGVERIFY_CENSORED));
@@ -901,6 +909,23 @@ std::vector<HtmlString>* ItemInstance::getTooltipLines(boost::shared_ptr<Player>
         title.mText.append(L" #" + _toString<int>(mAuxValue));
     }
     lines->push_back(title);
+#ifdef MINECRAFT_PC
+    if (PcUpdate114Enabled() && mItem == Items::filledMap && player != NULL)
+    {
+        boost::shared_ptr<MapItemSavedData> data = MapItem::getSavedDataIfExists(mAuxValue, player->mLevel);
+        if (data)
+        {
+            std::wstring level = L10N::GetString(IDS_MAP_TOOLTIP_LEVEL);
+            std::wstring::size_type at = level.find(L"%s");
+            if (at != std::wstring::npos)
+                level.replace(at, 2, _toString<int>(data->mScale));
+            lines->push_back(HtmlString(level, eMinecraftColour_NOTSET, false, false, 0));
+            if (data->mLocked)
+                lines->push_back(
+                    HtmlString(L10N::GetString(IDS_MAP_TOOLTIP_LOCKED), eMinecraftColour_NOTSET, false, false, 0));
+        }
+    }
+#endif
 
     int hideFlags = 0;
     if (hasTag() && mTag->contains(TAG_HIDE_FLAGS, Tag::TAG_ANY_NUMERIC))
@@ -1132,6 +1157,16 @@ bool ItemInstance::hasAdventureModePlaceTagForBlock(Block* block)
         mCanPlace = mayBePlacedInAdventureMode();
     }
     return mCanPlace != 0;
+}
+
+long long ItemInstance::getShieldDownTime() const
+{
+    return mShieldDownTime;
+}
+
+void ItemInstance::setShieldDownTime(long long time)
+{
+    mShieldDownTime = time;
 }
 
 void ItemInstance::setPopTime(int time)
